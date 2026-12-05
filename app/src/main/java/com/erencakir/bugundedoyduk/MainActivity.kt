@@ -13,9 +13,10 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val appContainer = (application as BugundeDoydukApp).container
         setContent {
             BugundeDoydukTheme {
-                BugundeDoydukRoot()
+                BugundeDoydukRoot(container = appContainer)
             }
         }
     }

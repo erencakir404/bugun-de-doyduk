@@ -7,11 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -28,14 +28,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.erencakir.bugundedoyduk.AppContainer
 import com.erencakir.bugundedoyduk.BuildConfig
 import com.erencakir.bugundedoyduk.R
+import com.erencakir.bugundedoyduk.ui.detail.DetailScreen
+import com.erencakir.bugundedoyduk.ui.detail.DetailViewModel
+import com.erencakir.bugundedoyduk.ui.home.HomeScreen
+import com.erencakir.bugundedoyduk.ui.home.HomeViewModel
 import com.erencakir.bugundedoyduk.ui.splash.SplashScreen
 
 object Routes {
@@ -46,6 +54,7 @@ object Routes {
     const val FAVORITES = "favorites"
     const val PROFILE = "profile"
     const val DETAIL = "detail/{recipeId}"
+    fun detailRoute(recipeId: String) = "detail/$recipeId"
 }
 
 data class BottomNavItem(
@@ -63,7 +72,7 @@ val bottomNavItems = listOf(
 )
 
 @Composable
-fun BugundeDoydukRoot() {
+fun BugundeDoydukRoot(container: AppContainer) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -110,36 +119,44 @@ fun BugundeDoydukRoot() {
                 )
             }
             composable(Routes.HOME) {
-                PlaceholderScreen(
-                    title = "Yurt Dostu Tarifler",
-                    description = "Pişirmesiz, kettle ve ortak mutfak mikrodalgasına uygun ekonomik tarifler burada listelenecek."
+                val homeVm: HomeViewModel = viewModel(factory = HomeViewModel.factory(container.recipeRepository))
+                HomeScreen(
+                    viewModel = homeVm,
+                    onRecipeClick = { id -> navController.navigate(Routes.detailRoute(id)) }
                 )
             }
             composable(Routes.COMMUNITY) {
                 PlaceholderScreen(
                     title = "Öğrenci Topluluğu",
-                    description = "Diğer KYK öğrencilerinin paylaştığı tarifler çevrimdışı önbellekle burada görünecek."
+                    description = "Diğer KYK öğrencilerinin paylaştığı tarifler Hafta 4'te Firebase + Room önbelleğiyle eklenecek."
                 )
             }
             composable(Routes.SHARE) {
                 PlaceholderScreen(
                     title = "Tarif Paylaş",
-                    description = "Kendi bütçe dostu yurt tarifini buradan toplulukla paylaşabileceksin."
+                    description = "Tarif paylaşım formu Hafta 4'te eklenecek."
                 )
             }
             composable(Routes.FAVORITES) {
                 PlaceholderScreen(
                     title = "Favori Tariflerim",
-                    description = "Kaydettiğin tariflere internetsiz olarak buradan ulaşabileceksin."
+                    description = "Favori ekranı sıradaki adımda eklenecek."
                 )
             }
             composable(Routes.PROFILE) {
-                ProfilePlaceholderScreen()
+                ProfileScreen()
             }
-            composable(Routes.DETAIL) {
-                PlaceholderScreen(
-                    title = "Tarif Detayı",
-                    description = "Malzemeler, tahmini maliyet ve hazırlanış adımları burada yer alacak."
+            composable(
+                route = Routes.DETAIL,
+                arguments = listOf(navArgument("recipeId") { type = NavType.StringType })
+            ) { entry ->
+                val recipeId = entry.arguments?.getString("recipeId").orEmpty()
+                val detailVm: DetailViewModel = viewModel(
+                    factory = DetailViewModel.factory(recipeId, container.recipeRepository)
+                )
+                DetailScreen(
+                    viewModel = detailVm,
+                    onBack = { navController.popBackStack() }
                 )
             }
         }
@@ -167,7 +184,7 @@ private fun PlaceholderScreen(title: String, description: String) {
 }
 
 @Composable
-private fun ProfilePlaceholderScreen() {
+private fun ProfileScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
