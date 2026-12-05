@@ -548,7 +548,7 @@ private fun QuickHighlightBanner(
                 color = Color.White
             )
             Text(
-                text = "Ocaksız ve fırınsız $totalCount yemek, kahvaltı, kek, tatlı ve atıştırmalık tarifi bütçene göre hazır.",
+                text = "Ocaksız ve fırınsız $totalCount yemek, kahvaltı, kek, tatlı, dondurma ve atıştırmalık tarifi BİM/ŞOK/A101 fiyat kıyaslamasıyla hazır.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.9f)
             )

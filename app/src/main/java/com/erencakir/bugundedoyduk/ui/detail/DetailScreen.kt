@@ -28,6 +28,9 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +52,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.R
+import com.erencakir.bugundedoyduk.data.model.MarketOption
 import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.ui.components.visual
 
@@ -58,6 +62,9 @@ fun DetailScreen(
     onBack: () -> Unit
 ) {
     val detail by viewModel.recipeState.collectAsStateWithLifecycle()
+    val selectedMarket by viewModel.selectedMarket.collectAsStateWithLifecycle()
+    val isSyncingPrices by viewModel.isSyncingPrices.collectAsStateWithLifecycle()
+    val priceSyncMessage by viewModel.priceSyncMessage.collectAsStateWithLifecycle()
     val trLocale = TurkishText.LOCALE
     var checkedIndices by rememberSaveable { mutableStateOf(emptySet<Int>()) }
 
@@ -79,6 +86,8 @@ fun DetailScreen(
     val cost = item.cost
     val visual = recipe.equipment.visual()
     val isAthlete = recipe.isSporcu || recipe.proteinGrams >= 20
+    val activeTotalTl = cost.totalCostFor(selectedMarket)
+    val activePerPortionTl = cost.perPortionCostFor(selectedMarket, recipe.portions)
 
     Column(
         modifier = Modifier
@@ -209,20 +218,20 @@ fun DetailScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 3 sütunlu hızlı özet kartları
+            // 3 sütunlu hızlı özet (Maliyet • Protein • Kesin Kalori)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 StatTile(
                     label = if (recipe.portions > 1) {
-                        String.format(trLocale, "Pors: ~%.0f ₺", cost.perPortionCostTl)
+                        String.format(trLocale, "Pors: ~%.0f ₺", activePerPortionTl)
                     } else {
-                        "Toplam"
+                        selectedMarket.label
                     },
-                    value = String.format(trLocale, "~%.2f ₺", cost.totalCostTl),
+                    value = String.format(trLocale, "~%.2f ₺", activeTotalTl),
                     accent = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
@@ -233,14 +242,149 @@ fun DetailScreen(
                     modifier = Modifier.weight(1f)
                 )
                 StatTile(
-                    label = "${recipe.prepMinutes} dk",
-                    value = "${recipe.kcal} kcal",
+                    label = if (recipe.portions > 1) "${recipe.prepMinutes} dk • /pors" else "${recipe.prepMinutes} dk",
+                    value = "${cost.perPortionKcal} kcal",
                     accent = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            // Etkileşimli malzemeler ve kalem kalem maliyet
+            // Süpermarket Fiyat Karşılaştırma Kartı (BİM / ŞOK / A101 / En Ucuz)
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Storefront,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Text(
+                                text = "Süpermarket Karşılaştırması",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        Surface(
+                            onClick = viewModel::onRefreshPrices,
+                            enabled = !isSyncingPrices,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (isSyncingPrices) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(13.dp),
+                                        strokeWidth = 1.8.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = "Fiyatları güncelle",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "Güncelle",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    // 4 market seçim hapı
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        MarketOption.entries.forEach { option ->
+                            val isSelected = selectedMarket == option
+                            Surface(
+                                onClick = { viewModel.onSelectMarket(option) },
+                                shape = CircleShape,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 7.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = option.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // BİM • ŞOK • A101 yan yana toplam kıyaslama
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MarketCompareCell(
+                            marketName = "BİM",
+                            totalText = String.format(trLocale, "~%.2f ₺", cost.marketTotals.bimTotalTl),
+                            isBest = cost.marketTotals.cheapestSingleMarket == MarketOption.BIM,
+                            isSelected = selectedMarket == MarketOption.BIM,
+                            onClick = { viewModel.onSelectMarket(MarketOption.BIM) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        MarketCompareCell(
+                            marketName = "ŞOK",
+                            totalText = String.format(trLocale, "~%.2f ₺", cost.marketTotals.sokTotalTl),
+                            isBest = cost.marketTotals.cheapestSingleMarket == MarketOption.SOK,
+                            isSelected = selectedMarket == MarketOption.SOK,
+                            onClick = { viewModel.onSelectMarket(MarketOption.SOK) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        MarketCompareCell(
+                            marketName = "A101",
+                            totalText = String.format(trLocale, "~%.2f ₺", cost.marketTotals.a101TotalTl),
+                            isBest = cost.marketTotals.cheapestSingleMarket == MarketOption.A101,
+                            isSelected = selectedMarket == MarketOption.A101,
+                            onClick = { viewModel.onSelectMarket(MarketOption.A101) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    priceSyncMessage?.let { msg ->
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+            }
+
+            // Etkileşimli Malzemeler + Ürün Bazlı Kalori & Market Fiyatı
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -267,6 +411,9 @@ fun DetailScreen(
                         } else {
                             line.ingredient.amount.toString()
                         }
+                        val linePrice = line.costFor(selectedMarket)
+                        val kcalSuffix = line.estimatedKcal?.let { " • $it kcal" } ?: ""
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -292,16 +439,25 @@ fun DetailScreen(
                                     textDecoration = if (isChecked) TextDecoration.LineThrough else TextDecoration.None
                                 )
                                 Text(
-                                    text = "$amountFormatted ${line.ingredient.unit}",
+                                    text = "$amountFormatted ${line.ingredient.unit}$kcalSuffix",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Text(
-                                text = line.estimatedCostTl?.let { String.format(trLocale, "~%.2f ₺", it) } ?: "—",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = linePrice?.let { String.format(trLocale, "~%.2f ₺", it) } ?: "—",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                if (selectedMarket == MarketOption.EN_UCUZ && line.cheapestMarket != null) {
+                                    Text(
+                                        text = line.cheapestMarket.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                }
+                            }
                         }
                         if (index < cost.lines.lastIndex) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
@@ -318,21 +474,43 @@ fun DetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Tahmini Toplam (${cost.priceLabel})",
+                            text = "Toplam Ücret (${selectedMarket.label})",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = String.format(trLocale, "~%.2f ₺", cost.totalCostTl),
+                            text = String.format(trLocale, "~%.2f ₺", activeTotalTl),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (recipe.portions > 1) {
+                                "Toplam Kalori (Porsiyon: ${cost.perPortionKcal} kcal)"
+                            } else {
+                                "Toplam Kalori (Malzemelerden)"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${cost.totalKcal} kcal",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
                     if (cost.hasUnpricedItems) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Not: Fiyat listesinde yer almayan malzemeler toplama dahil edilmedi.",
+                            text = "Not: Fiyat/kalori listesinde yer almayan özel malzemeler toplama dahil edilmedi.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -399,7 +577,7 @@ fun DetailScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = stringResource(R.string.dorm_rule_disclaimer) + " " + stringResource(R.string.price_disclaimer),
+                        text = "${cost.priceLabel}. " + stringResource(R.string.dorm_rule_disclaimer),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -407,6 +585,47 @@ fun DetailScreen(
             }
 
             Spacer(modifier = Modifier.navigationBarsPadding().height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun MarketCompareCell(
+    marketName: String,
+    totalText: String,
+    isBest: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val borderColor = when {
+        isSelected -> MaterialTheme.colorScheme.primary
+        isBest -> MaterialTheme.colorScheme.secondary
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = if (isBest) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(if (isSelected || isBest) 1.5.dp else 1.dp, borderColor)
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = if (isBest) "$marketName ★" else marketName,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isBest) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = totalText,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }

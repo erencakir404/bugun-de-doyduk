@@ -9,6 +9,7 @@ import com.erencakir.bugundedoyduk.data.local.toEntity
 import com.erencakir.bugundedoyduk.data.model.Recipe
 import com.erencakir.bugundedoyduk.data.model.RecipeSource
 import com.erencakir.bugundedoyduk.data.price.PriceSource
+import com.erencakir.bugundedoyduk.data.price.PriceSyncResult
 import com.erencakir.bugundedoyduk.data.remote.CommunityRecipeDataSource
 import com.erencakir.bugundedoyduk.data.remote.CommunityResult
 import com.erencakir.bugundedoyduk.domain.CostCalculator
@@ -29,6 +30,9 @@ class RecipeRepository(
     suspend fun ensureSeeded() {
         seedManager.seedIfNeeded()
     }
+
+    suspend fun refreshMarketPrices(): PriceSyncResult =
+        priceSource.refreshFromRemote()
 
     fun observeCatalogRecipes(): Flow<List<RecipeWithCost>> =
         observeRecipesBySource(RecipeSource.SEED)

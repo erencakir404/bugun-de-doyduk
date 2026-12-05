@@ -41,8 +41,18 @@ class RecipeFilterTest {
         val cost = RecipeCostBreakdown(
             totalCostTl = totalPrice,
             perPortionCostTl = totalPrice / portions,
+            marketTotals = MarketTotals(
+                bimTotalTl = totalPrice,
+                sokTotalTl = totalPrice + 2.0,
+                a101TotalTl = totalPrice + 1.0,
+                cheapestMixTotalTl = totalPrice,
+                cheapestSingleMarket = com.erencakir.bugundedoyduk.data.model.MarketOption.BIM
+            ),
+            totalKcal = 300 * portions,
+            perPortionKcal = 300,
             lines = emptyList(),
             hasUnpricedItems = false,
+            hasUnestimatedKcal = false,
             priceLabel = "Aralık 2026 tahmini"
         )
         return RecipeWithCost(recipe = recipe, cost = cost)

@@ -19,6 +19,14 @@ enum class RecipeCategory(val label: String) {
 }
 
 @Keep
+enum class MarketOption(val label: String) {
+    EN_UCUZ("En Ucuz"),
+    BIM("BİM"),
+    SOK("ŞOK"),
+    A101("A101")
+}
+
+@Keep
 enum class RecipeSource {
     SEED,
     COMMUNITY
@@ -56,5 +64,22 @@ data class IngredientPrice(
     val name: String,
     val unit: String,
     val unitPriceTl: Double,
+    val bimPriceTl: Double = unitPriceTl,
+    val sokPriceTl: Double = unitPriceTl,
+    val a101PriceTl: Double = unitPriceTl,
+    val kcalPerUnit: Double = 0.0,
     val updatedLabel: String
-)
+) {
+    fun priceFor(market: MarketOption): Double = when (market) {
+        MarketOption.BIM -> bimPriceTl
+        MarketOption.SOK -> sokPriceTl
+        MarketOption.A101 -> a101PriceTl
+        MarketOption.EN_UCUZ -> minOf(bimPriceTl, sokPriceTl, a101PriceTl)
+    }
+
+    fun cheapestMarket(): MarketOption = when {
+        bimPriceTl <= sokPriceTl && bimPriceTl <= a101PriceTl -> MarketOption.BIM
+        a101PriceTl <= sokPriceTl -> MarketOption.A101
+        else -> MarketOption.SOK
+    }
+}

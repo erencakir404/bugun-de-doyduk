@@ -36,11 +36,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import com.erencakir.bugundedoyduk.data.price.PriceSyncResult
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -219,7 +226,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
                 )
             }
             composable(Routes.PROFILE) {
-                ProfileScreen()
+                ProfileScreen(container = container)
             }
             composable(
                 route = Routes.DETAIL,
@@ -239,7 +246,10 @@ fun BugundeDoydukRoot(container: AppContainer) {
 }
 
 @Composable
-private fun ProfileScreen() {
+private fun ProfileScreen(container: AppContainer) {
+    val scope = rememberCoroutineScope()
+    var isSyncing by remember { mutableStateOf(false) }
+    var syncFeedback by remember { mutableStateOf<String?>(null) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -299,17 +309,47 @@ private fun ProfileScreen() {
             icon = Icons.Rounded.LocalOffer,
             iconBg = MaterialTheme.colorScheme.secondaryContainer,
             iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-            title = "Tahmini Fiyat Bilgilendirmesi",
+            title = "BİM / ŞOK / A101 Fiyat Karşılaştırması",
             body = stringResource(R.string.price_disclaimer) +
-                " Genişletilebilir PriceSource arayüzü sayesinde ileride güncel market fiyatları bağlanabilir."
+                " Tarif detayında En Ucuz, BİM, ŞOK ve A101 toplamlarını karşılaştırabilir, aşağıdaki butonla güncel market listesini çekebilirsin."
         )
+
+        OutlinedButton(
+            onClick = {
+                if (isSyncing) return@OutlinedButton
+                isSyncing = true
+                syncFeedback = null
+                scope.launch {
+                    when (val res = container.recipeRepository.refreshMarketPrices()) {
+                        is PriceSyncResult.Success ->
+                            syncFeedback = "${res.updatedCount} ürünün güncel BİM/ŞOK/A101 fiyatı indirildi."
+                        is PriceSyncResult.Error ->
+                            syncFeedback = res.message
+                    }
+                    isSyncing = false
+                }
+            },
+            enabled = !isSyncing,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (isSyncing) "Fiyatlar güncelleniyor…" else "BİM / ŞOK / A101 Fiyatlarını Güncelle")
+        }
+
+        syncFeedback?.let { feedback ->
+            Text(
+                text = feedback,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.secondary
+            )
+        }
 
         InfoFeatureCard(
             icon = Icons.Rounded.WifiOff,
             iconBg = MaterialTheme.colorScheme.tertiaryContainer,
             iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
             title = "Çevrimdışı Kullanım",
-            body = "32 temel KYK tarifi (yemek, kahvaltı, kek, tatlı ve atıştırmalık), 62 malzeme tahmini fiyatı, favorilerin ve önceden yüklenen topluluk tarifleri cihazda (Room) saklanır; internet kesilse bile erişilebilir."
+            body = "36 temel KYK tarifi (yemek, kahvaltı, kek, tatlı, dondurma ve atıştırmalık), 65 ürünün BİM/ŞOK/A101 fiyatı ve kesin kalori değerleri cihazda (Room) saklanır; internet kesilse bile erişilebilir."
         )
 
         Spacer(modifier = Modifier.height(8.dp))

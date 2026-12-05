@@ -31,11 +31,26 @@ private data class SeedRecipeDto(
 )
 
 @Serializable
-private data class SeedPriceDto(
+data class MarketPriceDto(
     val name: String,
     val unit: String,
     val unitPriceTl: Double,
+    val bimPriceTl: Double = unitPriceTl,
+    val sokPriceTl: Double = unitPriceTl,
+    val a101PriceTl: Double = unitPriceTl,
+    val kcalPerUnit: Double = 0.0,
     val updatedLabel: String
+)
+
+fun MarketPriceDto.toEntity(): IngredientPriceEntity = IngredientPriceEntity(
+    name = name,
+    unit = unit,
+    unitPriceTl = minOf(bimPriceTl, sokPriceTl, a101PriceTl),
+    bimPriceTl = bimPriceTl,
+    sokPriceTl = sokPriceTl,
+    a101PriceTl = a101PriceTl,
+    kcalPerUnit = kcalPerUnit,
+    updatedLabel = updatedLabel
 )
 
 class SeedManager(
@@ -59,17 +74,8 @@ class SeedManager(
             if (!needsSeed) return@withLock
 
             val rawPrices = context.assets.open("prices.json").bufferedReader().use { it.readText() }
-            val priceDtos = json.decodeFromString<List<SeedPriceDto>>(rawPrices)
-            priceDao.insertAll(
-                priceDtos.map {
-                    IngredientPriceEntity(
-                        name = it.name,
-                        unit = it.unit,
-                        unitPriceTl = it.unitPriceTl,
-                        updatedLabel = it.updatedLabel
-                    )
-                }
-            )
+            val priceDtos = json.decodeFromString<List<MarketPriceDto>>(rawPrices)
+            priceDao.insertAll(priceDtos.map { it.toEntity() })
 
             val rawRecipes = context.assets.open("recipes.json").bufferedReader().use { it.readText() }
             val recipeDtos = json.decodeFromString<List<SeedRecipeDto>>(rawRecipes)
@@ -102,6 +108,6 @@ class SeedManager(
     companion object {
         private const val PREFS_NAME = "bugunde_doyduk_seed"
         private const val KEY_SEED_VERSION = "seed_version"
-        private const val CURRENT_SEED_VERSION = 3
+        private const val CURRENT_SEED_VERSION = 4
     }
 }

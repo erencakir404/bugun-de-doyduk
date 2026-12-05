@@ -1,0 +1,652 @@
+[
+  {
+    "name": "Yulaf ezmesi",
+    "unit": "g",
+    "unitPriceTl": 0.088,
+    "bimPriceTl": 0.088,
+    "sokPriceTl": 0.094,
+    "a101PriceTl": 0.09,
+    "kcalPerUnit": 3.79,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Süt",
+    "unit": "ml",
+    "unitPriceTl": 0.039,
+    "bimPriceTl": 0.039,
+    "sokPriceTl": 0.041,
+    "a101PriceTl": 0.04,
+    "kcalPerUnit": 0.61,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Muz",
+    "unit": "adet",
+    "unitPriceTl": 11.5,
+    "bimPriceTl": 11.5,
+    "sokPriceTl": 12.5,
+    "a101PriceTl": 12.0,
+    "kcalPerUnit": 105.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Elma",
+    "unit": "adet",
+    "unitPriceTl": 6.8,
+    "bimPriceTl": 6.8,
+    "sokPriceTl": 7.2,
+    "a101PriceTl": 6.9,
+    "kcalPerUnit": 95.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Çilek",
+    "unit": "g",
+    "unitPriceTl": 0.21,
+    "bimPriceTl": 0.21,
+    "sokPriceTl": 0.23,
+    "a101PriceTl": 0.22,
+    "kcalPerUnit": 0.32,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Hurma",
+    "unit": "adet",
+    "unitPriceTl": 4.3,
+    "bimPriceTl": 4.3,
+    "sokPriceTl": 4.7,
+    "a101PriceTl": 4.5,
+    "kcalPerUnit": 66.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Konserve ton balığı",
+    "unit": "g",
+    "unitPriceTl": 0.41,
+    "bimPriceTl": 0.41,
+    "sokPriceTl": 0.44,
+    "a101PriceTl": 0.42,
+    "kcalPerUnit": 1.32,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Haşlanmış nohut konserve",
+    "unit": "g",
+    "unitPriceTl": 0.115,
+    "bimPriceTl": 0.115,
+    "sokPriceTl": 0.125,
+    "a101PriceTl": 0.118,
+    "kcalPerUnit": 1.39,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Haşlanmış fasulye konserve",
+    "unit": "g",
+    "unitPriceTl": 0.125,
+    "bimPriceTl": 0.125,
+    "sokPriceTl": 0.135,
+    "a101PriceTl": 0.128,
+    "kcalPerUnit": 1.14,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Haşlanmış mercimek konserve",
+    "unit": "g",
+    "unitPriceTl": 0.125,
+    "bimPriceTl": 0.125,
+    "sokPriceTl": 0.134,
+    "a101PriceTl": 0.129,
+    "kcalPerUnit": 1.16,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Haşlanmış mısır konserve",
+    "unit": "g",
+    "unitPriceTl": 0.145,
+    "bimPriceTl": 0.145,
+    "sokPriceTl": 0.155,
+    "a101PriceTl": 0.148,
+    "kcalPerUnit": 0.86,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Yoğurt",
+    "unit": "g",
+    "unitPriceTl": 0.068,
+    "bimPriceTl": 0.068,
+    "sokPriceTl": 0.072,
+    "a101PriceTl": 0.069,
+    "kcalPerUnit": 0.63,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Süzme yoğurt",
+    "unit": "g",
+    "unitPriceTl": 0.135,
+    "bimPriceTl": 0.135,
+    "sokPriceTl": 0.145,
+    "a101PriceTl": 0.138,
+    "kcalPerUnit": 1.25,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Lor peyniri",
+    "unit": "g",
+    "unitPriceTl": 0.155,
+    "bimPriceTl": 0.155,
+    "sokPriceTl": 0.168,
+    "a101PriceTl": 0.158,
+    "kcalPerUnit": 1.03,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Beyaz peynir",
+    "unit": "g",
+    "unitPriceTl": 0.275,
+    "bimPriceTl": 0.275,
+    "sokPriceTl": 0.29,
+    "a101PriceTl": 0.278,
+    "kcalPerUnit": 2.65,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Kaşar peyniri",
+    "unit": "g",
+    "unitPriceTl": 0.335,
+    "bimPriceTl": 0.335,
+    "sokPriceTl": 0.35,
+    "a101PriceTl": 0.338,
+    "kcalPerUnit": 3.55,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Labne",
+    "unit": "g",
+    "unitPriceTl": 0.242,
+    "bimPriceTl": 0.245,
+    "sokPriceTl": 0.258,
+    "a101PriceTl": 0.242,
+    "kcalPerUnit": 2.15,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Sıvı krema",
+    "unit": "ml",
+    "unitPriceTl": 0.215,
+    "bimPriceTl": 0.215,
+    "sokPriceTl": 0.228,
+    "a101PriceTl": 0.218,
+    "kcalPerUnit": 3.4,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Krem şanti",
+    "unit": "paket",
+    "unitPriceTl": 27.0,
+    "bimPriceTl": 27.0,
+    "sokPriceTl": 29.0,
+    "a101PriceTl": 27.5,
+    "kcalPerUnit": 390.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Fıstık ezmesi",
+    "unit": "yk",
+    "unitPriceTl": 7.2,
+    "bimPriceTl": 7.2,
+    "sokPriceTl": 7.8,
+    "a101PriceTl": 7.4,
+    "kcalPerUnit": 94.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Fındık kreması",
+    "unit": "yk",
+    "unitPriceTl": 7.8,
+    "bimPriceTl": 7.8,
+    "sokPriceTl": 8.3,
+    "a101PriceTl": 7.9,
+    "kcalPerUnit": 81.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Bal",
+    "unit": "tk",
+    "unitPriceTl": 3.4,
+    "bimPriceTl": 3.4,
+    "sokPriceTl": 3.7,
+    "a101PriceTl": 3.5,
+    "kcalPerUnit": 21.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Pekmez",
+    "unit": "yk",
+    "unitPriceTl": 3.8,
+    "bimPriceTl": 3.9,
+    "sokPriceTl": 4.2,
+    "a101PriceTl": 3.8,
+    "kcalPerUnit": 58.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Tahin",
+    "unit": "yk",
+    "unitPriceTl": 5.8,
+    "bimPriceTl": 5.8,
+    "sokPriceTl": 6.2,
+    "a101PriceTl": 5.9,
+    "kcalPerUnit": 89.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "İnce bulgur",
+    "unit": "g",
+    "unitPriceTl": 0.058,
+    "bimPriceTl": 0.058,
+    "sokPriceTl": 0.063,
+    "a101PriceTl": 0.059,
+    "kcalPerUnit": 3.42,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Kuskus",
+    "unit": "g",
+    "unitPriceTl": 0.063,
+    "bimPriceTl": 0.063,
+    "sokPriceTl": 0.068,
+    "a101PriceTl": 0.064,
+    "kcalPerUnit": 3.6,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Hazır noodle",
+    "unit": "paket",
+    "unitPriceTl": 13.5,
+    "bimPriceTl": 13.5,
+    "sokPriceTl": 14.5,
+    "a101PriceTl": 13.75,
+    "kcalPerUnit": 340.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Hazır çorba",
+    "unit": "paket",
+    "unitPriceTl": 17.5,
+    "bimPriceTl": 17.5,
+    "sokPriceTl": 18.5,
+    "a101PriceTl": 17.75,
+    "kcalPerUnit": 220.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Lavaş",
+    "unit": "adet",
+    "unitPriceTl": 6.8,
+    "bimPriceTl": 6.8,
+    "sokPriceTl": 7.3,
+    "a101PriceTl": 6.9,
+    "kcalPerUnit": 185.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Tam buğday ekmek",
+    "unit": "dilim",
+    "unitPriceTl": 2.4,
+    "bimPriceTl": 2.4,
+    "sokPriceTl": 2.6,
+    "a101PriceTl": 2.5,
+    "kcalPerUnit": 74.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Simit",
+    "unit": "adet",
+    "unitPriceTl": 15.0,
+    "bimPriceTl": 15.0,
+    "sokPriceTl": 15.0,
+    "a101PriceTl": 15.0,
+    "kcalPerUnit": 275.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Zeytin",
+    "unit": "g",
+    "unitPriceTl": 0.24,
+    "bimPriceTl": 0.245,
+    "sokPriceTl": 0.26,
+    "a101PriceTl": 0.24,
+    "kcalPerUnit": 1.45,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Domates",
+    "unit": "adet",
+    "unitPriceTl": 5.8,
+    "bimPriceTl": 5.8,
+    "sokPriceTl": 6.2,
+    "a101PriceTl": 5.9,
+    "kcalPerUnit": 22.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Salatalık",
+    "unit": "adet",
+    "unitPriceTl": 4.8,
+    "bimPriceTl": 4.8,
+    "sokPriceTl": 5.2,
+    "a101PriceTl": 4.9,
+    "kcalPerUnit": 22.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Marul",
+    "unit": "yaprak",
+    "unitPriceTl": 0.95,
+    "bimPriceTl": 0.95,
+    "sokPriceTl": 1.05,
+    "a101PriceTl": 1.0,
+    "kcalPerUnit": 2.5,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Yeşil biber",
+    "unit": "adet",
+    "unitPriceTl": 3.4,
+    "bimPriceTl": 3.4,
+    "sokPriceTl": 3.7,
+    "a101PriceTl": 3.5,
+    "kcalPerUnit": 10.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Limon suyu",
+    "unit": "yk",
+    "unitPriceTl": 1.9,
+    "bimPriceTl": 1.9,
+    "sokPriceTl": 2.1,
+    "a101PriceTl": 2.0,
+    "kcalPerUnit": 4.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Zeytinyağı",
+    "unit": "yk",
+    "unitPriceTl": 5.8,
+    "bimPriceTl": 5.8,
+    "sokPriceTl": 6.2,
+    "a101PriceTl": 5.9,
+    "kcalPerUnit": 119.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Salça",
+    "unit": "yk",
+    "unitPriceTl": 2.85,
+    "bimPriceTl": 2.9,
+    "sokPriceTl": 3.2,
+    "a101PriceTl": 2.85,
+    "kcalPerUnit": 14.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Nar ekşisi",
+    "unit": "yk",
+    "unitPriceTl": 3.3,
+    "bimPriceTl": 3.4,
+    "sokPriceTl": 3.7,
+    "a101PriceTl": 3.3,
+    "kcalPerUnit": 45.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Chia tohumu",
+    "unit": "yk",
+    "unitPriceTl": 4.4,
+    "bimPriceTl": 4.4,
+    "sokPriceTl": 4.8,
+    "a101PriceTl": 4.5,
+    "kcalPerUnit": 58.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Kuru üzüm",
+    "unit": "g",
+    "unitPriceTl": 0.215,
+    "bimPriceTl": 0.215,
+    "sokPriceTl": 0.23,
+    "a101PriceTl": 0.218,
+    "kcalPerUnit": 2.99,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Ceviz içi",
+    "unit": "g",
+    "unitPriceTl": 0.47,
+    "bimPriceTl": 0.47,
+    "sokPriceTl": 0.5,
+    "a101PriceTl": 0.48,
+    "kcalPerUnit": 6.54,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Kakao",
+    "unit": "tk",
+    "unitPriceTl": 1.9,
+    "bimPriceTl": 1.9,
+    "sokPriceTl": 2.1,
+    "a101PriceTl": 1.95,
+    "kcalPerUnit": 7.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Tarçın",
+    "unit": "tk",
+    "unitPriceTl": 0.95,
+    "bimPriceTl": 0.95,
+    "sokPriceTl": 1.1,
+    "a101PriceTl": 1.0,
+    "kcalPerUnit": 6.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Hindistan cevizi",
+    "unit": "yk",
+    "unitPriceTl": 2.85,
+    "bimPriceTl": 2.9,
+    "sokPriceTl": 3.2,
+    "a101PriceTl": 2.85,
+    "kcalPerUnit": 52.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Hindi füme",
+    "unit": "g",
+    "unitPriceTl": 0.44,
+    "bimPriceTl": 0.44,
+    "sokPriceTl": 0.47,
+    "a101PriceTl": 0.45,
+    "kcalPerUnit": 1.1,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Çiğ badem",
+    "unit": "g",
+    "unitPriceTl": 0.48,
+    "bimPriceTl": 0.49,
+    "sokPriceTl": 0.52,
+    "a101PriceTl": 0.48,
+    "kcalPerUnit": 5.79,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Petibör bisküvi",
+    "unit": "paket",
+    "unitPriceTl": 23.0,
+    "bimPriceTl": 23.5,
+    "sokPriceTl": 25.0,
+    "a101PriceTl": 23.0,
+    "kcalPerUnit": 770.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Kedi dili bisküvi",
+    "unit": "paket",
+    "unitPriceTl": 56.0,
+    "bimPriceTl": 56.0,
+    "sokPriceTl": 60.0,
+    "a101PriceTl": 57.5,
+    "kcalPerUnit": 760.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Yulaflı bisküvi",
+    "unit": "paket",
+    "unitPriceTl": 27.0,
+    "bimPriceTl": 27.5,
+    "sokPriceTl": 29.0,
+    "a101PriceTl": 27.0,
+    "kcalPerUnit": 605.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Bitter çikolata",
+    "unit": "g",
+    "unitPriceTl": 0.63,
+    "bimPriceTl": 0.63,
+    "sokPriceTl": 0.68,
+    "a101PriceTl": 0.64,
+    "kcalPerUnit": 5.46,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Sütlü çikolata",
+    "unit": "g",
+    "unitPriceTl": 0.6,
+    "bimPriceTl": 0.6,
+    "sokPriceTl": 0.65,
+    "a101PriceTl": 0.61,
+    "kcalPerUnit": 5.35,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Tereyağı",
+    "unit": "g",
+    "unitPriceTl": 0.47,
+    "bimPriceTl": 0.47,
+    "sokPriceTl": 0.5,
+    "a101PriceTl": 0.48,
+    "kcalPerUnit": 7.17,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Un",
+    "unit": "yk",
+    "unitPriceTl": 1.15,
+    "bimPriceTl": 1.15,
+    "sokPriceTl": 1.25,
+    "a101PriceTl": 1.18,
+    "kcalPerUnit": 36.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Toz şeker",
+    "unit": "yk",
+    "unitPriceTl": 1.45,
+    "bimPriceTl": 1.45,
+    "sokPriceTl": 1.55,
+    "a101PriceTl": 1.48,
+    "kcalPerUnit": 48.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Kabartma tozu",
+    "unit": "tk",
+    "unitPriceTl": 0.95,
+    "bimPriceTl": 0.95,
+    "sokPriceTl": 1.05,
+    "a101PriceTl": 0.95,
+    "kcalPerUnit": 2.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Vanilin",
+    "unit": "paket",
+    "unitPriceTl": 2.85,
+    "bimPriceTl": 2.9,
+    "sokPriceTl": 3.2,
+    "a101PriceTl": 2.85,
+    "kcalPerUnit": 20.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Granül kahve",
+    "unit": "tk",
+    "unitPriceTl": 3.35,
+    "bimPriceTl": 3.4,
+    "sokPriceTl": 3.7,
+    "a101PriceTl": 3.35,
+    "kcalPerUnit": 2.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Puding tozu",
+    "unit": "paket",
+    "unitPriceTl": 25.0,
+    "bimPriceTl": 25.5,
+    "sokPriceTl": 27.5,
+    "a101PriceTl": 25.0,
+    "kcalPerUnit": 465.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Hazır çiğ köfte",
+    "unit": "g",
+    "unitPriceTl": 0.27,
+    "bimPriceTl": 0.27,
+    "sokPriceTl": 0.29,
+    "a101PriceTl": 0.275,
+    "kcalPerUnit": 1.85,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Tortilla cips",
+    "unit": "paket",
+    "unitPriceTl": 36.5,
+    "bimPriceTl": 37.0,
+    "sokPriceTl": 39.5,
+    "a101PriceTl": 36.5,
+    "kcalPerUnit": 640.0,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Vanilyalı dondurma",
+    "unit": "g",
+    "unitPriceTl": 0.185,
+    "bimPriceTl": 0.185,
+    "sokPriceTl": 0.2,
+    "a101PriceTl": 0.19,
+    "kcalPerUnit": 2.07,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Kakaolu dondurma",
+    "unit": "g",
+    "unitPriceTl": 0.192,
+    "bimPriceTl": 0.195,
+    "sokPriceTl": 0.21,
+    "a101PriceTl": 0.192,
+    "kcalPerUnit": 2.16,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  },
+  {
+    "name": "Çilekli dondurma",
+    "unit": "g",
+    "unitPriceTl": 0.188,
+    "bimPriceTl": 0.19,
+    "sokPriceTl": 0.205,
+    "a101PriceTl": 0.188,
+    "kcalPerUnit": 1.92,
+    "updatedLabel": "Aralık 2026 • BİM/ŞOK/A101 tahmini"
+  }
+]

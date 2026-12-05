@@ -43,6 +43,14 @@ data class IngredientPriceEntity(
     @PrimaryKey val name: String,
     val unit: String,
     val unitPriceTl: Double,
+    @ColumnInfo(defaultValue = "0.0")
+    val bimPriceTl: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val sokPriceTl: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val a101PriceTl: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val kcalPerUnit: Double = 0.0,
     val updatedLabel: String
 )
 
@@ -95,9 +103,18 @@ fun Recipe.toEntity(): RecipeEntity = RecipeEntity(
     createdAt = createdAt
 )
 
-fun IngredientPriceEntity.toDomain(): IngredientPrice = IngredientPrice(
-    name = name,
-    unit = unit,
-    unitPriceTl = unitPriceTl,
-    updatedLabel = updatedLabel
-)
+fun IngredientPriceEntity.toDomain(): IngredientPrice {
+    val bim = if (bimPriceTl > 0.0) bimPriceTl else unitPriceTl
+    val sok = if (sokPriceTl > 0.0) sokPriceTl else unitPriceTl
+    val a101 = if (a101PriceTl > 0.0) a101PriceTl else unitPriceTl
+    return IngredientPrice(
+        name = name,
+        unit = unit,
+        unitPriceTl = minOf(bim, sok, a101),
+        bimPriceTl = bim,
+        sokPriceTl = sok,
+        a101PriceTl = a101,
+        kcalPerUnit = kcalPerUnit.coerceAtLeast(0.0),
+        updatedLabel = updatedLabel
+    )
+}

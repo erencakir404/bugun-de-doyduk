@@ -1,0 +1,122 @@
+package com.erencakir.bugundedoyduk.domain
+
+import com.erencakir.bugundedoyduk.data.local.MarketPriceDto
+import com.erencakir.bugundedoyduk.data.local.toDomain
+import com.erencakir.bugundedoyduk.data.local.toEntity
+import com.erencakir.bugundedoyduk.data.model.EquipmentType
+import com.erencakir.bugundedoyduk.data.model.IngredientItem
+import com.erencakir.bugundedoyduk.data.model.Recipe
+import com.erencakir.bugundedoyduk.data.model.RecipeCategory
+import com.erencakir.bugundedoyduk.data.model.RecipeSource
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import kotlin.math.roundToInt
+
+/**
+ * Tüm 36 yerleşik tarif ve 65 süpermarket ürününün fiyat & kalori tutarlılığını
+ * gerçek assets JSON dosyaları üzerinden %100 doğrular.
+ */
+class SeedDataIntegrityTest {
+
+    @Serializable
+    private data class TestRecipeDto(
+        val id: String,
+        val title: String,
+        val description: String,
+        val ingredients: List<IngredientItem>,
+        val steps: List<String>,
+        val equipment: String,
+        val category: String,
+        val portions: Int,
+        val prepMinutes: Int,
+        val proteinGrams: Int,
+        val kcal: Int,
+        val isSporcu: Boolean,
+        val authorName: String,
+        val createdAt: Long
+    )
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private fun resolveAssetFile(name: String): File {
+        val candidates = listOf(
+            File("src/main/assets/$name"),
+            File("app/src/main/assets/$name")
+        )
+        return candidates.firstOrNull { it.exists() }
+            ?: error("Asset bulunamadı: $name (cwd=${File(".").absolutePath})")
+    }
+
+    @Test
+    fun allSeedRecipesHaveExactPricesAcrossThreeMarketsAndExactCalories() {
+        val priceDtos = json.decodeFromString<List<MarketPriceDto>>(resolveAssetFile("prices.json").readText())
+        val prices = priceDtos.map { it.toEntity().toDomain() }
+        val recipeDtos = json.decodeFromString<List<TestRecipeDto>>(resolveAssetFile("recipes.json").readText())
+
+        assertTrue("En az 36 tarif olmalı", recipeDtos.size >= 36)
+        assertTrue("En az 65 ürün olmalı", prices.size >= 65)
+
+        // Tüm ürünlerde geçerli BİM, ŞOK, A101 fiyatları ve kalori değeri olmalı
+        prices.forEach { p ->
+            assertTrue("${p.name} BİM fiyatı > 0 olmalı", p.bimPriceTl > 0.0)
+            assertTrue("${p.name} ŞOK fiyatı > 0 olmalı", p.sokPriceTl > 0.0)
+            assertTrue("${p.name} A101 fiyatı > 0 olmalı", p.a101PriceTl > 0.0)
+            assertTrue("${p.name} kalori > 0 olmalı", p.kcalPerUnit > 0.0)
+        }
+
+        // Dondurma ürünleri mevcut olmalı
+        val normalizedNames = prices.map { TurkishText.normalize(it.name) }.toSet()
+        assertTrue(TurkishText.normalize("Vanilyalı dondurma") in normalizedNames)
+        assertTrue(TurkishText.normalize("Kakaolu dondurma") in normalizedNames)
+        assertTrue(TurkishText.normalize("Çilekli dondurma") in normalizedNames)
+
+        // Her tarifin her malzemesi eksiksiz eşleşmeli, kalorisi tam tutmalı, market matematiği tutarlı olmalı
+        recipeDtos.forEach { dto ->
+            val recipe = Recipe(
+                id = dto.id,
+                title = dto.title,
+                description = dto.description,
+                ingredients = dto.ingredients,
+                steps = dto.steps,
+                equipment = EquipmentType.valueOf(dto.equipment),
+                category = RecipeCategory.valueOf(dto.category),
+                portions = dto.portions,
+                prepMinutes = dto.prepMinutes,
+                proteinGrams = dto.proteinGrams,
+                kcal = dto.kcal,
+                isSporcu = dto.isSporcu,
+                source = RecipeSource.SEED,
+                authorName = dto.authorName,
+                createdAt = dto.createdAt
+            )
+            val breakdown = CostCalculator.calculate(recipe, prices)
+
+            assertFalse("${recipe.title} fiyat eşleşmeyen malzeme içeriyor!", breakdown.hasUnpricedItems)
+            assertFalse("${recipe.title} kalorisi eksik malzeme içeriyor!", breakdown.hasUnestimatedKcal)
+
+            val sumLineKcal = breakdown.lines.sumOf { it.estimatedKcal ?: 0 }
+            assertEquals("${recipe.title} toplam kalori satır toplamına eşit olmalı", sumLineKcal, breakdown.totalKcal)
+            assertEquals(
+                "${recipe.title} porsiyon kalorisi tam hesaplanmalı",
+                (sumLineKcal.toDouble() / recipe.portions).roundToInt(),
+                breakdown.perPortionKcal
+            )
+            assertEquals("${recipe.title} JSON kcal değeri dinamik hesapla birebir örtüşmeli", dto.kcal, breakdown.perPortionKcal)
+
+            val minSingleMarket = minOf(
+                breakdown.marketTotals.bimTotalTl,
+                breakdown.marketTotals.sokTotalTl,
+                breakdown.marketTotals.a101TotalTl
+            )
+            assertTrue(
+                "${recipe.title} karma en ucuz toplam (${breakdown.marketTotals.cheapestMixTotalTl}) tek market en ucuzundan ($minSingleMarket) büyük olamaz",
+                breakdown.marketTotals.cheapestMixTotalTl <= minSingleMarket + 0.02
+            )
+        }
+    }
+}

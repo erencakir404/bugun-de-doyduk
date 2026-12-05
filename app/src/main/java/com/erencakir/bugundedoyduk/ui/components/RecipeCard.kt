@@ -252,7 +252,7 @@ fun RecipeCard(
                     }
 
                     Text(
-                        text = "${recipe.kcal} kcal",
+                        text = "${item.cost.perPortionKcal} kcal",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
