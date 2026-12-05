@@ -1,0 +1,96 @@
+package com.erencakir.bugundedoyduk.data.local
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import com.erencakir.bugundedoyduk.data.model.EquipmentType
+import com.erencakir.bugundedoyduk.data.model.IngredientItem
+import com.erencakir.bugundedoyduk.data.model.IngredientPrice
+import com.erencakir.bugundedoyduk.data.model.Recipe
+import com.erencakir.bugundedoyduk.data.model.RecipeSource
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+@Entity(tableName = "recipes")
+data class RecipeEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val description: String,
+    val ingredientsJson: String,
+    val stepsJson: String,
+    val equipment: String,
+    val portions: Int,
+    val prepMinutes: Int,
+    val proteinGrams: Int,
+    val kcal: Int,
+    val isSporcu: Boolean,
+    val source: String,
+    val authorName: String,
+    val createdAt: Long
+)
+
+@Entity(tableName = "favorites")
+data class FavoriteEntity(
+    @PrimaryKey val recipeId: String,
+    val addedAt: Long
+)
+
+@Entity(tableName = "ingredient_prices")
+data class IngredientPriceEntity(
+    @PrimaryKey val name: String,
+    val unit: String,
+    val unitPriceTl: Double,
+    val updatedLabel: String
+)
+
+private val localJson = Json { ignoreUnknownKeys = true }
+
+fun RecipeEntity.toDomain(): Recipe {
+    val ingredients = runCatching {
+        localJson.decodeFromString<List<IngredientItem>>(ingredientsJson)
+    }.getOrDefault(emptyList())
+    val steps = runCatching {
+        localJson.decodeFromString<List<String>>(stepsJson)
+    }.getOrDefault(emptyList())
+    val equip = runCatching { EquipmentType.valueOf(equipment) }.getOrDefault(EquipmentType.PISIRMESIZ)
+    val src = runCatching { RecipeSource.valueOf(source) }.getOrDefault(RecipeSource.SEED)
+    return Recipe(
+        id = id,
+        title = title,
+        description = description,
+        ingredients = ingredients,
+        steps = steps,
+        equipment = equip,
+        portions = portions.coerceAtLeast(1),
+        prepMinutes = prepMinutes.coerceAtLeast(1),
+        proteinGrams = proteinGrams.coerceAtLeast(0),
+        kcal = kcal.coerceAtLeast(0),
+        isSporcu = isSporcu,
+        source = src,
+        authorName = authorName,
+        createdAt = createdAt
+    )
+}
+
+fun Recipe.toEntity(): RecipeEntity = RecipeEntity(
+    id = id,
+    title = title,
+    description = description,
+    ingredientsJson = localJson.encodeToString(ingredients),
+    stepsJson = localJson.encodeToString(steps),
+    equipment = equipment.name,
+    portions = portions,
+    prepMinutes = prepMinutes,
+    proteinGrams = proteinGrams,
+    kcal = kcal,
+    isSporcu = isSporcu,
+    source = source.name,
+    authorName = authorName,
+    createdAt = createdAt
+)
+
+fun IngredientPriceEntity.toDomain(): IngredientPrice = IngredientPrice(
+    name = name,
+    unit = unit,
+    unitPriceTl = unitPriceTl,
+    updatedLabel = updatedLabel
+)

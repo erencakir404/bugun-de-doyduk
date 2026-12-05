@@ -1,0 +1,489 @@
+[
+  {
+    "id": "seed_01",
+    "title": "Kettle'da Muzlu Yulaf Lapası",
+    "description": "Sabah yemekhaneye yetişemediğin günlerde kettle'dan kaynar suyla 5 dakikada hazır doyurucu kahvaltı.",
+    "ingredients": [
+      {"name": "Yulaf ezmesi", "amount": 60, "unit": "g"},
+      {"name": "Muz", "amount": 1, "unit": "adet"},
+      {"name": "Tarçın", "amount": 1, "unit": "tk"},
+      {"name": "Bal", "amount": 1, "unit": "tk"}
+    ],
+    "steps": [
+      "Yulaf ezmesini derin bir kaseye alın.",
+      "Üzerini bir parmak geçecek kadar kettle'da kaynamış su ekleyip tabakla örtün.",
+      "4 dakika demlenmesini bekleyin, suyu çekince karıştırın.",
+      "Dilimlenmiş muz, tarçın ve bal ekleyerek tüketin."
+    ],
+    "equipment": "KETTLE",
+    "portions": 1,
+    "prepMinutes": 5,
+    "proteinGrams": 9,
+    "kcal": 345,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800001000
+  },
+  {
+    "id": "seed_02",
+    "title": "Ton Balıklı Nohut Salatası",
+    "description": "Antrenman sonrası ocaksız, yüksek proteinli ve bütçe dostu sporcu öğünü.",
+    "ingredients": [
+      {"name": "Konserve ton balığı", "amount": 80, "unit": "g"},
+      {"name": "Haşlanmış nohut konserve", "amount": 100, "unit": "g"},
+      {"name": "Limon suyu", "amount": 1, "unit": "yk"},
+      {"name": "Zeytinyağı", "amount": 0.5, "unit": "yk"}
+    ],
+    "steps": [
+      "Konserve nohutu süzüp sudan geçirin ve kaseye koyun.",
+      "Ton balığının yağını süzüp nohutların üzerine ekleyin.",
+      "Limon suyu, yarım yemek kaşığı zeytinyağı ve isteğe bağlı pul biberle karıştırın."
+    ],
+    "equipment": "PISIRMESIZ",
+    "portions": 1,
+    "prepMinutes": 6,
+    "proteinGrams": 29,
+    "kcal": 390,
+    "isSporcu": true,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800002000
+  },
+  {
+    "id": "seed_03",
+    "title": "Kettle'da Demleme Kısır",
+    "description": "İnce bulguru kaynar suyla demleyerek odada 12 dakikada hazırlanan klasik öğrenci kısırı.",
+    "ingredients": [
+      {"name": "İnce bulgur", "amount": 100, "unit": "g"},
+      {"name": "Salça", "amount": 1, "unit": "yk"},
+      {"name": "Nar ekşisi", "amount": 1, "unit": "yk"},
+      {"name": "Zeytinyağı", "amount": 1, "unit": "yk"},
+      {"name": "Domates", "amount": 1, "unit": "adet"},
+      {"name": "Salatalık", "amount": 1, "unit": "adet"}
+    ],
+    "steps": [
+      "İnce bulguru kapaklı bir kaba alın ve üzerini hafifçe geçecek kadar kaynar su dökün.",
+      "Kapağını kapatıp 8 dakika şişmesini bekleyin.",
+      "Salça, zeytinyağı ve nar ekşisini ekleyip kaşıkla iyice yedirin.",
+      "Küp doğranmış domates ve salatalığı karıştırarak servis edin."
+    ],
+    "equipment": "KETTLE",
+    "portions": 2,
+    "prepMinutes": 12,
+    "proteinGrams": 12,
+    "kcal": 480,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800003000
+  },
+  {
+    "id": "seed_04",
+    "title": "Lor Peynirli Sporcu Dürüm",
+    "description": "En ucuz protein kaynağı lor peyniri ile 4 dakikada yüksek proteinli lavaş dürüm.",
+    "ingredients": [
+      {"name": "Lavaş", "amount": 1, "unit": "adet"},
+      {"name": "Lor peyniri", "amount": 120, "unit": "g"},
+      {"name": "Domates", "amount": 1, "unit": "adet"},
+      {"name": "Marul", "amount": 2, "unit": "yaprak"},
+      {"name": "Zeytinyağı", "amount": 0.5, "unit": "yk"}
+    ],
+    "steps": [
+      "Lor peynirini kasede az zeytinyağı, tuz ve kekikle karıştırın.",
+      "Lavaşın ortasına marul yapraklarını ve lor karışımını yayın.",
+      "Dilimlenmiş domates ekleyip sıkıca sarın."
+    ],
+    "equipment": "PISIRMESIZ",
+    "portions": 1,
+    "prepMinutes": 4,
+    "proteinGrams": 24,
+    "kcal": 360,
+    "isSporcu": true,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800004000
+  },
+  {
+    "id": "seed_05",
+    "title": "Gece Yulafı (Yoğurtlu & Fıstık Ezmeli)",
+    "description": "Süt ve yoğurtla karıştırıp bekletilen, pişirme gerektirmeyen proteinli kahvaltı kasesi.",
+    "ingredients": [
+      {"name": "Yulaf ezmesi", "amount": 60, "unit": "g"},
+      {"name": "Yoğurt", "amount": 150, "unit": "g"},
+      {"name": "Fıstık ezmesi", "amount": 1, "unit": "yk"},
+      {"name": "Chia tohumu", "amount": 1, "unit": "yk"},
+      {"name": "Bal", "amount": 1, "unit": "tk"}
+    ],
+    "steps": [
+      "Kavanoza veya kaseye yulaf, chia tohumu ve yoğurdu ekleyip karıştırın.",
+      "Üzerine fıstık ezmesi ve bal gezdirin.",
+      "En az 20 dakika (imkân varsa serin yerde 2 saat) bekletip tüketin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "portions": 1,
+    "prepMinutes": 5,
+    "proteinGrams": 20,
+    "kcal": 465,
+    "isSporcu": true,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800005000
+  },
+  {
+    "id": "seed_06",
+    "title": "Ton Balıklı Tam Buğday Sandviç",
+    "description": "Sınav haftasında çantaya atıp kütüphaneye götürebileceğin pratik sandviç.",
+    "ingredients": [
+      {"name": "Tam buğday ekmek", "amount": 2, "unit": "dilim"},
+      {"name": "Konserve ton balığı", "amount": 80, "unit": "g"},
+      {"name": "Haşlanmış mısır konserve", "amount": 30, "unit": "g"},
+      {"name": "Marul", "amount": 2, "unit": "yaprak"},
+      {"name": "Limon suyu", "amount": 1, "unit": "yk"}
+    ],
+    "steps": [
+      "Yağı süzülmüş ton balığını mısır ve limon suyuyla karıştırın.",
+      "Ekmek dilimlerinin arasına marul ve ton balıklı karışımı yerleştirin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "portions": 1,
+    "prepMinutes": 5,
+    "proteinGrams": 25,
+    "kcal": 350,
+    "isSporcu": true,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800006000
+  },
+  {
+    "id": "seed_07",
+    "title": "Kettle'da Kuskuslu Yoğurt Salatası",
+    "description": "Kaynar suyla demlenen kuskus, yoğurt ve mısırla ferah ve ekonomik akşam öğünü.",
+    "ingredients": [
+      {"name": "Kuskus", "amount": 80, "unit": "g"},
+      {"name": "Yoğurt", "amount": 150, "unit": "g"},
+      {"name": "Haşlanmış mısır konserve", "amount": 40, "unit": "g"},
+      {"name": "Salatalık", "amount": 1, "unit": "adet"}
+    ],
+    "steps": [
+      "Kuskusu derin kaba koyup üzerini 2 parmak geçecek kadar kaynar su ekleyin ve kapatın.",
+      "10 dakika sonra fazla suyu süzün ve kuskusun ılımasını bekleyin.",
+      "Yoğurt, küp doğranmış salatalık ve mısırı ekleyip karıştırın."
+    ],
+    "equipment": "KETTLE",
+    "portions": 1,
+    "prepMinutes": 14,
+    "proteinGrams": 15,
+    "kcal": 430,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800007000
+  },
+  {
+    "id": "seed_08",
+    "title": "Konserve Mercimekli Piyaz Dürüm",
+    "description": "Bitkisel protein zengini, ucuz ve doyurucu konserve mercimek dürümü.",
+    "ingredients": [
+      {"name": "Lavaş", "amount": 1, "unit": "adet"},
+      {"name": "Haşlanmış mercimek konserve", "amount": 120, "unit": "g"},
+      {"name": "Domates", "amount": 1, "unit": "adet"},
+      {"name": "Nar ekşisi", "amount": 1, "unit": "yk"},
+      {"name": "Zeytinyağı", "amount": 0.5, "unit": "yk"}
+    ],
+    "steps": [
+      "Konserve mercimeği süzüp kaseye alın.",
+      "Küp doğranmış domates, nar ekşisi, zeytinyağı ve kimyonla harmanlayın.",
+      "Lavaş içine yerleştirip dürüm yaparak tüketin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "portions": 1,
+    "prepMinutes": 6,
+    "proteinGrams": 16,
+    "kcal": 370,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800008000
+  },
+  {
+    "id": "seed_09",
+    "title": "Sütlü Yulaflı Sporcu Shake (Kaşıkla)",
+    "description": "Blender gerektirmeden çalkalama şişesinde veya kasede hazırlanan ekonomik protein içeceği.",
+    "ingredients": [
+      {"name": "Süt", "amount": 250, "unit": "ml"},
+      {"name": "Yulaf ezmesi", "amount": 50, "unit": "g"},
+      {"name": "Lor peyniri", "amount": 60, "unit": "g"},
+      {"name": "Muz", "amount": 1, "unit": "adet"},
+      {"name": "Kakao", "amount": 1, "unit": "tk"}
+    ],
+    "steps": [
+      "Muzu çatal yardımıyla kasede iyice ezin.",
+      "Lor peyniri, kakao ve ince yulafı ekleyip sütle açın.",
+      "Şişede iyice çalkalayın veya kasede pürüzsüz olana kadar karıştırıp tüketin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "portions": 1,
+    "prepMinutes": 5,
+    "proteinGrams": 24,
+    "kcal": 440,
+    "isSporcu": true,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800009000
+  },
+  {
+    "id": "seed_10",
+    "title": "Fıstık Ezmeli Muzlu Ekmek",
+    "description": "Ders arası 2 dakikada hazırlanan enerji deposu atıştırmalık.",
+    "ingredients": [
+      {"name": "Tam buğday ekmek", "amount": 2, "unit": "dilim"},
+      {"name": "Fıstık ezmesi", "amount": 2, "unit": "yk"},
+      {"name": "Muz", "amount": 1, "unit": "adet"},
+      {"name": "Tarçın", "amount": 0.5, "unit": "tk"}
+    ],
+    "steps": [
+      "Ekmek dilimlerinin üzerine fıstık ezmesi sürün.",
+      "Muzu dilimleyip yerleştirin ve üzerine tarçın serpin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "portions": 1,
+    "prepMinutes": 3,
+    "proteinGrams": 13,
+    "kcal": 410,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800010000
+  },
+  {
+    "id": "seed_11",
+    "title": "Ortak Mutfak Mikrodalgada Kaşarlı Lavaş",
+    "description": "Tost makinesi yasak olduğundan ortak mutfaktaki mikrodalgada 90 saniyede eriyen peynirli dürüm.",
+    "ingredients": [
+      {"name": "Lavaş", "amount": 1, "unit": "adet"},
+      {"name": "Kaşar peyniri", "amount": 60, "unit": "g"},
+      {"name": "Hindi füme", "amount": 40, "unit": "g"},
+      {"name": "Domates", "amount": 0.5, "unit": "adet"}
+    ],
+    "steps": [
+      "Lavaşın yarısına dilimlenmiş kaşar peyniri ve hindi fümeyi dizin.",
+      "Lavaşı yarım ay şeklinde kapatıp mikrodalgaya uygun tabağa koyun.",
+      "Ortak mutfak mikrodalgasında 60–90 saniye peynir eriyene kadar ısıtın.",
+      "Çıkarınca domates dilimlerini ekleyip tüketin."
+    ],
+    "equipment": "MIKRODALGA_ORTAK_MUTFAK",
+    "portions": 1,
+    "prepMinutes": 4,
+    "proteinGrams": 25,
+    "kcal": 430,
+    "isSporcu": true,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800011000
+  },
+  {
+    "id": "seed_12",
+    "title": "Kettle'da Zenginleştirilmiş Noodle",
+    "description": "Sade noodle'ı mısır ve peynirle daha doyurucu hâle getiren gece atıştırmalığı.",
+    "ingredients": [
+      {"name": "Hazır noodle", "amount": 1, "unit": "paket"},
+      {"name": "Haşlanmış mısır konserve", "amount": 40, "unit": "g"},
+      {"name": "Kaşar peyniri", "amount": 30, "unit": "g"}
+    ],
+    "steps": [
+      "Noodle'ı ve baharatını ısıya dayanıklı kaseye alın.",
+      "Kettle'da kaynattığınız suyu ekleyip üzerini 4 dakika kapatın.",
+      "Sıcakken mısır ve ince doğranmış kaşar peynirini karıştırın."
+    ],
+    "equipment": "KETTLE",
+    "portions": 1,
+    "prepMinutes": 6,
+    "proteinGrams": 14,
+    "kcal": 460,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800012000
+  },
+  {
+    "id": "seed_13",
+    "title": "Mikrodalgada Kupa Kakaolu Yulaf Keki",
+    "description": "Tatlı krizine dışarıdan pahalı pasta yerine ortak mutfak mikrodalgasında 2 dakikada fit kek.",
+    "ingredients": [
+      {"name": "Yulaf ezmesi", "amount": 45, "unit": "g"},
+      {"name": "Süt", "amount": 60, "unit": "ml"},
+      {"name": "Muz", "amount": 0.5, "unit": "adet"},
+      {"name": "Kakao", "amount": 1, "unit": "tk"},
+      {"name": "Bal", "amount": 1, "unit": "tk"}
+    ],
+    "steps": [
+      "Yarım muzu büyük bir kupada çatalla ezin.",
+      "Yulaf, süt, kakao ve balı ekleyip iyice karıştırın.",
+      "Ortak mutfak mikrodalgasında yüksek ayarda 90–120 saniye pişirin."
+    ],
+    "equipment": "MIKRODALGA_ORTAK_MUTFAK",
+    "portions": 1,
+    "prepMinutes": 5,
+    "proteinGrams": 8,
+    "kcal": 295,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800013000
+  },
+  {
+    "id": "seed_14",
+    "title": "Konserve Fasulye Piyazı",
+    "description": "Pişirme olmadan 5 dakikada hazırlanan, bol lifli ve çok ekonomik klasik piyaz.",
+    "ingredients": [
+      {"name": "Haşlanmış fasulye konserve", "amount": 150, "unit": "g"},
+      {"name": "Domates", "amount": 1, "unit": "adet"},
+      {"name": "Yeşil biber", "amount": 1, "unit": "adet"},
+      {"name": "Limon suyu", "amount": 1, "unit": "yk"},
+      {"name": "Zeytinyağı", "amount": 1, "unit": "yk"}
+    ],
+    "steps": [
+      "Haşlanmış fasulyeyi süzüp sudan geçirin.",
+      "Domates ve yeşil biberi küçük doğrayıp fasulyeye ekleyin.",
+      "Limon suyu, zeytinyağı, tuz ve sumakla karıştırın."
+    ],
+    "equipment": "PISIRMESIZ",
+    "portions": 1,
+    "prepMinutes": 6,
+    "proteinGrams": 13,
+    "kcal": 310,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800014000
+  },
+  {
+    "id": "seed_15",
+    "title": "Süzme Yoğurtlu Hindi Füme Kasesi",
+    "description": "Düşük karbonhidratlı, yüksek proteinli ve pişirmesiz sporcu akşam öğünü.",
+    "ingredients": [
+      {"name": "Süzme yoğurt", "amount": 150, "unit": "g"},
+      {"name": "Hindi füme", "amount": 70, "unit": "g"},
+      {"name": "Salatalık", "amount": 1, "unit": "adet"},
+      {"name": "Ceviz içi", "amount": 15, "unit": "g"}
+    ],
+    "steps": [
+      "Süzme yoğurdu kaseye alıp az tuz ve nane ile karıştırın.",
+      "Doğranmış hindi füme, salatalık ve ceviz içini üzerine yerleştirin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "portions": 1,
+    "prepMinutes": 5,
+    "proteinGrams": 27,
+    "kcal": 340,
+    "isSporcu": true,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800015000
+  },
+  {
+    "id": "seed_16",
+    "title": "Simit Arası Labne & Zeytin Kahvaltısı",
+    "description": "Yurttan derse koşarken 3 dakikada hazırlanan klasik ekonomik kahvaltı.",
+    "ingredients": [
+      {"name": "Simit", "amount": 1, "unit": "adet"},
+      {"name": "Labne", "amount": 40, "unit": "g"},
+      {"name": "Zeytin", "amount": 30, "unit": "g"},
+      {"name": "Domates", "amount": 0.5, "unit": "adet"}
+    ],
+    "steps": [
+      "Simidi ortadan ikiye bölün.",
+      "İç yüzeyine labne sürüp çekirdeksiz zeytin ve domates dilimlerini yerleştirin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "portions": 1,
+    "prepMinutes": 3,
+    "proteinGrams": 11,
+    "kcal": 420,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800016000
+  },
+  {
+    "id": "seed_17",
+    "title": "Kettle'da Hazır Çorba + Ekmek Kruton",
+    "description": "Soğuk kış akşamlarında kettle'da kaynar suyla 5 dakikada sıcak kase çorba.",
+    "ingredients": [
+      {"name": "Hazır çorba", "amount": 1, "unit": "paket"},
+      {"name": "Tam buğday ekmek", "amount": 2, "unit": "dilim"},
+      {"name": "Limon suyu", "amount": 0.5, "unit": "yk"}
+    ],
+    "steps": [
+      "Büyük kupaya veya kaseye çorba tozunu dökün.",
+      "Kettle'da kaynayan suyu yavaş yavaş ekleyip topak kalmayacak şekilde karıştırın.",
+      "3 dakika bekleyip küp doğranmış ekmek ve limon suyuyla servis edin."
+    ],
+    "equipment": "KETTLE",
+    "portions": 1,
+    "prepMinutes": 5,
+    "proteinGrams": 8,
+    "kcal": 250,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800017000
+  },
+  {
+    "id": "seed_18",
+    "title": "Tahin Pekmezli Yulaf & Elma Kasesi",
+    "description": "Kış aylarında enerji veren, tamamen raf ömrü uzun malzemelerle yapılan kahvaltı.",
+    "ingredients": [
+      {"name": "Yulaf ezmesi", "amount": 50, "unit": "g"},
+      {"name": "Elma", "amount": 1, "unit": "adet"},
+      {"name": "Tahin", "amount": 1, "unit": "yk"},
+      {"name": "Pekmez", "amount": 1, "unit": "yk"},
+      {"name": "Kuru üzüm", "amount": 20, "unit": "g"}
+    ],
+    "steps": [
+      "Yulafı kettle'dan az miktarda sıcak suyla 3 dakika yumuşatın.",
+      "Küp doğranmış elma ve kuru üzümü ekleyin.",
+      "Üzerine tahin ve pekmez gezdirip karıştırın."
+    ],
+    "equipment": "KETTLE",
+    "portions": 1,
+    "prepMinutes": 6,
+    "proteinGrams": 9,
+    "kcal": 435,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800018000
+  },
+  {
+    "id": "seed_19",
+    "title": "Mikrodalgada Nohutlu & Peynirli Sıcak Kase",
+    "description": "Ortak mutfak mikrodalgasında 2 dakikada hazırlanan sıcak, baharatlı protein kasesi.",
+    "ingredients": [
+      {"name": "Haşlanmış nohut konserve", "amount": 150, "unit": "g"},
+      {"name": "Salça", "amount": 0.5, "unit": "yk"},
+      {"name": "Beyaz peynir", "amount": 50, "unit": "g"},
+      {"name": "Zeytinyağı", "amount": 0.5, "unit": "yk"}
+    ],
+    "steps": [
+      "Süzülmüş nohutları mikrodalgaya uygun kasede salça, zeytinyağı ve 2 yemek kaşığı suyla karıştırın.",
+      "Mikrodalgada 90 saniye ısıtın.",
+      "Sıcak nohutların üzerine ufalanmış beyaz peynir ekleyip tüketin."
+    ],
+    "equipment": "MIKRODALGA_ORTAK_MUTFAK",
+    "portions": 1,
+    "prepMinutes": 5,
+    "proteinGrams": 21,
+    "kcal": 385,
+    "isSporcu": true,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800019000
+  },
+  {
+    "id": "seed_20",
+    "title": "Yoğurtlu Bademli Enerji Kasesi",
+    "description": "Gece ders çalışırken abur cubur yerine sağlıklı ve tok tutan 3 dakikalık kase.",
+    "ingredients": [
+      {"name": "Yoğurt", "amount": 200, "unit": "g"},
+      {"name": "Elma", "amount": 1, "unit": "adet"},
+      {"name": "Çiğ badem", "amount": 20, "unit": "g"},
+      {"name": "Kuru üzüm", "amount": 15, "unit": "g"},
+      {"name": "Tarçın", "amount": 0.5, "unit": "tk"}
+    ],
+    "steps": [
+      "Yoğurdu kaseye alın ve tarçınla karıştırın.",
+      "Küp doğranmış elma, çiğ badem ve kuru üzümü üzerine ekleyin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "portions": 1,
+    "prepMinutes": 3,
+    "proteinGrams": 12,
+    "kcal": 325,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800020000
+  }
+]

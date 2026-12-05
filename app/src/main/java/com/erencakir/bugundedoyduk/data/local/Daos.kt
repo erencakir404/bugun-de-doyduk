@@ -1,0 +1,61 @@
+package com.erencakir.bugundedoyduk.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface RecipeDao {
+    @Query("SELECT * FROM recipes ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<RecipeEntity>>
+
+    @Query("SELECT * FROM recipes WHERE source = :source ORDER BY createdAt DESC")
+    fun observeBySource(source: String): Flow<List<RecipeEntity>>
+
+    @Query("SELECT * FROM recipes WHERE id = :id LIMIT 1")
+    fun observeById(id: String): Flow<RecipeEntity?>
+
+    @Query("SELECT COUNT(*) FROM recipes WHERE source = 'SEED'")
+    suspend fun countSeedRecipes(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(recipes: List<RecipeEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(recipe: RecipeEntity)
+
+    @Query("DELETE FROM recipes WHERE source = 'COMMUNITY'")
+    suspend fun clearCommunityRecipes()
+}
+
+@Dao
+interface FavoriteDao {
+    @Query("SELECT recipeId FROM favorites ORDER BY addedAt DESC")
+    fun observeFavoriteIds(): Flow<List<String>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM favorites WHERE recipeId = :recipeId)")
+    fun observeIsFavorite(recipeId: String): Flow<Boolean>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun addFavorite(entity: FavoriteEntity)
+
+    @Query("DELETE FROM favorites WHERE recipeId = :recipeId")
+    suspend fun removeFavorite(recipeId: String)
+}
+
+@Dao
+interface PriceDao {
+    @Query("SELECT * FROM ingredient_prices")
+    fun observeAll(): Flow<List<IngredientPriceEntity>>
+
+    @Query("SELECT * FROM ingredient_prices")
+    suspend fun getAll(): List<IngredientPriceEntity>
+
+    @Query("SELECT COUNT(*) FROM ingredient_prices")
+    suspend fun count(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(prices: List<IngredientPriceEntity>)
+}
