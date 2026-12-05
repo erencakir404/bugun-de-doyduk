@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -28,6 +29,12 @@ interface RecipeDao {
 
     @Query("DELETE FROM recipes WHERE source = 'COMMUNITY'")
     suspend fun clearCommunityRecipes()
+
+    @Transaction
+    suspend fun replaceCommunityRecipes(recipes: List<RecipeEntity>) {
+        clearCommunityRecipes()
+        insertAll(recipes)
+    }
 }
 
 @Dao

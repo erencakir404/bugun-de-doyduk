@@ -99,8 +99,7 @@ class RecipeRepository(
     suspend fun refreshCommunityRecipes(): CommunityResult<Int> {
         return when (val result = communityDataSource.fetchLatestRecipes()) {
             is CommunityResult.Success -> {
-                recipeDao.clearCommunityRecipes()
-                recipeDao.insertAll(result.data.map { it.toEntity() })
+                recipeDao.replaceCommunityRecipes(result.data.map { it.toEntity() })
                 CommunityResult.Success(result.data.size)
             }
             is CommunityResult.Error -> result
