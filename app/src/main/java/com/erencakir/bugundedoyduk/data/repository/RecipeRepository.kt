@@ -5,27 +5,40 @@ import com.erencakir.bugundedoyduk.data.local.FavoriteEntity
 import com.erencakir.bugundedoyduk.data.local.RecipeDao
 import com.erencakir.bugundedoyduk.data.local.SeedManager
 import com.erencakir.bugundedoyduk.data.local.toDomain
+import com.erencakir.bugundedoyduk.data.local.toEntity
+import com.erencakir.bugundedoyduk.data.model.Recipe
 import com.erencakir.bugundedoyduk.data.model.RecipeSource
 import com.erencakir.bugundedoyduk.data.price.PriceSource
+import com.erencakir.bugundedoyduk.data.remote.CommunityRecipeDataSource
+import com.erencakir.bugundedoyduk.data.remote.CommunityResult
 import com.erencakir.bugundedoyduk.domain.CostCalculator
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 
 class RecipeRepository(
     private val recipeDao: RecipeDao,
     private val favoriteDao: FavoriteDao,
     private val priceSource: PriceSource,
-    private val seedManager: SeedManager
+    private val seedManager: SeedManager,
+    private val communityDataSource: CommunityRecipeDataSource
 ) {
+    val isCommunityConfigured: Boolean
+        get() = communityDataSource.isConfigured
+
     suspend fun ensureSeeded() {
         seedManager.seedIfNeeded()
     }
 
     fun observeCatalogRecipes(): Flow<List<RecipeWithCost>> =
+        observeRecipesBySource(RecipeSource.SEED)
+
+    fun observeCommunityRecipes(): Flow<List<RecipeWithCost>> =
+        observeRecipesBySource(RecipeSource.COMMUNITY)
+
+    private fun observeRecipesBySource(source: RecipeSource): Flow<List<RecipeWithCost>> =
         combine(
-            recipeDao.observeBySource(RecipeSource.SEED.name),
+            recipeDao.observeBySource(source.name),
             priceSource.observePrices(),
             favoriteDao.observeFavoriteIds()
         ) { entities, prices, favIds ->
@@ -80,6 +93,29 @@ class RecipeRepository(
             favoriteDao.removeFavorite(recipeId)
         } else {
             favoriteDao.addFavorite(FavoriteEntity(recipeId = recipeId, addedAt = System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun refreshCommunityRecipes(): CommunityResult<Int> {
+        return when (val result = communityDataSource.fetchLatestRecipes()) {
+            is CommunityResult.Success -> {
+                recipeDao.clearCommunityRecipes()
+                recipeDao.insertAll(result.data.map { it.toEntity() })
+                CommunityResult.Success(result.data.size)
+            }
+            is CommunityResult.Error -> result
+            CommunityResult.NotConfigured -> CommunityResult.NotConfigured
+        }
+    }
+
+    suspend fun shareRecipe(recipe: Recipe): CommunityResult<Recipe> {
+        return when (val result = communityDataSource.submitRecipe(recipe)) {
+            is CommunityResult.Success -> {
+                recipeDao.insert(result.data.toEntity())
+                result
+            }
+            is CommunityResult.Error -> result
+            CommunityResult.NotConfigured -> CommunityResult.NotConfigured
         }
     }
 }

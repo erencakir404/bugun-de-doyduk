@@ -40,6 +40,8 @@ import androidx.navigation.navArgument
 import com.erencakir.bugundedoyduk.AppContainer
 import com.erencakir.bugundedoyduk.BuildConfig
 import com.erencakir.bugundedoyduk.R
+import com.erencakir.bugundedoyduk.ui.community.CommunityScreen
+import com.erencakir.bugundedoyduk.ui.community.CommunityViewModel
 import com.erencakir.bugundedoyduk.ui.detail.DetailScreen
 import com.erencakir.bugundedoyduk.ui.detail.DetailViewModel
 import com.erencakir.bugundedoyduk.ui.favorites.FavoritesScreen
@@ -128,9 +130,15 @@ fun BugundeDoydukRoot(container: AppContainer) {
                 )
             }
             composable(Routes.COMMUNITY) {
-                PlaceholderScreen(
-                    title = "Öğrenci Topluluğu",
-                    description = "Diğer KYK öğrencilerinin paylaştığı tarifler Hafta 4'te Firebase + Room önbelleğiyle eklenecek."
+                val communityVm: CommunityViewModel = viewModel(
+                    factory = CommunityViewModel.factory(
+                        container.recipeRepository,
+                        container.connectivityObserver
+                    )
+                )
+                CommunityScreen(
+                    viewModel = communityVm,
+                    onRecipeClick = { id -> navController.navigate(Routes.detailRoute(id)) }
                 )
             }
             composable(Routes.SHARE) {
