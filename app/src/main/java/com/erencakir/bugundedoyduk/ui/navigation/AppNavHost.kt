@@ -48,6 +48,8 @@ import com.erencakir.bugundedoyduk.ui.favorites.FavoritesScreen
 import com.erencakir.bugundedoyduk.ui.favorites.FavoritesViewModel
 import com.erencakir.bugundedoyduk.ui.home.HomeScreen
 import com.erencakir.bugundedoyduk.ui.home.HomeViewModel
+import com.erencakir.bugundedoyduk.ui.share.ShareScreen
+import com.erencakir.bugundedoyduk.ui.share.ShareViewModel
 import com.erencakir.bugundedoyduk.ui.splash.SplashScreen
 
 object Routes {
@@ -142,9 +144,19 @@ fun BugundeDoydukRoot(container: AppContainer) {
                 )
             }
             composable(Routes.SHARE) {
-                PlaceholderScreen(
-                    title = "Tarif Paylaş",
-                    description = "Tarif paylaşım formu Hafta 4'te eklenecek."
+                val shareVm: ShareViewModel = viewModel(
+                    factory = ShareViewModel.factory(
+                        container.recipeRepository,
+                        container.connectivityObserver
+                    )
+                )
+                ShareScreen(
+                    viewModel = shareVm,
+                    onSharedSuccessfully = {
+                        navController.navigate(Routes.COMMUNITY) {
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
             composable(Routes.FAVORITES) {

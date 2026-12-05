@@ -1,0 +1,36 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /recipes/{recipeId} {
+      // Tüm öğrenciler paylaşılan tarifleri okuyabilir
+      allow read: if true;
+
+      // Yalnızca kimlik doğrulamış (anonim dahil) kullanıcılar şema kurallarına uygun tarif ekleyebilir
+      allow create: if request.auth != null
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 300
+        && request.resource.data.ingredients is list
+        && request.resource.data.ingredients.size() >= 1
+        && request.resource.data.ingredients.size() <= 30
+        && request.resource.data.steps is list
+        && request.resource.data.steps.size() >= 1
+        && request.resource.data.steps.size() <= 20
+        && request.resource.data.equipment in ['PISIRMESIZ', 'KETTLE', 'MIKRODALGA_ORTAK_MUTFAK']
+        && request.resource.data.portions is int
+        && request.resource.data.portions >= 1
+        && request.resource.data.portions <= 20
+        && request.resource.data.prepMinutes is int
+        && request.resource.data.prepMinutes >= 1
+        && request.resource.data.prepMinutes <= 180;
+
+      // Güncelleme ve silme yalnızca tarifi oluşturan kullanıcıya açıktır
+      allow update, delete: if request.auth != null
+        && resource.data.authorUid == request.auth.uid;
+    }
+  }
+}
