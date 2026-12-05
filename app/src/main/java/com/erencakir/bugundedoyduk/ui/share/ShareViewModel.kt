@@ -33,7 +33,7 @@ data class ShareUiState(
 
 class ShareViewModel(
     private val repository: RecipeRepository,
-    connectivityObserver: ConnectivityObserver
+    private val connectivityObserver: ConnectivityObserver
 ) : ViewModel() {
 
     private val draftFlow = MutableStateFlow(ShareFormDraft())
@@ -86,31 +86,41 @@ class ShareViewModel(
     }
 
     fun submit() {
-        val currentState = uiState.value
-        if (!currentState.canSubmit) return
+        if (!repository.isCommunityConfigured) {
+            submitErrorFlow.value = "Paylaşım henüz yapılandırılmadı."
+            return
+        }
+        if (!connectivityObserver.isCurrentlyOnline()) {
+            submitErrorFlow.value = "İnternet bağlantısı yok. Çevrimiçi olduğunda tekrar dene."
+            return
+        }
+        if (!isSubmittingFlow.compareAndSet(expect = false, update = true)) return
 
-        when (val validation = RecipeValidator.validate(currentState.draft)) {
+        when (val validation = RecipeValidator.validate(draftFlow.value)) {
             is ValidationResult.Invalid -> {
                 validationErrorsFlow.value = validation.errors
+                isSubmittingFlow.value = false
             }
             is ValidationResult.Valid -> {
+                validationErrorsFlow.value = emptyList()
+                submitErrorFlow.value = null
                 viewModelScope.launch {
-                    isSubmittingFlow.value = true
-                    validationErrorsFlow.value = emptyList()
-                    submitErrorFlow.value = null
-                    when (val result = repository.shareRecipe(validation.recipe)) {
-                        is CommunityResult.Success -> {
-                            draftFlow.value = ShareFormDraft()
-                            successMessageFlow.value = "Tarifin toplulukla paylaşıldı!"
+                    try {
+                        when (val result = repository.shareRecipe(validation.recipe)) {
+                            is CommunityResult.Success -> {
+                                draftFlow.value = ShareFormDraft()
+                                successMessageFlow.value = "Tarifin toplulukla paylaşıldı!"
+                            }
+                            is CommunityResult.Error -> {
+                                submitErrorFlow.value = result.message
+                            }
+                            CommunityResult.NotConfigured -> {
+                                submitErrorFlow.value = "Paylaşım henüz yapılandırılmadı."
+                            }
                         }
-                        is CommunityResult.Error -> {
-                            submitErrorFlow.value = result.message
-                        }
-                        CommunityResult.NotConfigured -> {
-                            submitErrorFlow.value = "Paylaşım henüz yapılandırılmadı."
-                        }
+                    } finally {
+                        isSubmittingFlow.value = false
                     }
-                    isSubmittingFlow.value = false
                 }
             }
         }
