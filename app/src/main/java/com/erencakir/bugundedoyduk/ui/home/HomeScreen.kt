@@ -1,7 +1,9 @@
 package com.erencakir.bugundedoyduk.ui.home
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +30,6 @@ import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Microwave
-import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,6 +48,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,8 +58,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.ui.components.RecipeCard
-import com.erencakir.bugundedoyduk.ui.theme.EquipKettleStart
-import com.erencakir.bugundedoyduk.ui.theme.EquipMicrowaveStart
 
 @Composable
 fun HomeScreen(
@@ -83,24 +84,15 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
+                Image(
+                    painter = painterResource(id = R.drawable.brand_logo),
+                    contentDescription = stringResource(R.string.app_name),
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(EquipMicrowaveStart, EquipKettleStart)
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Restaurant,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(

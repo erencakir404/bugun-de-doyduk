@@ -1,7 +1,9 @@
 package com.erencakir.bugundedoyduk.ui.navigation
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +28,6 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocalOffer
-import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.HorizontalDivider
@@ -43,9 +44,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -71,8 +73,6 @@ import com.erencakir.bugundedoyduk.ui.home.HomeViewModel
 import com.erencakir.bugundedoyduk.ui.share.ShareScreen
 import com.erencakir.bugundedoyduk.ui.share.ShareViewModel
 import com.erencakir.bugundedoyduk.ui.splash.SplashScreen
-import com.erencakir.bugundedoyduk.ui.theme.EquipKettleStart
-import com.erencakir.bugundedoyduk.ui.theme.EquipMicrowaveStart
 
 object Routes {
     const val SPLASH = "splash"
@@ -261,24 +261,15 @@ private fun ProfileScreen() {
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
+                Image(
+                    painter = painterResource(id = R.drawable.brand_logo),
+                    contentDescription = stringResource(R.string.app_name),
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(54.dp)
+                        .size(56.dp)
                         .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(EquipMicrowaveStart, EquipKettleStart)
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Restaurant,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                )
                 Spacer(modifier = Modifier.width(14.dp))
                 Column {
                     Text(
