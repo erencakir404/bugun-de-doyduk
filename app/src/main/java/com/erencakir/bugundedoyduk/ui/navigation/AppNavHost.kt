@@ -42,6 +42,8 @@ import com.erencakir.bugundedoyduk.BuildConfig
 import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.ui.detail.DetailScreen
 import com.erencakir.bugundedoyduk.ui.detail.DetailViewModel
+import com.erencakir.bugundedoyduk.ui.favorites.FavoritesScreen
+import com.erencakir.bugundedoyduk.ui.favorites.FavoritesViewModel
 import com.erencakir.bugundedoyduk.ui.home.HomeScreen
 import com.erencakir.bugundedoyduk.ui.home.HomeViewModel
 import com.erencakir.bugundedoyduk.ui.splash.SplashScreen
@@ -138,9 +140,12 @@ fun BugundeDoydukRoot(container: AppContainer) {
                 )
             }
             composable(Routes.FAVORITES) {
-                PlaceholderScreen(
-                    title = "Favori Tariflerim",
-                    description = "Favori ekranı sıradaki adımda eklenecek."
+                val favVm: FavoritesViewModel = viewModel(
+                    factory = FavoritesViewModel.factory(container.recipeRepository)
+                )
+                FavoritesScreen(
+                    viewModel = favVm,
+                    onRecipeClick = { id -> navController.navigate(Routes.detailRoute(id)) }
                 )
             }
             composable(Routes.PROFILE) {
