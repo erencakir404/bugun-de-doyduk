@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bugün de Doyduk</string>
+    <string name="splash_tagline">KYK dostu, bütçe dostu, pratik tarifler</string>
+    <string name="nav_recipes">Tarifler</string>
+    <string name="nav_community">Topluluk</string>
+    <string name="nav_share">Paylaş</string>
+    <string name="nav_favorites">Favoriler</string>
+    <string name="nav_profile">Profil</string>
+    <string name="search_hint">Tarif veya malzeme ara…</string>
+    <string name="filter_all">Hepsi</string>
+    <string name="filter_no_cook">Pişirmesiz</string>
+    <string name="filter_kettle">Kettle</string>
+    <string name="filter_microwave">Mikrodalga</string>
+    <string name="filter_athlete">Sporcu (20g+)</string>
+    <string name="filter_budget">≤ 50 ₺</string>
+    <string name="dorm_rule_disclaimer">Yurt kuralları yurda göre değişebilir. Kendi yurdunuzun yönetmeliğini kontrol ediniz.</string>
+    <string name="price_disclaimer">Fiyatlar Aralık 2026 tahmini ortalama değerlerdir; marketlere göre değişebilir.</string>
+    <string name="offline_banner">İnternet yok, kayıtlı tarifler gösteriliyor</string>
+    <string name="community_not_configured">Paylaşım henüz yapılandırılmadı (Firebase yapılandırması bekleniyor). Temel tarifler internetsiz olarak kullanılabilir.</string>
+</resources>
