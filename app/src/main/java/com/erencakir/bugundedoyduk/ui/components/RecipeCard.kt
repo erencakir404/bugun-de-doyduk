@@ -47,7 +47,9 @@ fun RecipeCard(
 ) {
     val recipe = item.recipe
     val visual = recipe.equipment.visual()
-    val portionPriceText = String.format(TurkishText.LOCALE, "~%.2f ₺", item.cost.perPortionCostTl)
+    val totalPriceText = String.format(TurkishText.LOCALE, "~%.0f ₺", item.cost.totalCostTl)
+    val exactPriceText = String.format(TurkishText.LOCALE, "~%.2f ₺", item.cost.totalCostTl)
+    val perPortionShort = String.format(TurkishText.LOCALE, "%.0f₺/pors", item.cost.perPortionCostTl)
     val isAthlete = recipe.isSporcu || recipe.proteinGrams >= 20
 
     Surface(
@@ -96,12 +98,22 @@ fun RecipeCard(
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
                             text = visual.shortLabel,
                             style = MaterialTheme.typography.labelSmall,
                             color = visual.gradientStart
+                        )
+                        Text(
+                            text = "•",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = recipe.category.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = "•",
@@ -115,7 +127,7 @@ fun RecipeCard(
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = "${recipe.prepMinutes} dk • ${recipe.portions} pors",
+                            text = "${recipe.prepMinutes} dk",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -189,15 +201,15 @@ fun RecipeCard(
                         verticalAlignment = Alignment.Bottom
                     ) {
                         Text(
-                            text = portionPriceText,
+                            text = if (recipe.portions > 1) totalPriceText else exactPriceText,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            text = " /pors",
+                            text = if (recipe.portions > 1) " (${recipe.portions}p • $perPortionShort)" else " toplam",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
                         )
                     }
                 }

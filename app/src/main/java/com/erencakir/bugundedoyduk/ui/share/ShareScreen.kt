@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
+import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import com.erencakir.bugundedoyduk.ui.components.visual
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -184,6 +185,29 @@ fun ShareScreen(
                 colors = fieldColors,
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Text(text = "Kategori", style = MaterialTheme.typography.titleMedium)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                RecipeCategory.entries.forEach { cat ->
+                    val selected = draft.category == cat
+                    Surface(
+                        onClick = { viewModel.onCategoryChange(cat) },
+                        shape = CircleShape,
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Text(
+                            text = cat.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
 
             Text(text = "Ekipman (Yurt Kurallarına Uygun)", style = MaterialTheme.typography.titleMedium)
             FlowRow(

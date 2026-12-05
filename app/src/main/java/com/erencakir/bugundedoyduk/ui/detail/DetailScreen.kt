@@ -139,7 +139,7 @@ fun DetailScreen(
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = visual.shortLabel,
+                                    text = "${visual.shortLabel} • ${recipe.category.label}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Color.White
                                 )
@@ -217,8 +217,12 @@ fun DetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 StatTile(
-                    label = "Porsiyon",
-                    value = String.format(trLocale, "~%.2f ₺", cost.perPortionCostTl),
+                    label = if (recipe.portions > 1) {
+                        String.format(trLocale, "Pors: ~%.0f ₺", cost.perPortionCostTl)
+                    } else {
+                        "Toplam"
+                    },
+                    value = String.format(trLocale, "~%.2f ₺", cost.totalCostTl),
                     accent = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )

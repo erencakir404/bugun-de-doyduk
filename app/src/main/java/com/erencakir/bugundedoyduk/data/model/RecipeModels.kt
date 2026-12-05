@@ -11,6 +11,14 @@ enum class EquipmentType(val label: String) {
 }
 
 @Keep
+enum class RecipeCategory(val label: String) {
+    YEMEK("Yemek"),
+    KAHVALTI("Kahvaltı"),
+    KEK_TATLI("Kek & Tatlı"),
+    ATISTIRMALIK("Atıştırmalık")
+}
+
+@Keep
 enum class RecipeSource {
     SEED,
     COMMUNITY
@@ -32,6 +40,7 @@ data class Recipe(
     val ingredients: List<IngredientItem>,
     val steps: List<String>,
     val equipment: EquipmentType,
+    val category: RecipeCategory = RecipeCategory.YEMEK,
     val portions: Int,
     val prepMinutes: Int,
     val proteinGrams: Int,

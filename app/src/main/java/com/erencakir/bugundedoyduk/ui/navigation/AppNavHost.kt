@@ -309,7 +309,7 @@ private fun ProfileScreen() {
             iconBg = MaterialTheme.colorScheme.tertiaryContainer,
             iconTint = MaterialTheme.colorScheme.onTertiaryContainer,
             title = "Çevrimdışı Kullanım",
-            body = "20 temel KYK tarifi, 42 malzeme tahmini fiyatı, favorilerin ve önceden yüklenen topluluk tarifleri cihazda (Room) saklanır; internet kesilse bile erişilebilir."
+            body = "32 temel KYK tarifi (yemek, kahvaltı, kek, tatlı ve atıştırmalık), 62 malzeme tahmini fiyatı, favorilerin ve önceden yüklenen topluluk tarifleri cihazda (Room) saklanır; internet kesilse bile erişilebilir."
         )
 
         Spacer(modifier = Modifier.height(8.dp))

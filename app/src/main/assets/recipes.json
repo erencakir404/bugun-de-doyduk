@@ -16,6 +16,7 @@
       "Dilimlenmiş muz, tarçın ve bal ekleyerek tüketin."
     ],
     "equipment": "KETTLE",
+    "category": "KAHVALTI",
     "portions": 1,
     "prepMinutes": 5,
     "proteinGrams": 9,
@@ -40,6 +41,7 @@
       "Limon suyu, yarım yemek kaşığı zeytinyağı ve isteğe bağlı pul biberle karıştırın."
     ],
     "equipment": "PISIRMESIZ",
+    "category": "YEMEK",
     "portions": 1,
     "prepMinutes": 6,
     "proteinGrams": 29,
@@ -67,6 +69,7 @@
       "Küp doğranmış domates ve salatalığı karıştırarak servis edin."
     ],
     "equipment": "KETTLE",
+    "category": "YEMEK",
     "portions": 2,
     "prepMinutes": 12,
     "proteinGrams": 12,
@@ -92,6 +95,7 @@
       "Dilimlenmiş domates ekleyip sıkıca sarın."
     ],
     "equipment": "PISIRMESIZ",
+    "category": "YEMEK",
     "portions": 1,
     "prepMinutes": 4,
     "proteinGrams": 24,
@@ -103,7 +107,7 @@
   {
     "id": "seed_05",
     "title": "Gece Yulafı (Yoğurtlu & Fıstık Ezmeli)",
-    "description": "Süt ve yoğurtla karıştırıp bekletilen, pişirme gerektirmeyen proteinli kahvaltı kasesi.",
+    "description": "Yoğurt ve chia ile karıştırıp bekletilen, pişirme gerektirmeyen proteinli kahvaltı kasesi.",
     "ingredients": [
       {"name": "Yulaf ezmesi", "amount": 60, "unit": "g"},
       {"name": "Yoğurt", "amount": 150, "unit": "g"},
@@ -117,6 +121,7 @@
       "En az 20 dakika (imkân varsa serin yerde 2 saat) bekletip tüketin."
     ],
     "equipment": "PISIRMESIZ",
+    "category": "KAHVALTI",
     "portions": 1,
     "prepMinutes": 5,
     "proteinGrams": 20,
@@ -141,6 +146,7 @@
       "Ekmek dilimlerinin arasına marul ve ton balıklı karışımı yerleştirin."
     ],
     "equipment": "PISIRMESIZ",
+    "category": "YEMEK",
     "portions": 1,
     "prepMinutes": 5,
     "proteinGrams": 25,
@@ -165,6 +171,7 @@
       "Yoğurt, küp doğranmış salatalık ve mısırı ekleyip karıştırın."
     ],
     "equipment": "KETTLE",
+    "category": "YEMEK",
     "portions": 1,
     "prepMinutes": 14,
     "proteinGrams": 15,
@@ -190,6 +197,7 @@
       "Lavaş içine yerleştirip dürüm yaparak tüketin."
     ],
     "equipment": "PISIRMESIZ",
+    "category": "YEMEK",
     "portions": 1,
     "prepMinutes": 6,
     "proteinGrams": 16,
@@ -215,6 +223,7 @@
       "Şişede iyice çalkalayın veya kasede pürüzsüz olana kadar karıştırıp tüketin."
     ],
     "equipment": "PISIRMESIZ",
+    "category": "ATISTIRMALIK",
     "portions": 1,
     "prepMinutes": 5,
     "proteinGrams": 24,
@@ -238,6 +247,7 @@
       "Muzu dilimleyip yerleştirin ve üzerine tarçın serpin."
     ],
     "equipment": "PISIRMESIZ",
+    "category": "KAHVALTI",
     "portions": 1,
     "prepMinutes": 3,
     "proteinGrams": 13,
@@ -263,6 +273,7 @@
       "Çıkarınca domates dilimlerini ekleyip tüketin."
     ],
     "equipment": "MIKRODALGA_ORTAK_MUTFAK",
+    "category": "YEMEK",
     "portions": 1,
     "prepMinutes": 4,
     "proteinGrams": 25,
@@ -286,6 +297,7 @@
       "Sıcakken mısır ve ince doğranmış kaşar peynirini karıştırın."
     ],
     "equipment": "KETTLE",
+    "category": "YEMEK",
     "portions": 1,
     "prepMinutes": 6,
     "proteinGrams": 14,
@@ -297,20 +309,22 @@
   {
     "id": "seed_13",
     "title": "Mikrodalgada Kupa Kakaolu Yulaf Keki",
-    "description": "Tatlı krizine dışarıdan pahalı pasta yerine ortak mutfak mikrodalgasında 2 dakikada fit kek.",
+    "description": "Tatlı krizine dışarıdan pahalı pasta yerine ortak mutfak mikrodalgasında 2 dakikada fit kupa kek.",
     "ingredients": [
       {"name": "Yulaf ezmesi", "amount": 45, "unit": "g"},
       {"name": "Süt", "amount": 60, "unit": "ml"},
       {"name": "Muz", "amount": 0.5, "unit": "adet"},
       {"name": "Kakao", "amount": 1, "unit": "tk"},
+      {"name": "Kabartma tozu", "amount": 0.5, "unit": "tk"},
       {"name": "Bal", "amount": 1, "unit": "tk"}
     ],
     "steps": [
       "Yarım muzu büyük bir kupada çatalla ezin.",
-      "Yulaf, süt, kakao ve balı ekleyip iyice karıştırın.",
+      "Yulaf, süt, kakao, kabartma tozu ve balı ekleyip iyice karıştırın.",
       "Ortak mutfak mikrodalgasında yüksek ayarda 90–120 saniye pişirin."
     ],
     "equipment": "MIKRODALGA_ORTAK_MUTFAK",
+    "category": "KEK_TATLI",
     "portions": 1,
     "prepMinutes": 5,
     "proteinGrams": 8,
@@ -336,6 +350,7 @@
       "Limon suyu, zeytinyağı, tuz ve sumakla karıştırın."
     ],
     "equipment": "PISIRMESIZ",
+    "category": "YEMEK",
     "portions": 1,
     "prepMinutes": 6,
     "proteinGrams": 13,
@@ -359,6 +374,7 @@
       "Doğranmış hindi füme, salatalık ve ceviz içini üzerine yerleştirin."
     ],
     "equipment": "PISIRMESIZ",
+    "category": "YEMEK",
     "portions": 1,
     "prepMinutes": 5,
     "proteinGrams": 27,
@@ -382,6 +398,7 @@
       "İç yüzeyine labne sürüp çekirdeksiz zeytin ve domates dilimlerini yerleştirin."
     ],
     "equipment": "PISIRMESIZ",
+    "category": "KAHVALTI",
     "portions": 1,
     "prepMinutes": 3,
     "proteinGrams": 11,
@@ -405,6 +422,7 @@
       "3 dakika bekleyip küp doğranmış ekmek ve limon suyuyla servis edin."
     ],
     "equipment": "KETTLE",
+    "category": "YEMEK",
     "portions": 1,
     "prepMinutes": 5,
     "proteinGrams": 8,
@@ -430,6 +448,7 @@
       "Üzerine tahin ve pekmez gezdirip karıştırın."
     ],
     "equipment": "KETTLE",
+    "category": "KAHVALTI",
     "portions": 1,
     "prepMinutes": 6,
     "proteinGrams": 9,
@@ -454,6 +473,7 @@
       "Sıcak nohutların üzerine ufalanmış beyaz peynir ekleyip tüketin."
     ],
     "equipment": "MIKRODALGA_ORTAK_MUTFAK",
+    "category": "YEMEK",
     "portions": 1,
     "prepMinutes": 5,
     "proteinGrams": 21,
@@ -478,6 +498,7 @@
       "Küp doğranmış elma, çiğ badem ve kuru üzümü üzerine ekleyin."
     ],
     "equipment": "PISIRMESIZ",
+    "category": "ATISTIRMALIK",
     "portions": 1,
     "prepMinutes": 3,
     "proteinGrams": 12,
@@ -485,5 +506,333 @@
     "isSporcu": false,
     "authorName": "Bugün de Doyduk",
     "createdAt": 1764800020000
+  },
+  {
+    "id": "seed_21",
+    "title": "Mikrodalgada 2 Dakikalık Akışkan Kupa Brownie",
+    "description": "Canın çikolatalı kek çektiğinde ortak mutfak mikrodalgasında 2 dakikada hazırlanan sıcak brownie.",
+    "ingredients": [
+      {"name": "Un", "amount": 3, "unit": "yk"},
+      {"name": "Toz şeker", "amount": 2, "unit": "yk"},
+      {"name": "Kakao", "amount": 2, "unit": "tk"},
+      {"name": "Süt", "amount": 60, "unit": "ml"},
+      {"name": "Zeytinyağı", "amount": 1, "unit": "yk"},
+      {"name": "Bitter çikolata", "amount": 25, "unit": "g"}
+    ],
+    "steps": [
+      "Geniş bir kupada un, şeker ve kakaoyu karıştırın.",
+      "Süt ve yağı ekleyip pürüzsüz kek harcı elde edin.",
+      "Bitter çikolata parçalarını ortasına batırın.",
+      "Ortak mutfak mikrodalgasında 75–90 saniye pişirip sıcak tüketin."
+    ],
+    "equipment": "MIKRODALGA_ORTAK_MUTFAK",
+    "category": "KEK_TATLI",
+    "portions": 1,
+    "prepMinutes": 4,
+    "proteinGrams": 6,
+    "kcal": 390,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800021000
+  },
+  {
+    "id": "seed_22",
+    "title": "Hurmalı & Fıstık Ezmeli Enerji Topları",
+    "description": "Şeker ilavesiz, pişirmesiz, sınav haftasında masada atıştırmalık 8 adet enerji topu.",
+    "ingredients": [
+      {"name": "Hurma", "amount": 8, "unit": "adet"},
+      {"name": "Yulaf ezmesi", "amount": 80, "unit": "g"},
+      {"name": "Fıstık ezmesi", "amount": 2, "unit": "yk"},
+      {"name": "Kakao", "amount": 2, "unit": "tk"},
+      {"name": "Hindistan cevizi", "amount": 2, "unit": "yk"}
+    ],
+    "steps": [
+      "Hurmaların çekirdeklerini çıkarıp 3 dakika sıcak suda yumuşatın ve çatalla ezin.",
+      "Yulaf, fıstık ezmesi ve kakaoyu ekleyip yoğurun.",
+      "Ceviz büyüklüğünde toplar yuvarlayıp hindistan cevizine bulayın."
+    ],
+    "equipment": "PISIRMESIZ",
+    "category": "ATISTIRMALIK",
+    "portions": 2,
+    "prepMinutes": 10,
+    "proteinGrams": 16,
+    "kcal": 490,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800022000
+  },
+  {
+    "id": "seed_23",
+    "title": "Kettle'da 3 Dakikalık Buzlu Köpüklü Kahve",
+    "description": "Kafede 150₺ vermek yerine odada 15₺'ye hazırlanan soğuk latte keyfi.",
+    "ingredients": [
+      {"name": "Granül kahve", "amount": 2, "unit": "tk"},
+      {"name": "Toz şeker", "amount": 1, "unit": "yk"},
+      {"name": "Süt", "amount": 200, "unit": "ml"}
+    ],
+    "steps": [
+      "Kapaklı şişeye granül kahve, şeker ve 2 yemek kaşığı sıcak su koyup 30 saniye hızlıca çalkalayın.",
+      "Köpüren kahveyi bardağa döküp üzerine soğuk sütü ekleyin."
+    ],
+    "equipment": "KETTLE",
+    "category": "ATISTIRMALIK",
+    "portions": 1,
+    "prepMinutes": 3,
+    "proteinGrams": 7,
+    "kcal": 155,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800023000
+  },
+  {
+    "id": "seed_24",
+    "title": "Bisküvili & Pudingli Oda Mozaik Pastası (4 Kişilik)",
+    "description": "Ocaksız, fırın gerektirmeyen; 4 kişilik KYK odasında doğum günü ve kutlamalar için efsane mozaik pasta.",
+    "ingredients": [
+      {"name": "Petibör bisküvi", "amount": 2, "unit": "paket"},
+      {"name": "Süt", "amount": 250, "unit": "ml"},
+      {"name": "Tereyağı", "amount": 60, "unit": "g"},
+      {"name": "Bitter çikolata", "amount": 80, "unit": "g"},
+      {"name": "Kakao", "amount": 3, "unit": "tk"},
+      {"name": "Ceviz içi", "amount": 40, "unit": "g"}
+    ],
+    "steps": [
+      "Isıya dayanıklı kapta sıcak süt içine doğranmış tereyağı, kakao ve bitter çikolatayı ekleyip eriyene kadar karıştırın.",
+      "Petibör bisküvileri iri parçalar hâlinde kırıp cevizle birlikte çikolatalı sosa karıştırın.",
+      "Streç film veya saklama kabına bastırarak şekil verin, serin yerde 2 saat dinlendirip dilimleyin."
+    ],
+    "equipment": "KETTLE",
+    "category": "KEK_TATLI",
+    "portions": 4,
+    "prepMinutes": 15,
+    "proteinGrams": 8,
+    "kcal": 380,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800024000
+  },
+  {
+    "id": "seed_25",
+    "title": "Yurt Usulü Pişirmesiz Kedi Dili Tiramisu (4 Kişilik)",
+    "description": "Kedi dili, labne, krem şanti ve granül kahveyle 15 dakikada kafe kalitesinde soğuk tiramisu.",
+    "ingredients": [
+      {"name": "Kedi dili bisküvi", "amount": 1, "unit": "paket"},
+      {"name": "Labne", "amount": 200, "unit": "g"},
+      {"name": "Krem şanti", "amount": 1, "unit": "paket"},
+      {"name": "Süt", "amount": 200, "unit": "ml"},
+      {"name": "Granül kahve", "amount": 3, "unit": "tk"},
+      {"name": "Kakao", "amount": 2, "unit": "tk"}
+    ],
+    "steps": [
+      "Krem şantiyi soğuk sütle koyulaşana kadar çırpın, ardından labneyi ekleyip pürüzsüz krema yapın.",
+      "Kettle'da hazırladığınız ılık kahveye kedi dili bisküvileri hızlıca batırıp kaba dizin.",
+      "Üzerine krema yayın, ikinci katı çıkın ve en üste kakao eleyip dinlendirin."
+    ],
+    "equipment": "KETTLE",
+    "category": "KEK_TATLI",
+    "portions": 4,
+    "prepMinutes": 15,
+    "proteinGrams": 7,
+    "kcal": 365,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800025000
+  },
+  {
+    "id": "seed_26",
+    "title": "Bisküvili & Çilekli Soğuk Cheesecake Kup (4 Kişilik)",
+    "description": "Fırın olmadan bisküvi tabanı, labne-krema dolgusu ve çilekle 12 dakikada 4 kap cheesecake.",
+    "ingredients": [
+      {"name": "Yulaflı bisküvi", "amount": 2, "unit": "paket"},
+      {"name": "Tereyağı", "amount": 50, "unit": "g"},
+      {"name": "Labne", "amount": 200, "unit": "g"},
+      {"name": "Sıvı krema", "amount": 200, "unit": "ml"},
+      {"name": "Toz şeker", "amount": 3, "unit": "yk"},
+      {"name": "Çilek", "amount": 250, "unit": "g"}
+    ],
+    "steps": [
+      "Yulaflı bisküvileri poşette ezip yumuşak tereyağıyla karıştırın ve 4 kupun tabanına bastırın.",
+      "Labne, sıvı krema ve şekeri pürüzsüz olana kadar çırpıp bisküvi tabanının üzerine paylaştırın.",
+      "Dilimlenmiş çileklerle süsleyip serin yerde dinlendirin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "category": "KEK_TATLI",
+    "portions": 4,
+    "prepMinutes": 12,
+    "proteinGrams": 6,
+    "kcal": 395,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800026000
+  },
+  {
+    "id": "seed_27",
+    "title": "Mikrodalgada Çikolatalı Fındıklı Tepsi Keki (4 Kişilik)",
+    "description": "Ortak mutfak mikrodalgasında 6 dakikada kabaran, oda arkadaşlarıyla paylaşımlık kakaolu kek.",
+    "ingredients": [
+      {"name": "Un", "amount": 8, "unit": "yk"},
+      {"name": "Toz şeker", "amount": 5, "unit": "yk"},
+      {"name": "Süt", "amount": 200, "unit": "ml"},
+      {"name": "Zeytinyağı", "amount": 4, "unit": "yk"},
+      {"name": "Kakao", "amount": 4, "unit": "tk"},
+      {"name": "Kabartma tozu", "amount": 2, "unit": "tk"},
+      {"name": "Vanilin", "amount": 1, "unit": "paket"},
+      {"name": "Fındık kreması", "amount": 3, "unit": "yk"},
+      {"name": "Sütlü çikolata", "amount": 80, "unit": "g"}
+    ],
+    "steps": [
+      "Kuru malzemeleri (un, şeker, kakao, kabartma tozu, vanilin) derin kapta karıştırın.",
+      "Süt ve zeytinyağını ekleyip akışkan kek hamuru yapın.",
+      "Mikrodalgaya uygun kaba dökün, fındık kreması ve doğranmış çikolatayı ekleyin.",
+      "Ortak mutfak mikrodalgasında 5–6 dakika pişirip 5 dk dinlendirerek dilimleyin."
+    ],
+    "equipment": "MIKRODALGA_ORTAK_MUTFAK",
+    "category": "KEK_TATLI",
+    "portions": 4,
+    "prepMinutes": 12,
+    "proteinGrams": 7,
+    "kcal": 410,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800027000
+  },
+  {
+    "id": "seed_28",
+    "title": "Çiğ Köfte & Tortilla Oda Atıştırmalık Tabağı (3 Kişilik)",
+    "description": "Maç veya film gecelerinde 3 kişilik oda için pişirmesiz pratik dürüm & cips tabağı.",
+    "ingredients": [
+      {"name": "Hazır çiğ köfte", "amount": 400, "unit": "g"},
+      {"name": "Lavaş", "amount": 4, "unit": "adet"},
+      {"name": "Marul", "amount": 8, "unit": "yaprak"},
+      {"name": "Limon suyu", "amount": 2, "unit": "yk"},
+      {"name": "Nar ekşisi", "amount": 2, "unit": "yk"},
+      {"name": "Tortilla cips", "amount": 1, "unit": "paket"},
+      {"name": "Yoğurt", "amount": 150, "unit": "g"}
+    ],
+    "steps": [
+      "Çiğ köfte, marul, nar ekşisi ve limonla lavaş dürümler hazırlayın.",
+      "Yoğurdu nane ve pul biberle karıştırıp tortilla cips için dip sos yapın."
+    ],
+    "equipment": "PISIRMESIZ",
+    "category": "ATISTIRMALIK",
+    "portions": 3,
+    "prepMinutes": 8,
+    "proteinGrams": 14,
+    "kcal": 510,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800028000
+  },
+  {
+    "id": "seed_29",
+    "title": "Fıstık Ezmeli & Muzlu Kakaolu Protein Bar (4 Porsiyon)",
+    "description": "Pişirmeden hazırlanan, spor salonuna götürmelik 4 adet yüksek proteinli ev yapımı bar.",
+    "ingredients": [
+      {"name": "Yulaf ezmesi", "amount": 150, "unit": "g"},
+      {"name": "Fıstık ezmesi", "amount": 4, "unit": "yk"},
+      {"name": "Lor peyniri", "amount": 150, "unit": "g"},
+      {"name": "Muz", "amount": 2, "unit": "adet"},
+      {"name": "Bitter çikolata", "amount": 60, "unit": "g"},
+      {"name": "Çiğ badem", "amount": 40, "unit": "g"}
+    ],
+    "steps": [
+      "Muzları ezip lor peyniri, fıstık ezmesi ve yulafla yoğun hamur hâline getirin.",
+      "İnce kıyılmış badem ve çikolata parçalarını ekleyip düz kaba bastırın.",
+      "Serin yerde 1 saat sertleştirip 4 bar dilimine kesin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "category": "KEK_TATLI",
+    "portions": 4,
+    "prepMinutes": 12,
+    "proteinGrams": 21,
+    "kcal": 360,
+    "isSporcu": true,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800029000
+  },
+  {
+    "id": "seed_30",
+    "title": "4 Kişilik KYK Oda Doğum Günü Pasta & Meyve Tabağı",
+    "description": "Oda arkadaşının doğum günü için fırınsız, çikolata ganajlı katlı bisküvi pastası + meyveli sunum.",
+    "ingredients": [
+      {"name": "Petibör bisküvi", "amount": 3, "unit": "paket"},
+      {"name": "Kedi dili bisküvi", "amount": 1, "unit": "paket"},
+      {"name": "Sıvı krema", "amount": 400, "unit": "ml"},
+      {"name": "Bitter çikolata", "amount": 160, "unit": "g"},
+      {"name": "Sütlü çikolata", "amount": 120, "unit": "g"},
+      {"name": "Çilek", "amount": 300, "unit": "g"},
+      {"name": "Muz", "amount": 3, "unit": "adet"},
+      {"name": "Ceviz içi", "amount": 60, "unit": "g"}
+    ],
+    "steps": [
+      "Sıvı kremayı sıcak su banyosunda (kettle'dan kaynar su dolu geniş kasede) ısıtıp bitter ve sütlü çikolatayı içinde eriterek ganaj hazırlayın.",
+      "Bisküvileri sütle ıslatıp kat kat dizerek her kata ganaj, dilim muz ve ceviz yerleştirin.",
+      "En üstü ganajla kaplayıp taze çileklerle süsleyin, 2 saat dinlendirip kesin."
+    ],
+    "equipment": "KETTLE",
+    "category": "KEK_TATLI",
+    "portions": 6,
+    "prepMinutes": 25,
+    "proteinGrams": 8,
+    "kcal": 445,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800030000
+  },
+  {
+    "id": "seed_31",
+    "title": "6 Kişilik Yurt Katı Sporcu & Meze Ziyafet Sofrası",
+    "description": "Vize bitişi 6 kişilik yurt katı buluşması için pişirmesiz ton balıklı, hindi fümeli, peynirli zengin protein sofrası.",
+    "ingredients": [
+      {"name": "Konserve ton balığı", "amount": 320, "unit": "g"},
+      {"name": "Hindi füme", "amount": 250, "unit": "g"},
+      {"name": "Kaşar peyniri", "amount": 200, "unit": "g"},
+      {"name": "Beyaz peynir", "amount": 200, "unit": "g"},
+      {"name": "Haşlanmış nohut konserve", "amount": 400, "unit": "g"},
+      {"name": "Lavaş", "amount": 6, "unit": "adet"},
+      {"name": "Ceviz içi", "amount": 100, "unit": "g"},
+      {"name": "Çiğ badem", "amount": 100, "unit": "g"},
+      {"name": "Domates", "amount": 4, "unit": "adet"},
+      {"name": "Salatalık", "amount": 4, "unit": "adet"},
+      {"name": "Zeytinyağı", "amount": 3, "unit": "yk"}
+    ],
+    "steps": [
+      "Konserve nohutları süzüp domates, salatalık ve zeytinyağıyla büyük salata kasesinde harmanlayın.",
+      "Ton balığı, hindi füme ve peynir çeşitlerini servis tabaklarına ayırın.",
+      "Lavaş, ceviz ve bademlerle herkesin kendi dürümünü kurabileceği paylaşımlık sofra hazırlayın."
+    ],
+    "equipment": "PISIRMESIZ",
+    "category": "YEMEK",
+    "portions": 6,
+    "prepMinutes": 15,
+    "proteinGrams": 38,
+    "kcal": 580,
+    "isSporcu": true,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800031000
+  },
+  {
+    "id": "seed_32",
+    "title": "Kakaolu Bisküvili Kolay Puding Kup (2 Kişilik)",
+    "description": "Kettle'da sıcak sütle hızlıca kıvam alan, bisküvi katmanlı ekonomik yurt tatlısı.",
+    "ingredients": [
+      {"name": "Puding tozu", "amount": 1, "unit": "paket"},
+      {"name": "Süt", "amount": 350, "unit": "ml"},
+      {"name": "Petibör bisküvi", "amount": 1, "unit": "paket"},
+      {"name": "Muz", "amount": 1, "unit": "adet"}
+    ],
+    "steps": [
+      "Puding tozunu ortak mutfak mikrodalgasında 3 dakika ara ara karıştırarak sütle kıvam aldırın.",
+      "İki kaseye kırılmış petibör, dilim muz ve sıcak pudingi kat kat yerleştirip soğutun."
+    ],
+    "equipment": "MIKRODALGA_ORTAK_MUTFAK",
+    "category": "KEK_TATLI",
+    "portions": 2,
+    "prepMinutes": 8,
+    "proteinGrams": 7,
+    "kcal": 340,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800032000
   }
 ]

@@ -3,6 +3,7 @@ package com.erencakir.bugundedoyduk.domain
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.data.model.IngredientItem
 import com.erencakir.bugundedoyduk.data.model.Recipe
+import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import com.erencakir.bugundedoyduk.data.model.RecipeSource
 import java.util.Locale
 
@@ -11,6 +12,7 @@ data class ShareFormDraft(
     val description: String = "",
     val authorName: String = "",
     val equipment: EquipmentType = EquipmentType.PISIRMESIZ,
+    val category: RecipeCategory = RecipeCategory.YEMEK,
     val ingredientsText: String = "",
     val stepsText: String = "",
     val portionsText: String = "1",
@@ -138,6 +140,7 @@ object RecipeValidator {
                 ingredients = ingredients,
                 steps = steps,
                 equipment = draft.equipment,
+                category = draft.category,
                 portions = portions ?: 1,
                 prepMinutes = prepMinutes ?: 5,
                 proteinGrams = safeProtein,

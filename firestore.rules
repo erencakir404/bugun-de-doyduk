@@ -21,6 +21,7 @@ service cloud.firestore {
         && request.resource.data.steps.size() >= 1
         && request.resource.data.steps.size() <= 20
         && request.resource.data.equipment in ['PISIRMESIZ', 'KETTLE', 'MIKRODALGA_ORTAK_MUTFAK']
+        && (!('category' in request.resource.data) || request.resource.data.category in ['YEMEK', 'KAHVALTI', 'KEK_TATLI', 'ATISTIRMALIK'])
         && request.resource.data.portions is int
         && request.resource.data.portions >= 1
         && request.resource.data.portions <= 20

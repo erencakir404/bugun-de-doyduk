@@ -4,6 +4,7 @@ import androidx.annotation.Keep
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.data.model.IngredientItem
 import com.erencakir.bugundedoyduk.data.model.Recipe
+import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import com.erencakir.bugundedoyduk.data.model.RecipeSource
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -46,6 +47,7 @@ data class FirestoreRecipeDto(
     val ingredients: List<FirestoreIngredientDto> = emptyList(),
     val steps: List<String> = emptyList(),
     val equipment: String = EquipmentType.PISIRMESIZ.name,
+    val category: String = RecipeCategory.YEMEK.name,
     val portions: Int = 1,
     val prepMinutes: Int = 5,
     val proteinGrams: Int = 0,
@@ -85,6 +87,7 @@ class FirestoreCommunityDataSource : CommunityRecipeDataSource {
                 ingredients = dto.ingredients.map { IngredientItem(it.name, it.amount, it.unit) },
                 steps = dto.steps,
                 equipment = runCatching { EquipmentType.valueOf(dto.equipment) }.getOrDefault(EquipmentType.PISIRMESIZ),
+                category = runCatching { RecipeCategory.valueOf(dto.category) }.getOrDefault(RecipeCategory.YEMEK),
                 portions = dto.portions.coerceAtLeast(1),
                 prepMinutes = dto.prepMinutes.coerceAtLeast(1),
                 proteinGrams = dto.proteinGrams.coerceAtLeast(0),
@@ -111,6 +114,7 @@ class FirestoreCommunityDataSource : CommunityRecipeDataSource {
             },
             steps = recipe.steps.map { it.trim() },
             equipment = recipe.equipment.name,
+            category = recipe.category.name,
             portions = recipe.portions.coerceAtLeast(1),
             prepMinutes = recipe.prepMinutes.coerceAtLeast(1),
             proteinGrams = recipe.proteinGrams.coerceAtLeast(0),

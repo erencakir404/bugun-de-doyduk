@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
+import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
 import com.erencakir.bugundedoyduk.domain.RecipeFilter
 import com.erencakir.bugundedoyduk.domain.RecipeFilterCriteria
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 
 data class HomeUiState(
     val recipes: List<RecipeWithCost> = emptyList(),
+    val totalCatalogCount: Int = 0,
     val criteria: RecipeFilterCriteria = RecipeFilterCriteria(),
     val isLoading: Boolean = true
 )
@@ -34,6 +36,7 @@ class HomeViewModel(
     ) { allRecipes, criteria ->
         HomeUiState(
             recipes = RecipeFilter.apply(allRecipes, criteria),
+            totalCatalogCount = allRecipes.size,
             criteria = criteria,
             isLoading = false
         )
@@ -53,6 +56,12 @@ class HomeViewModel(
         criteriaFlow.update { it.copy(query = query) }
     }
 
+    fun onCategorySelect(category: RecipeCategory?) {
+        criteriaFlow.update { current ->
+            current.copy(category = if (current.category == category) null else category)
+        }
+    }
+
     fun onEquipmentSelect(equipment: EquipmentType?) {
         criteriaFlow.update { current ->
             current.copy(equipment = if (current.equipment == equipment) null else equipment)
@@ -63,10 +72,8 @@ class HomeViewModel(
         criteriaFlow.update { it.copy(onlySporcu = !it.onlySporcu) }
     }
 
-    fun onToggleBudget50() {
-        criteriaFlow.update { current ->
-            current.copy(maxPortionPriceTl = if (current.maxPortionPriceTl == null) 50.0 else null)
-        }
+    fun onMaxTotalPriceSelect(maxTotalTl: Double?) {
+        criteriaFlow.update { it.copy(maxTotalPriceTl = maxTotalTl) }
     }
 
     fun onClearFilters() {

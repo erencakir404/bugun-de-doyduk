@@ -1,11 +1,13 @@
 package com.erencakir.bugundedoyduk.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.data.model.IngredientItem
 import com.erencakir.bugundedoyduk.data.model.IngredientPrice
 import com.erencakir.bugundedoyduk.data.model.Recipe
+import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import com.erencakir.bugundedoyduk.data.model.RecipeSource
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -18,6 +20,8 @@ data class RecipeEntity(
     val ingredientsJson: String,
     val stepsJson: String,
     val equipment: String,
+    @ColumnInfo(defaultValue = "YEMEK")
+    val category: String = RecipeCategory.YEMEK.name,
     val portions: Int,
     val prepMinutes: Int,
     val proteinGrams: Int,
@@ -52,6 +56,7 @@ fun RecipeEntity.toDomain(): Recipe {
         localJson.decodeFromString<List<String>>(stepsJson)
     }.getOrDefault(emptyList())
     val equip = runCatching { EquipmentType.valueOf(equipment) }.getOrDefault(EquipmentType.PISIRMESIZ)
+    val cat = runCatching { RecipeCategory.valueOf(category) }.getOrDefault(RecipeCategory.YEMEK)
     val src = runCatching { RecipeSource.valueOf(source) }.getOrDefault(RecipeSource.SEED)
     return Recipe(
         id = id,
@@ -60,6 +65,7 @@ fun RecipeEntity.toDomain(): Recipe {
         ingredients = ingredients,
         steps = steps,
         equipment = equip,
+        category = cat,
         portions = portions.coerceAtLeast(1),
         prepMinutes = prepMinutes.coerceAtLeast(1),
         proteinGrams = proteinGrams.coerceAtLeast(0),
@@ -78,6 +84,7 @@ fun Recipe.toEntity(): RecipeEntity = RecipeEntity(
     ingredientsJson = localJson.encodeToString(ingredients),
     stepsJson = localJson.encodeToString(steps),
     equipment = equipment.name,
+    category = category.name,
     portions = portions,
     prepMinutes = prepMinutes,
     proteinGrams = proteinGrams,

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
+import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import com.erencakir.bugundedoyduk.data.network.ConnectivityObserver
 import com.erencakir.bugundedoyduk.data.remote.CommunityResult
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
@@ -68,6 +69,7 @@ class ShareViewModel(
     fun onDescriptionChange(value: String) = updateDraft { it.copy(description = value) }
     fun onAuthorNameChange(value: String) = updateDraft { it.copy(authorName = value) }
     fun onEquipmentChange(value: EquipmentType) = updateDraft { it.copy(equipment = value) }
+    fun onCategoryChange(value: RecipeCategory) = updateDraft { it.copy(category = value) }
     fun onIngredientsChange(value: String) = updateDraft { it.copy(ingredientsText = value) }
     fun onStepsChange(value: String) = updateDraft { it.copy(stepsText = value) }
     fun onPortionsChange(value: String) = updateDraft { it.copy(portionsText = value) }
