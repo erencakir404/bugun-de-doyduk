@@ -49,9 +49,12 @@ object RecipeValidator {
                 val parts = line.split(",").map { it.trim() }
                 when {
                     parts.size >= 3 -> {
-                        val amount = parts[1].replace(",", ".").toDoubleOrNull()
-                        if (parts[0].isNotBlank() && amount != null && amount > 0.0 && parts[2].isNotBlank()) {
-                            IngredientItem(parts[0], amount, parts[2])
+                        val name = parts.first()
+                        val unit = parts.last()
+                        val amountText = parts.subList(1, parts.size - 1).joinToString(".")
+                        val amount = amountText.toDoubleOrNull()
+                        if (name.isNotBlank() && amount != null && amount > 0.0 && unit.isNotBlank()) {
+                            IngredientItem(name, amount, unit)
                         } else {
                             null
                         }
