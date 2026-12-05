@@ -61,12 +61,23 @@ class SeedDataIntegrityTest {
         assertTrue("En az 36 tarif olmalı", recipeDtos.size >= 36)
         assertTrue("En az 65 ürün olmalı", prices.size >= 65)
 
-        // Tüm ürünlerde geçerli BİM, ŞOK, A101 fiyatları ve kalori değeri olmalı
+        // Tüm ürünlerde geçerli BİM, ŞOK, A101 raf paket fiyatları ve kalori değeri olmalı
         prices.forEach { p ->
-            assertTrue("${p.name} BİM fiyatı > 0 olmalı", p.bimPriceTl > 0.0)
-            assertTrue("${p.name} ŞOK fiyatı > 0 olmalı", p.sokPriceTl > 0.0)
-            assertTrue("${p.name} A101 fiyatı > 0 olmalı", p.a101PriceTl > 0.0)
+            assertTrue("${p.name} paket etiketi boş olmamalı", p.packageLabel.isNotBlank())
+            assertTrue("${p.name} paket birimi > 0 olmalı", p.packageUnits > 0.0)
+            assertTrue("${p.name} BİM paket fiyatı > 0 olmalı", p.bimPackagePriceTl > 0.0)
+            assertTrue("${p.name} ŞOK paket fiyatı > 0 olmalı", p.sokPackagePriceTl > 0.0)
+            assertTrue("${p.name} A101 paket fiyatı > 0 olmalı", p.a101PackagePriceTl > 0.0)
+            assertTrue("${p.name} BİM birim fiyatı > 0 olmalı", p.bimPriceTl > 0.0)
+            assertTrue("${p.name} ŞOK birim fiyatı > 0 olmalı", p.sokPriceTl > 0.0)
+            assertTrue("${p.name} A101 birim fiyatı > 0 olmalı", p.a101PriceTl > 0.0)
             assertTrue("${p.name} kalori > 0 olmalı", p.kcalPerUnit > 0.0)
+            assertEquals(
+                "${p.name} BİM birim fiyatı paket/birim oranıyla tutarlı olmalı",
+                p.bimPackagePriceTl / p.packageUnits,
+                p.bimPriceTl,
+                0.001
+            )
         }
 
         // Dondurma ürünleri mevcut olmalı
@@ -116,6 +127,18 @@ class SeedDataIntegrityTest {
             assertTrue(
                 "${recipe.title} karma en ucuz toplam (${breakdown.marketTotals.cheapestMixTotalTl}) tek market en ucuzundan ($minSingleMarket) büyük olamaz",
                 breakdown.marketTotals.cheapestMixTotalTl <= minSingleMarket + 0.02
+            )
+            assertTrue(
+                "${recipe.title} kasa tutarı (${breakdown.marketTotals.bimCheckoutTotalTl}) tarif payından (${breakdown.marketTotals.bimTotalTl}) küçük olamaz",
+                breakdown.marketTotals.bimCheckoutTotalTl + 0.02 >= breakdown.marketTotals.bimTotalTl
+            )
+            assertTrue(
+                "${recipe.title} ŞOK kasa tutarı tarif payından küçük olamaz",
+                breakdown.marketTotals.sokCheckoutTotalTl + 0.02 >= breakdown.marketTotals.sokTotalTl
+            )
+            assertTrue(
+                "${recipe.title} A101 kasa tutarı tarif payından küçük olamaz",
+                breakdown.marketTotals.a101CheckoutTotalTl + 0.02 >= breakdown.marketTotals.a101TotalTl
             )
         }
     }

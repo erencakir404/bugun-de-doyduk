@@ -49,6 +49,16 @@ data class IngredientPriceEntity(
     val sokPriceTl: Double = 0.0,
     @ColumnInfo(defaultValue = "0.0")
     val a101PriceTl: Double = 0.0,
+    @ColumnInfo(defaultValue = "")
+    val packageLabel: String = "",
+    @ColumnInfo(defaultValue = "1.0")
+    val packageUnits: Double = 1.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val bimPackagePriceTl: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val sokPackagePriceTl: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val a101PackagePriceTl: Double = 0.0,
     @ColumnInfo(defaultValue = "0.0")
     val kcalPerUnit: Double = 0.0,
     val updatedLabel: String
@@ -107,6 +117,10 @@ fun IngredientPriceEntity.toDomain(): IngredientPrice {
     val bim = if (bimPriceTl > 0.0) bimPriceTl else unitPriceTl
     val sok = if (sokPriceTl > 0.0) sokPriceTl else unitPriceTl
     val a101 = if (a101PriceTl > 0.0) a101PriceTl else unitPriceTl
+    val safeUnits = if (packageUnits > 0.0) packageUnits else 1.0
+    val bimPkg = if (bimPackagePriceTl > 0.0) bimPackagePriceTl else bim * safeUnits
+    val sokPkg = if (sokPackagePriceTl > 0.0) sokPackagePriceTl else sok * safeUnits
+    val a101Pkg = if (a101PackagePriceTl > 0.0) a101PackagePriceTl else a101 * safeUnits
     return IngredientPrice(
         name = name,
         unit = unit,
@@ -114,6 +128,11 @@ fun IngredientPriceEntity.toDomain(): IngredientPrice {
         bimPriceTl = bim,
         sokPriceTl = sok,
         a101PriceTl = a101,
+        packageLabel = packageLabel,
+        packageUnits = safeUnits,
+        bimPackagePriceTl = bimPkg,
+        sokPackagePriceTl = sokPkg,
+        a101PackagePriceTl = a101Pkg,
         kcalPerUnit = kcalPerUnit.coerceAtLeast(0.0),
         updatedLabel = updatedLabel
     )

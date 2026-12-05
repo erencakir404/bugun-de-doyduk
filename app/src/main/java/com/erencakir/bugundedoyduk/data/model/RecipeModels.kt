@@ -67,6 +67,11 @@ data class IngredientPrice(
     val bimPriceTl: Double = unitPriceTl,
     val sokPriceTl: Double = unitPriceTl,
     val a101PriceTl: Double = unitPriceTl,
+    val packageLabel: String = "",
+    val packageUnits: Double = 1.0,
+    val bimPackagePriceTl: Double = 0.0,
+    val sokPackagePriceTl: Double = 0.0,
+    val a101PackagePriceTl: Double = 0.0,
     val kcalPerUnit: Double = 0.0,
     val updatedLabel: String
 ) {
@@ -75,6 +80,23 @@ data class IngredientPrice(
         MarketOption.SOK -> sokPriceTl
         MarketOption.A101 -> a101PriceTl
         MarketOption.EN_UCUZ -> minOf(bimPriceTl, sokPriceTl, a101PriceTl)
+    }
+
+    fun safePackageUnits(): Double = if (packageUnits > 0.0) packageUnits else 1.0
+
+    fun resolvedPackageLabel(): String = packageLabel.ifBlank { "1 $unit" }
+
+    fun packagePriceFor(market: MarketOption): Double {
+        val units = safePackageUnits()
+        val bimPkg = if (bimPackagePriceTl > 0.0) bimPackagePriceTl else bimPriceTl * units
+        val sokPkg = if (sokPackagePriceTl > 0.0) sokPackagePriceTl else sokPriceTl * units
+        val a101Pkg = if (a101PackagePriceTl > 0.0) a101PackagePriceTl else a101PriceTl * units
+        return when (market) {
+            MarketOption.BIM -> bimPkg
+            MarketOption.SOK -> sokPkg
+            MarketOption.A101 -> a101Pkg
+            MarketOption.EN_UCUZ -> minOf(bimPkg, sokPkg, a101Pkg)
+        }
     }
 
     fun cheapestMarket(): MarketOption = when {

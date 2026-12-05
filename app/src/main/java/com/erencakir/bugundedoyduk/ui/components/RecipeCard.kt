@@ -207,7 +207,7 @@ fun RecipeCard(
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            text = if (recipe.portions > 1) " (${recipe.portions}p • $perPortionShort)" else " toplam",
+                            text = if (recipe.portions > 1) " (${recipe.portions}p • $perPortionShort)" else " tarif payı",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
                         )

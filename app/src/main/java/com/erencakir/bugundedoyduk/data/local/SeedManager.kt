@@ -38,20 +38,39 @@ data class MarketPriceDto(
     val bimPriceTl: Double = unitPriceTl,
     val sokPriceTl: Double = unitPriceTl,
     val a101PriceTl: Double = unitPriceTl,
+    val packageLabel: String = "",
+    val packageUnits: Double = 1.0,
+    val bimPackagePriceTl: Double = 0.0,
+    val sokPackagePriceTl: Double = 0.0,
+    val a101PackagePriceTl: Double = 0.0,
     val kcalPerUnit: Double = 0.0,
     val updatedLabel: String
 )
 
-fun MarketPriceDto.toEntity(): IngredientPriceEntity = IngredientPriceEntity(
-    name = name,
-    unit = unit,
-    unitPriceTl = minOf(bimPriceTl, sokPriceTl, a101PriceTl),
-    bimPriceTl = bimPriceTl,
-    sokPriceTl = sokPriceTl,
-    a101PriceTl = a101PriceTl,
-    kcalPerUnit = kcalPerUnit,
-    updatedLabel = updatedLabel
-)
+fun MarketPriceDto.toEntity(): IngredientPriceEntity {
+    val safeUnits = if (packageUnits > 0.0) packageUnits else 1.0
+    val resolvedBimPkg = if (bimPackagePriceTl > 0.0) bimPackagePriceTl else bimPriceTl * safeUnits
+    val resolvedSokPkg = if (sokPackagePriceTl > 0.0) sokPackagePriceTl else sokPriceTl * safeUnits
+    val resolvedA101Pkg = if (a101PackagePriceTl > 0.0) a101PackagePriceTl else a101PriceTl * safeUnits
+    val resolvedBimUnit = if (bimPriceTl > 0.0) bimPriceTl else resolvedBimPkg / safeUnits
+    val resolvedSokUnit = if (sokPriceTl > 0.0) sokPriceTl else resolvedSokPkg / safeUnits
+    val resolvedA101Unit = if (a101PriceTl > 0.0) a101PriceTl else resolvedA101Pkg / safeUnits
+    return IngredientPriceEntity(
+        name = name,
+        unit = unit,
+        unitPriceTl = minOf(resolvedBimUnit, resolvedSokUnit, resolvedA101Unit),
+        bimPriceTl = resolvedBimUnit,
+        sokPriceTl = resolvedSokUnit,
+        a101PriceTl = resolvedA101Unit,
+        packageLabel = packageLabel,
+        packageUnits = safeUnits,
+        bimPackagePriceTl = resolvedBimPkg,
+        sokPackagePriceTl = resolvedSokPkg,
+        a101PackagePriceTl = resolvedA101Pkg,
+        kcalPerUnit = kcalPerUnit,
+        updatedLabel = updatedLabel
+    )
+}
 
 class SeedManager(
     private val context: Context,
@@ -108,6 +127,6 @@ class SeedManager(
     companion object {
         private const val PREFS_NAME = "bugunde_doyduk_seed"
         private const val KEY_SEED_VERSION = "seed_version"
-        private const val CURRENT_SEED_VERSION = 4
+        private const val CURRENT_SEED_VERSION = 5
     }
 }
