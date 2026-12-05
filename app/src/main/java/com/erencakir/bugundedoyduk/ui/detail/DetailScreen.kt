@@ -424,41 +424,34 @@ fun DetailScreen(
                         val linePrice = line.costFor(selectedMarket)
                         val shelfPrice = line.shelfPriceFor(selectedMarket)
                         val checkoutCost = line.checkoutCostFor(selectedMarket)
+                        val displayBoxPrice = checkoutCost ?: shelfPrice ?: linePrice
                         val kcalSuffix = line.estimatedKcal?.let { " • $it kcal" } ?: ""
                         val marketTag = if (selectedMarket == MarketOption.EN_UCUZ) {
                             line.cheapestMarket?.label
                         } else {
                             selectedMarket.label
                         }
-                        val shelfCaption = if (shelfPrice != null && line.packageLabel != null) {
-                            val marketSuffix = marketTag?.let { " • $it" } ?: ""
-                            if (line.neededPackages > 1 && checkoutCost != null) {
-                                String.format(
-                                    trLocale,
-                                    "%d× %s raf: %.2f ₺%s",
-                                    line.neededPackages,
-                                    line.packageLabel,
-                                    checkoutCost,
-                                    marketSuffix
-                                )
-                            } else {
-                                String.format(
-                                    trLocale,
-                                    "%s raf: %.2f ₺%s",
-                                    line.packageLabel,
-                                    shelfPrice,
-                                    marketSuffix
-                                )
+                        val shortPkg = line.packageLabel
+                            ?.substringBefore(" (")
+                            ?.trim()
+                            ?.ifBlank { line.packageLabel }
+                        val rightSubLabel = buildString {
+                            if (shortPkg != null) {
+                                if (line.neededPackages > 1) {
+                                    append("${line.neededPackages}× $shortPkg")
+                                } else {
+                                    append(shortPkg)
+                                }
                             }
-                        } else {
-                            null
-                        }
-                        val priceSubLabel = when {
-                            linePrice == null -> null
-                            checkoutCost != null && kotlin.math.abs(linePrice - checkoutCost) < 0.05 ->
-                                if (line.neededPackages > 1) "${line.neededPackages} paket" else "raf fiyatı"
-                            else -> "tarif payı"
-                        }
+                            if (marketTag != null) {
+                                if (isNotEmpty()) append(" • ")
+                                append(marketTag)
+                            }
+                        }.ifBlank { null }
+                        val showPortionCostSubline =
+                            linePrice != null &&
+                                displayBoxPrice != null &&
+                                kotlin.math.abs(displayBoxPrice - linePrice) >= 0.05
 
                         Row(
                             modifier = Modifier
@@ -489,26 +482,27 @@ fun DetailScreen(
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                if (shelfCaption != null) {
+                                if (showPortionCostSubline) {
                                     Text(
-                                        text = shelfCaption,
+                                        text = String.format(trLocale, "Tarif payı: ~%.2f ₺", linePrice),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.secondary
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
                                     )
                                 }
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = linePrice?.let { String.format(trLocale, "~%.2f ₺", it) } ?: "—",
+                                    text = displayBoxPrice?.let { String.format(trLocale, "%.2f ₺", it) } ?: "—",
                                     style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
-                                if (priceSubLabel != null) {
+                                if (rightSubLabel != null) {
                                     Text(
-                                        text = priceSubLabel,
+                                        text = rightSubLabel,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.secondary
                                     )
                                 }
                             }
@@ -528,12 +522,12 @@ fun DetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Tarif Payı (${selectedMarket.label})",
+                            text = "Market Kasa Toplamı (${selectedMarket.label})",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = String.format(trLocale, "~%.2f ₺", activeTotalTl),
+                            text = String.format(trLocale, "%.2f ₺", activeCheckoutTl),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -546,12 +540,12 @@ fun DetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Sıfırdan Kasa (${selectedMarket.label} paketleri)",
+                            text = "Tarif Payı (Kullanılan miktar)",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = String.format(trLocale, "~%.2f ₺", activeCheckoutTl),
+                            text = String.format(trLocale, "~%.2f ₺", activeTotalTl),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.secondary
