@@ -102,6 +102,6 @@ class SeedManager(
     companion object {
         private const val PREFS_NAME = "bugunde_doyduk_seed"
         private const val KEY_SEED_VERSION = "seed_version"
-        private const val CURRENT_SEED_VERSION = 2
+        private const val CURRENT_SEED_VERSION = 3
     }
 }
