@@ -1676,5 +1676,147 @@
     "isSporcu": false,
     "authorName": "Bugün de Doyduk",
     "createdAt": 1764800036000
+  },
+  {
+    "id": "seed_37",
+    "title": "Kettle'da Domatesli & Biberli Acılı Noodle",
+    "description": "50 TL altı gerçek market kasasıyla 4 dakikada hazırlanan sıcak, taze sebzeli öğrenci noodle'ı.",
+    "ingredients": [
+      {
+        "name": "Hazır noodle",
+        "amount": 1,
+        "unit": "paket"
+      },
+      {
+        "name": "Domates",
+        "amount": 1,
+        "unit": "adet"
+      },
+      {
+        "name": "Yeşil biber",
+        "amount": 1,
+        "unit": "adet"
+      }
+    ],
+    "steps": [
+      "Domates ve yeşil biberi küçük küpler hâlinde doğrayıp derin kaseye alın.",
+      "Noodle ve baharat paketini ekleyip kettle'da kaynamış suyu üzerine dökün.",
+      "Kapağı kapatıp 3 dakika demleyin, karıştırıp sıcak servis edin."
+    ],
+    "equipment": "KETTLE",
+    "category": "YEMEK",
+    "portions": 1,
+    "prepMinutes": 4,
+    "proteinGrams": 9,
+    "kcal": 372,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800032100
+  },
+  {
+    "id": "seed_38",
+    "title": "Simit & Taze Sebzeli Ekonomik Kahvaltı",
+    "description": "50 TL altı kasa tutarıyla pişirmesiz, ders öncesi 2 dakikada hazırlanan klasik yurt kahvaltısı.",
+    "ingredients": [
+      {
+        "name": "Simit",
+        "amount": 1,
+        "unit": "adet"
+      },
+      {
+        "name": "Domates",
+        "amount": 1,
+        "unit": "adet"
+      },
+      {
+        "name": "Salatalık",
+        "amount": 1,
+        "unit": "adet"
+      },
+      {
+        "name": "Yeşil biber",
+        "amount": 1,
+        "unit": "adet"
+      }
+    ],
+    "steps": [
+      "Domates, salatalık ve yeşil biberi yıkayıp söğüş şeklinde dilimleyin.",
+      "Taze simidi ikiye bölüp sebzelerle birlikte servis edin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "category": "KAHVALTI",
+    "portions": 1,
+    "prepMinutes": 2,
+    "proteinGrams": 9,
+    "kcal": 329,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800032200
+  },
+  {
+    "id": "seed_39",
+    "title": "Kettle'da 5 Dakikalık Sıcak Kakaolu Puding (2 Kişilik)",
+    "description": "100 TL altı market kasasıyla sadece süt ve hazır puding tozundan 2 kase sıcak tatlı.",
+    "ingredients": [
+      {
+        "name": "Puding tozu",
+        "amount": 1,
+        "unit": "paket"
+      },
+      {
+        "name": "Süt",
+        "amount": 500,
+        "unit": "ml"
+      }
+    ],
+    "steps": [
+      "Isıya dayanıklı kapta puding tozunu az miktar soğuk sütle topaksız hâle getirin.",
+      "Kalan sütü kettle'da ısıtıp (veya kaynar su benmarisiyle ılıtıp) karışıma yavaşça ekleyerek kıvam alana kadar çırpın.",
+      "İki kaseye paylaştırıp 15 dakika soğuttuktan sonra servis edin."
+    ],
+    "equipment": "KETTLE",
+    "category": "KEK_TATLI",
+    "portions": 2,
+    "prepMinutes": 5,
+    "proteinGrams": 9,
+    "kcal": 385,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800032300
+  },
+  {
+    "id": "seed_40",
+    "title": "Muzlu & Yulaflı Bisküvi Süt Kasesi (2 Kişilik)",
+    "description": "100 TL altı kasa tutarıyla 3 dakikada hazırlanan, gece tatlı krizine birebir doyurucu kase.",
+    "ingredients": [
+      {
+        "name": "Süt",
+        "amount": 300,
+        "unit": "ml"
+      },
+      {
+        "name": "Yulaflı bisküvi",
+        "amount": 1,
+        "unit": "paket"
+      },
+      {
+        "name": "Muz",
+        "amount": 1,
+        "unit": "adet"
+      }
+    ],
+    "steps": [
+      "Yulaflı bisküvileri iki kaseye iri parçalar hâlinde kırın.",
+      "Üzerine soğuk sütü gezdirip dilimlenmiş muzları ekleyin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "category": "ATISTIRMALIK",
+    "portions": 2,
+    "prepMinutes": 3,
+    "proteinGrams": 10,
+    "kcal": 447,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800032400
   }
 ]

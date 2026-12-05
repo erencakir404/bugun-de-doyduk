@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
 
@@ -47,9 +48,12 @@ fun RecipeCard(
 ) {
     val recipe = item.recipe
     val visual = recipe.equipment.visual()
-    val totalPriceText = String.format(TurkishText.LOCALE, "~%.0f ₺", item.cost.totalCostTl)
-    val exactPriceText = String.format(TurkishText.LOCALE, "~%.2f ₺", item.cost.totalCostTl)
-    val perPortionShort = String.format(TurkishText.LOCALE, "%.0f₺/pors", item.cost.perPortionCostTl)
+    val bestCheckoutMarket = item.cost.marketTotals.cheapestCheckoutMarket
+    val checkoutPriceText = String.format(
+        TurkishText.LOCALE,
+        "%.2f ₺",
+        item.cost.marketTotals.cheapestSingleCheckoutTotalTl
+    )
     val isAthlete = recipe.isSporcu || recipe.proteinGrams >= 20
 
     Surface(
@@ -193,23 +197,32 @@ fun RecipeCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.Bottom
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
-                            text = if (recipe.portions > 1) totalPriceText else exactPriceText,
-                            style = MaterialTheme.typography.labelLarge,
+                            text = checkoutPriceText,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 16.sp,
+                                lineHeight = 20.sp
+                            ),
                             fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                         Text(
-                            text = if (recipe.portions > 1) " (${recipe.portions}p • $perPortionShort)" else " tarif payı",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+                            text = "• ${bestCheckoutMarket.label} ★",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            color = MaterialTheme.colorScheme.secondary
                         )
                     }
                 }
@@ -240,8 +253,11 @@ fun RecipeCard(
                                 )
                             }
                             Text(
-                                text = if (isAthlete) "${recipe.proteinGrams}g • Sporcu" else "${recipe.proteinGrams}g prot",
+                                text = "${recipe.proteinGrams}g",
                                 style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (isAthlete) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
                                 color = if (isAthlete) {
                                     MaterialTheme.colorScheme.onSecondaryContainer
                                 } else {

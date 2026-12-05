@@ -450,7 +450,7 @@ private fun BudgetPickerSheetContent(
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = "Tarifin toplam tahmini malzeme maliyetine göre bütçe seçin",
+            text = "Ürünleri marketten paketle alma kasa toplamına göre bütçe seçin",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

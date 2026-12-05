@@ -57,7 +57,9 @@ data class MarketTotals(
     val bimCheckoutTotalTl: Double = bimTotalTl,
     val sokCheckoutTotalTl: Double = sokTotalTl,
     val a101CheckoutTotalTl: Double = a101TotalTl,
-    val cheapestMixCheckoutTotalTl: Double = cheapestMixTotalTl
+    val cheapestMixCheckoutTotalTl: Double = cheapestMixTotalTl,
+    val cheapestCheckoutMarket: MarketOption = cheapestSingleMarket,
+    val cheapestSingleCheckoutTotalTl: Double = minOf(bimCheckoutTotalTl, sokCheckoutTotalTl, a101CheckoutTotalTl)
 ) {
     fun totalFor(market: MarketOption): Double = when (market) {
         MarketOption.BIM -> bimTotalTl
@@ -206,6 +208,14 @@ object CostCalculator {
             else -> MarketOption.SOK
         }
 
+        val cheapestCheckoutSingle = when {
+            bimCheckoutTotal <= sokCheckoutTotal && bimCheckoutTotal <= a101CheckoutTotal -> MarketOption.BIM
+            a101CheckoutTotal <= sokCheckoutTotal -> MarketOption.A101
+            else -> MarketOption.SOK
+        }
+
+        val cheapestCheckoutSingleTotal = minOf(bimCheckoutTotal, sokCheckoutTotal, a101CheckoutTotal)
+
         val marketTotals = MarketTotals(
             bimTotalTl = bimTotal,
             sokTotalTl = sokTotal,
@@ -215,7 +225,9 @@ object CostCalculator {
             bimCheckoutTotalTl = bimCheckoutTotal,
             sokCheckoutTotalTl = sokCheckoutTotal,
             a101CheckoutTotalTl = a101CheckoutTotal,
-            cheapestMixCheckoutTotalTl = cheapestMixCheckoutTotal
+            cheapestMixCheckoutTotalTl = cheapestMixCheckoutTotal,
+            cheapestCheckoutMarket = cheapestCheckoutSingle,
+            cheapestSingleCheckoutTotalTl = cheapestCheckoutSingleTotal
         )
 
         val resolvedTotalKcal = if (!hasUnestimatedKcal && lines.isNotEmpty()) {

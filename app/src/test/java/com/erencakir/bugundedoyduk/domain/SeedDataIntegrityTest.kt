@@ -58,7 +58,7 @@ class SeedDataIntegrityTest {
         val prices = priceDtos.map { it.toEntity().toDomain() }
         val recipeDtos = json.decodeFromString<List<TestRecipeDto>>(resolveAssetFile("recipes.json").readText())
 
-        assertTrue("En az 36 tarif olmalı", recipeDtos.size >= 36)
+        assertTrue("En az 40 tarif olmalı", recipeDtos.size >= 40)
         assertTrue("En az 65 ürün olmalı", prices.size >= 65)
 
         // Tüm ürünlerde geçerli BİM, ŞOK, A101 raf paket fiyatları ve kalori değeri olmalı
@@ -140,6 +140,32 @@ class SeedDataIntegrityTest {
                 "${recipe.title} A101 kasa tutarı tarif payından küçük olamaz",
                 breakdown.marketTotals.a101CheckoutTotalTl + 0.02 >= breakdown.marketTotals.a101TotalTl
             )
+        }
+
+        // Her bütçe kademesinde (50/100/300/500/1000 TL kasa tutarı) en az 1 gerçek tarif olmalı
+        val allItems = recipeDtos.map { dto ->
+            val recipe = Recipe(
+                id = dto.id,
+                title = dto.title,
+                description = dto.description,
+                ingredients = dto.ingredients,
+                steps = dto.steps,
+                equipment = EquipmentType.valueOf(dto.equipment),
+                category = RecipeCategory.valueOf(dto.category),
+                portions = dto.portions,
+                prepMinutes = dto.prepMinutes,
+                proteinGrams = dto.proteinGrams,
+                kcal = dto.kcal,
+                isSporcu = dto.isSporcu,
+                source = RecipeSource.SEED,
+                authorName = dto.authorName,
+                createdAt = dto.createdAt
+            )
+            RecipeWithCost(recipe, CostCalculator.calculate(recipe, prices))
+        }
+        BudgetTier.entries.forEach { tier ->
+            val matches = RecipeFilter.apply(allItems, RecipeFilterCriteria(maxTotalPriceTl = tier.maxTotalTl))
+            assertTrue("${tier.menuLabel} kademesinde en az 1 tarif olmalı", matches.isNotEmpty())
         }
     }
 }

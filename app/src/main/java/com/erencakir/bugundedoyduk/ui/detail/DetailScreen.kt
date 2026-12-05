@@ -88,7 +88,6 @@ fun DetailScreen(
     val isAthlete = recipe.isSporcu || recipe.proteinGrams >= 20
     val activeTotalTl = cost.totalCostFor(selectedMarket)
     val activeCheckoutTl = cost.checkoutTotalFor(selectedMarket)
-    val activePerPortionTl = cost.perPortionCostFor(selectedMarket, recipe.portions)
 
     Column(
         modifier = Modifier
@@ -227,12 +226,8 @@ fun DetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 StatTile(
-                    label = if (recipe.portions > 1) {
-                        String.format(trLocale, "Tarif • ~%.0f ₺/pors", activePerPortionTl)
-                    } else {
-                        "Tarif Payı (${selectedMarket.label})"
-                    },
-                    value = String.format(trLocale, "~%.2f ₺", activeTotalTl),
+                    label = String.format(trLocale, "Kasa • Pay ~%.0f ₺", activeTotalTl),
+                    value = String.format(trLocale, "%.2f ₺", activeCheckoutTl),
                     accent = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
@@ -344,34 +339,34 @@ fun DetailScreen(
                         }
                     }
 
-                    // BİM • ŞOK • A101 yan yana toplam kıyaslama (Tarif Payı + Sıfırdan Kasa Tutarı)
+                    // BİM • ŞOK • A101 yan yana toplam kıyaslama (Kasa Toplamı + Tarif Payı)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         MarketCompareCell(
                             marketName = "BİM",
-                            totalText = String.format(trLocale, "~%.2f ₺", cost.marketTotals.bimTotalTl),
-                            checkoutText = String.format(trLocale, "Kasa: ~%.0f ₺", cost.marketTotals.bimCheckoutTotalTl),
-                            isBest = cost.marketTotals.cheapestSingleMarket == MarketOption.BIM,
+                            totalText = String.format(trLocale, "%.2f ₺", cost.marketTotals.bimCheckoutTotalTl),
+                            checkoutText = String.format(trLocale, "Pay: ~%.0f ₺", cost.marketTotals.bimTotalTl),
+                            isBest = cost.marketTotals.cheapestCheckoutMarket == MarketOption.BIM,
                             isSelected = selectedMarket == MarketOption.BIM,
                             onClick = { viewModel.onSelectMarket(MarketOption.BIM) },
                             modifier = Modifier.weight(1f)
                         )
                         MarketCompareCell(
                             marketName = "ŞOK",
-                            totalText = String.format(trLocale, "~%.2f ₺", cost.marketTotals.sokTotalTl),
-                            checkoutText = String.format(trLocale, "Kasa: ~%.0f ₺", cost.marketTotals.sokCheckoutTotalTl),
-                            isBest = cost.marketTotals.cheapestSingleMarket == MarketOption.SOK,
+                            totalText = String.format(trLocale, "%.2f ₺", cost.marketTotals.sokCheckoutTotalTl),
+                            checkoutText = String.format(trLocale, "Pay: ~%.0f ₺", cost.marketTotals.sokTotalTl),
+                            isBest = cost.marketTotals.cheapestCheckoutMarket == MarketOption.SOK,
                             isSelected = selectedMarket == MarketOption.SOK,
                             onClick = { viewModel.onSelectMarket(MarketOption.SOK) },
                             modifier = Modifier.weight(1f)
                         )
                         MarketCompareCell(
                             marketName = "A101",
-                            totalText = String.format(trLocale, "~%.2f ₺", cost.marketTotals.a101TotalTl),
-                            checkoutText = String.format(trLocale, "Kasa: ~%.0f ₺", cost.marketTotals.a101CheckoutTotalTl),
-                            isBest = cost.marketTotals.cheapestSingleMarket == MarketOption.A101,
+                            totalText = String.format(trLocale, "%.2f ₺", cost.marketTotals.a101CheckoutTotalTl),
+                            checkoutText = String.format(trLocale, "Pay: ~%.0f ₺", cost.marketTotals.a101TotalTl),
+                            isBest = cost.marketTotals.cheapestCheckoutMarket == MarketOption.A101,
                             isSelected = selectedMarket == MarketOption.A101,
                             onClick = { viewModel.onSelectMarket(MarketOption.A101) },
                             modifier = Modifier.weight(1f)
@@ -379,7 +374,7 @@ fun DetailScreen(
                     }
 
                     Text(
-                        text = "Üstteki tutar kullanılan tarif payı, \"Kasa\" tutarı ürünleri marketten tam paketle alma bedelidir.",
+                        text = "Üstteki tutar marketten tam paketle alma kasa bedeli, \"Pay\" tutarı yalnızca tarifte kullanılan miktarın maliyetidir.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

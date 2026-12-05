@@ -115,6 +115,8 @@ class CostCalculatorTest {
         assertEquals(131.50, result.marketTotals.sokCheckoutTotalTl, 0.01)   // 64.50 + 18.50 + 48.50
         assertEquals(121.50, result.marketTotals.a101CheckoutTotalTl, 0.01)  // 56.50 + 17.50 + 47.50
         assertEquals(119.90, result.marketTotals.cheapestMixCheckoutTotalTl, 0.01) // 56.50 + 16.90 + 46.50
+        assertEquals(121.50, result.marketTotals.cheapestSingleCheckoutTotalTl, 0.01) // A101 en ucuz tek market kasası
+        assertEquals(MarketOption.A101, result.marketTotals.cheapestCheckoutMarket)
         assertEquals(46.50, result.lines[2].shelfPriceFor(MarketOption.BIM)!!, 0.01)
         assertEquals("1 L", result.lines[2].packageLabel)
 

@@ -46,7 +46,7 @@ object RecipeFilter {
             val matchesEquipment = criteria.equipment == null || recipe.equipment == criteria.equipment
             val matchesSporcu = !criteria.onlySporcu || (recipe.isSporcu || recipe.proteinGrams >= SPORCU_MIN_PROTEIN_G)
             val matchesPrice = criteria.maxTotalPriceTl == null ||
-                entry.cost.totalCostTl <= criteria.maxTotalPriceTl
+                entry.cost.marketTotals.cheapestSingleCheckoutTotalTl <= criteria.maxTotalPriceTl
             val matchesQuery = trimmedQuery.isEmpty() ||
                 TurkishText.normalize(recipe.title).contains(trimmedQuery) ||
                 TurkishText.normalize(recipe.description).contains(trimmedQuery) ||
