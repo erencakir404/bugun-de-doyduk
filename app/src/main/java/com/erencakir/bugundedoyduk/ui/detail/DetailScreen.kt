@@ -34,7 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.R
-import java.util.Locale
+import com.erencakir.bugundedoyduk.domain.TurkishText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,7 +43,7 @@ fun DetailScreen(
     onBack: () -> Unit
 ) {
     val detail by viewModel.recipeState.collectAsStateWithLifecycle()
-    val trLocale = Locale("tr", "TR")
+    val trLocale = TurkishText.LOCALE
 
     Scaffold(
         topBar = {

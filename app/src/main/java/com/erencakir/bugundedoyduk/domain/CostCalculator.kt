@@ -24,12 +24,12 @@ object CostCalculator {
         recipe: Recipe,
         prices: List<IngredientPrice>
     ): RecipeCostBreakdown {
-        val priceMap = prices.associateBy { it.name.trim().lowercase() }
+        val priceMap = prices.associateBy { TurkishText.normalize(it.name) }
         var total = 0.0
         var hasUnpriced = false
 
         val lines = recipe.ingredients.map { item ->
-            val matched = priceMap[item.name.trim().lowercase()]
+            val matched = priceMap[TurkishText.normalize(item.name)]
             if (matched != null) {
                 val cost = roundTwoDecimals(item.amount * matched.unitPriceTl)
                 total += cost

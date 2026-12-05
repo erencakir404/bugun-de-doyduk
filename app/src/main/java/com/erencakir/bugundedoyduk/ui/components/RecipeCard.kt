@@ -28,7 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
-import java.util.Locale
+import com.erencakir.bugundedoyduk.domain.TurkishText
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -40,7 +40,7 @@ fun RecipeCard(
     showAuthor: Boolean = false
 ) {
     val recipe = item.recipe
-    val portionPriceText = String.format(Locale("tr", "TR"), "~%.2f ₺/pors", item.cost.perPortionCostTl)
+    val portionPriceText = String.format(TurkishText.LOCALE, "~%.2f ₺/pors", item.cost.perPortionCostTl)
 
     Card(
         modifier = modifier

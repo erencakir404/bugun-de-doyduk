@@ -23,7 +23,7 @@ object RecipeFilter {
         items: List<RecipeWithCost>,
         criteria: RecipeFilterCriteria
     ): List<RecipeWithCost> {
-        val trimmedQuery = criteria.query.trim().lowercase()
+        val trimmedQuery = TurkishText.normalize(criteria.query)
 
         return items.filter { entry ->
             val recipe = entry.recipe
@@ -32,9 +32,9 @@ object RecipeFilter {
             val matchesPrice = criteria.maxPortionPriceTl == null ||
                 entry.cost.perPortionCostTl <= criteria.maxPortionPriceTl
             val matchesQuery = trimmedQuery.isEmpty() ||
-                recipe.title.lowercase().contains(trimmedQuery) ||
-                recipe.description.lowercase().contains(trimmedQuery) ||
-                recipe.ingredients.any { it.name.lowercase().contains(trimmedQuery) }
+                TurkishText.normalize(recipe.title).contains(trimmedQuery) ||
+                TurkishText.normalize(recipe.description).contains(trimmedQuery) ||
+                recipe.ingredients.any { TurkishText.normalize(it.name).contains(trimmedQuery) }
 
             matchesEquipment && matchesSporcu && matchesPrice && matchesQuery
         }

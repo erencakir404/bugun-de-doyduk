@@ -16,7 +16,8 @@ class CostCalculatorTest {
     private val samplePrices = listOf(
         IngredientPrice("Yulaf ezmesi", "g", 0.09, "Aralık 2026 tahmini"),
         IngredientPrice("Muz", "adet", 12.0, "Aralık 2026 tahmini"),
-        IngredientPrice("Süt", "ml", 0.04, "Aralık 2026 tahmini")
+        IngredientPrice("Süt", "ml", 0.04, "Aralık 2026 tahmini"),
+        IngredientPrice("İnce bulgur", "g", 0.06, "Aralık 2026 tahmini")
     )
 
     @Test
@@ -77,5 +78,32 @@ class CostCalculatorTest {
         assertEquals(12.0, result.totalCostTl, 0.01)
         assertTrue(result.hasUnpricedItems)
         assertNull(result.lines[1].estimatedCostTl)
+    }
+
+    @Test
+    fun matchesTurkishDottedIInPriceLookup() {
+        val recipe = Recipe(
+            id = "r3",
+            title = "Kısır",
+            description = "",
+            ingredients = listOf(
+                IngredientItem("ince bulgur", 100.0, "g")
+            ),
+            steps = listOf("Demle"),
+            equipment = EquipmentType.KETTLE,
+            portions = 1,
+            prepMinutes = 10,
+            proteinGrams = 10,
+            kcal = 300,
+            isSporcu = false,
+            source = RecipeSource.SEED,
+            authorName = "Test",
+            createdAt = 1L
+        )
+
+        val result = CostCalculator.calculate(recipe, samplePrices)
+
+        assertEquals(6.0, result.totalCostTl, 0.01)
+        assertFalse(result.hasUnpricedItems)
     }
 }

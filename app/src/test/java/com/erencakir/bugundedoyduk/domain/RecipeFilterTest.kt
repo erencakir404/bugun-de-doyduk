@@ -47,13 +47,14 @@ class RecipeFilterTest {
     private val items = listOf(
         fakeItem("1", "Kettle Yulaf", EquipmentType.KETTLE, 10, false, 25.0, "Yulaf ezmesi"),
         fakeItem("2", "Ton Balıklı Nohut", EquipmentType.PISIRMESIZ, 29, true, 48.0, "Konserve ton balığı"),
-        fakeItem("3", "Mikrodalga Lavaş", EquipmentType.MIKRODALGA_ORTAK_MUTFAK, 24, true, 62.0, "Kaşar peyniri")
+        fakeItem("3", "Mikrodalga Lavaş", EquipmentType.MIKRODALGA_ORTAK_MUTFAK, 24, true, 62.0, "Kaşar peyniri"),
+        fakeItem("4", "Demleme Kısır", EquipmentType.KETTLE, 12, false, 19.0, "İnce bulgur")
     )
 
     @Test
     fun filtersByEquipment() {
         val result = RecipeFilter.apply(items, RecipeFilterCriteria(equipment = EquipmentType.KETTLE))
-        assertEquals(listOf("1"), result.map { it.recipe.id })
+        assertEquals(listOf("1", "4"), result.map { it.recipe.id })
     }
 
     @Test
@@ -69,5 +70,11 @@ class RecipeFilterTest {
     fun filtersByIngredientSearchQuery() {
         val result = RecipeFilter.apply(items, RecipeFilterCriteria(query = "ton balığı"))
         assertEquals(listOf("2"), result.map { it.recipe.id })
+    }
+
+    @Test
+    fun findsTurkishDottedIIngredientWithLowercaseQuery() {
+        val result = RecipeFilter.apply(items, RecipeFilterCriteria(query = "ince"))
+        assertEquals(listOf("4"), result.map { it.recipe.id })
     }
 }
