@@ -1,0 +1,31 @@
+# Gradle & Build
+.gradle/
+build/
+app/build/
+captures/
+*.apk
+*.ap_
+*.aab
+*.dex
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+.navigation/
+.externalNativeBuild/
+.cxx/
+
+# Yerel ortam ve gizli anahtarlar (ASLA Git'e eklemeyin)
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+
+# İşletim sistemi
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
