@@ -2,6 +2,7 @@ package com.erencakir.bugundedoyduk.data.local
 
 import android.content.Context
 import com.erencakir.bugundedoyduk.data.model.IngredientItem
+import com.erencakir.bugundedoyduk.data.model.MarketOffer
 import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import com.erencakir.bugundedoyduk.data.model.RecipeSource
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +12,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+
+private val dtoJson = Json { ignoreUnknownKeys = true }
 
 @Serializable
 private data class SeedRecipeDto(
@@ -43,6 +46,7 @@ data class MarketPriceDto(
     val bimPackagePriceTl: Double = 0.0,
     val sokPackagePriceTl: Double = 0.0,
     val a101PackagePriceTl: Double = 0.0,
+    val offers: Map<String, MarketOffer> = emptyMap(),
     val kcalPerUnit: Double = 0.0,
     val updatedLabel: String
 )
@@ -55,10 +59,22 @@ fun MarketPriceDto.toEntity(): IngredientPriceEntity {
     val resolvedBimUnit = if (bimPriceTl > 0.0) bimPriceTl else resolvedBimPkg / safeUnits
     val resolvedSokUnit = if (sokPriceTl > 0.0) sokPriceTl else resolvedSokPkg / safeUnits
     val resolvedA101Unit = if (a101PriceTl > 0.0) a101PriceTl else resolvedA101Pkg / safeUnits
+    val offersJson = if (offers.isNotEmpty()) dtoJson.encodeToString(offers) else ""
+    val minUnit = if (offers.isNotEmpty()) {
+        offers.values.mapNotNull { o ->
+            when {
+                o.unitPriceTl > 0.0 -> o.unitPriceTl
+                o.packagePriceTl > 0.0 -> o.packagePriceTl / safeUnits
+                else -> null
+            }
+        }.minOrNull() ?: minOf(resolvedBimUnit, resolvedSokUnit, resolvedA101Unit)
+    } else {
+        minOf(resolvedBimUnit, resolvedSokUnit, resolvedA101Unit)
+    }
     return IngredientPriceEntity(
         name = name,
         unit = unit,
-        unitPriceTl = minOf(resolvedBimUnit, resolvedSokUnit, resolvedA101Unit),
+        unitPriceTl = minUnit,
         bimPriceTl = resolvedBimUnit,
         sokPriceTl = resolvedSokUnit,
         a101PriceTl = resolvedA101Unit,
@@ -67,6 +83,7 @@ fun MarketPriceDto.toEntity(): IngredientPriceEntity {
         bimPackagePriceTl = resolvedBimPkg,
         sokPackagePriceTl = resolvedSokPkg,
         a101PackagePriceTl = resolvedA101Pkg,
+        marketOffersJson = offersJson,
         kcalPerUnit = kcalPerUnit,
         updatedLabel = updatedLabel
     )
@@ -127,6 +144,6 @@ class SeedManager(
     companion object {
         private const val PREFS_NAME = "bugunde_doyduk_seed"
         private const val KEY_SEED_VERSION = "seed_version"
-        private const val CURRENT_SEED_VERSION = 6
+        private const val CURRENT_SEED_VERSION = 7
     }
 }

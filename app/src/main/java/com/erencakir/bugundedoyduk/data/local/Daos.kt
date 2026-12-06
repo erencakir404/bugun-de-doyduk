@@ -15,6 +15,12 @@ interface RecipeDao {
     @Query("SELECT * FROM recipes WHERE source = :source ORDER BY createdAt DESC")
     fun observeBySource(source: String): Flow<List<RecipeEntity>>
 
+    @Query("SELECT * FROM recipes WHERE authorUid = :authorUid ORDER BY createdAt DESC")
+    fun observeByAuthorUid(authorUid: String): Flow<List<RecipeEntity>>
+
+    @Query("SELECT COUNT(*) FROM recipes WHERE authorUid = :authorUid")
+    fun observeCountByAuthorUid(authorUid: String): Flow<Int>
+
     @Query("SELECT * FROM recipes WHERE id = :id LIMIT 1")
     fun observeById(id: String): Flow<RecipeEntity?>
 
@@ -42,6 +48,9 @@ interface FavoriteDao {
     @Query("SELECT recipeId FROM favorites ORDER BY addedAt DESC")
     fun observeFavoriteIds(): Flow<List<String>>
 
+    @Query("SELECT COUNT(*) FROM favorites")
+    fun observeFavoriteCount(): Flow<Int>
+
     @Query("SELECT EXISTS(SELECT 1 FROM favorites WHERE recipeId = :recipeId)")
     fun observeIsFavorite(recipeId: String): Flow<Boolean>
 
@@ -65,4 +74,46 @@ interface PriceDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(prices: List<IngredientPriceEntity>)
+}
+
+@Dao
+interface UserAccountDao {
+    @Query("SELECT * FROM user_accounts WHERE LOWER(email) = LOWER(:email) LIMIT 1")
+    suspend fun findByEmail(email: String): UserAccountEntity?
+
+    @Query("SELECT * FROM user_accounts WHERE uid = :uid LIMIT 1")
+    suspend fun findByUid(uid: String): UserAccountEntity?
+
+    @Query("SELECT * FROM user_accounts WHERE uid = :uid LIMIT 1")
+    fun observeByUid(uid: String): Flow<UserAccountEntity?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(account: UserAccountEntity)
+}
+
+@Dao
+interface CommentDao {
+    @Query("SELECT * FROM recipe_comments WHERE recipeId = :recipeId ORDER BY createdAt DESC")
+    fun observeForRecipe(recipeId: String): Flow<List<RecipeCommentEntity>>
+
+    @Query("SELECT COUNT(*) FROM recipe_comments WHERE authorUid = :authorUid")
+    fun observeCountByAuthorUid(authorUid: String): Flow<Int>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(comment: RecipeCommentEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(comments: List<RecipeCommentEntity>)
+
+    @Query("DELETE FROM recipe_comments WHERE id = :commentId")
+    suspend fun deleteById(commentId: String)
+
+    @Query("DELETE FROM recipe_comments WHERE recipeId = :recipeId")
+    suspend fun clearForRecipe(recipeId: String)
+
+    @Transaction
+    suspend fun replaceForRecipe(recipeId: String, comments: List<RecipeCommentEntity>) {
+        clearForRecipe(recipeId)
+        insertAll(comments)
+    }
 }

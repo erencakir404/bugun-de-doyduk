@@ -1,36 +1,39 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /recipes/{recipeId} {
-      // Tüm öğrenciler paylaşılan tarifleri okuyabilir
-      allow read: if true;
+    match /users/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow delete: if false;
+    }
 
-      // Yalnızca kimlik doğrulamış (anonim dahil) kullanıcılar şema kurallarına uygun tarif ekleyebilir
+    match /recipes/{recipeId} {
+      allow read: if true;
       allow create: if request.auth != null
         && request.resource.data.authorUid == request.auth.uid
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 3
-        && request.resource.data.title.size() <= 80
-        && request.resource.data.description is string
-        && request.resource.data.description.size() <= 300
+        && request.resource.data.title.size() <= 120
         && request.resource.data.ingredients is list
         && request.resource.data.ingredients.size() >= 1
-        && request.resource.data.ingredients.size() <= 30
         && request.resource.data.steps is list
-        && request.resource.data.steps.size() >= 1
-        && request.resource.data.steps.size() <= 20
-        && request.resource.data.equipment in ['PISIRMESIZ', 'KETTLE', 'MIKRODALGA_ORTAK_MUTFAK']
-        && (!('category' in request.resource.data) || request.resource.data.category in ['YEMEK', 'KAHVALTI', 'KEK_TATLI', 'ATISTIRMALIK'])
-        && request.resource.data.portions is int
-        && request.resource.data.portions >= 1
-        && request.resource.data.portions <= 20
-        && request.resource.data.prepMinutes is int
-        && request.resource.data.prepMinutes >= 1
-        && request.resource.data.prepMinutes <= 180;
-
-      // Güncelleme ve silme yalnızca tarifi oluşturan kullanıcıya açıktır
+        && request.resource.data.steps.size() >= 1;
       allow update, delete: if request.auth != null
+        && resource.data.authorUid == request.auth.uid;
+    }
+
+    match /recipe_comments/{commentId} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 2
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5;
+      allow update: if false;
+      allow delete: if request.auth != null
         && resource.data.authorUid == request.auth.uid;
     }
   }

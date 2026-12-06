@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,29 +17,47 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,20 +72,41 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.data.model.MarketOption
+import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
+import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
+import com.erencakir.bugundedoyduk.domain.RecipeNarrator
 import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.ui.components.visual
+import java.text.SimpleDateFormat
+import java.util.Date
 
 @Composable
 fun DetailScreen(
     viewModel: DetailViewModel,
-    onBack: () -> Unit
+    voiceGuideManager: VoiceGuideManager,
+    ai33VoiceClient: Ai33VoiceClient,
+    onBack: () -> Unit,
+    onNavigateToProfile: () -> Unit
 ) {
     val detail by viewModel.recipeState.collectAsStateWithLifecycle()
+    val comments by viewModel.comments.collectAsStateWithLifecycle()
+    val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val selectedMarket by viewModel.selectedMarket.collectAsStateWithLifecycle()
     val isSyncingPrices by viewModel.isSyncingPrices.collectAsStateWithLifecycle()
     val priceSyncMessage by viewModel.priceSyncMessage.collectAsStateWithLifecycle()
+    val isSubmittingComment by viewModel.isSubmittingComment.collectAsStateWithLifecycle()
+    val commentFeedback by viewModel.commentFeedback.collectAsStateWithLifecycle()
+    val isSpeaking by voiceGuideManager.isSpeaking.collectAsStateWithLifecycle()
     val trLocale = TurkishText.LOCALE
+
     var checkedIndices by rememberSaveable { mutableStateOf(emptySet<Int>()) }
+    var showGuidedSheet by remember { mutableStateOf(false) }
+    var commentText by rememberSaveable { mutableStateOf("") }
+    var commentRating by rememberSaveable { mutableIntStateOf(5) }
+
+    DisposableEffect(Unit) {
+        onDispose { voiceGuideManager.stop() }
+    }
 
     val item = detail
     if (item == null) {
@@ -88,6 +128,14 @@ fun DetailScreen(
     val isAthlete = recipe.isSporcu || recipe.proteinGrams >= 20
     val activeTotalTl = cost.totalCostFor(selectedMarket)
     val activeCheckoutTl = cost.checkoutTotalFor(selectedMarket)
+
+    val sortedMarkets = remember(cost.marketTotals) {
+        cost.marketTotals.availableMarkets.sortedBy { cost.marketTotals.checkoutTotalFor(it) }
+    }
+    val guidedPreviewSteps = remember(recipe.id, recipe.steps, recipe.ingredients, cost.perPortionKcal) {
+        RecipeNarrator.buildGuidedSteps(recipe, cost.perPortionKcal)
+    }
+    val dateFormatter = remember { SimpleDateFormat("dd MMM HH:mm", trLocale) }
 
     Column(
         modifier = Modifier
@@ -151,6 +199,22 @@ fun DetailScreen(
                                     text = "${visual.shortLabel} • ${recipe.category.label}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Color.White
+                                )
+                            }
+                        }
+
+                        // Yuvarlak (i) Adım Adım Yazılı & Sesli Tarif Rehberi butonu
+                        Surface(
+                            onClick = { showGuidedSheet = true },
+                            shape = CircleShape,
+                            color = Color.Black.copy(alpha = 0.28f),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Info,
+                                    contentDescription = "Adım adım yazılı ve sesli tarif",
+                                    tint = Color.White
                                 )
                             }
                         }
@@ -220,7 +284,7 @@ fun DetailScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 3 sütunlu hızlı özet (Maliyet • Protein • Kesin Kalori)
+            // 3 sütunlu hızlı özet (Kasa • Protein • Kesin Kalori)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -245,7 +309,107 @@ fun DetailScreen(
                 )
             }
 
-            // Süpermarket Fiyat Karşılaştırma Kartı (BİM / ŞOK / A101 / En Ucuz)
+            // Adım Adım Yazılı & Sesli Tarif Rehberi öne çıkan butonu
+            Surface(
+                onClick = { showGuidedSheet = true },
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.secondary),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.GraphicEq,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondary,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "Adım Adım Yazılı & Sesli Tarif",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                            Text(
+                                text = "Gramına ve tutamına kadar doğal sesli rehber + zamanlayıcı",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = "Başlat",
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+
+            // Kullanıcının kendi sesli tarif notu varsa oynatıcı kartı
+            if (recipe.voiceNotePath.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Tarif Sahibinin Sesli Anlatımı",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${recipe.authorName} tarafından kaydedildi",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                if (isSpeaking) voiceGuideManager.stop()
+                                else voiceGuideManager.playLocalFile(recipe.voiceNotePath)
+                            },
+                            shape = CircleShape
+                        ) {
+                            Icon(
+                                imageVector = if (isSpeaking) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(if (isSpeaking) "Durdur" else "Dinle")
+                        }
+                    }
+                }
+            }
+
+            // 7 Süpermarket Fiyat & Marka Karşılaştırma Kartı
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -271,7 +435,7 @@ fun DetailScreen(
                                 modifier = Modifier.size(19.dp)
                             )
                             Text(
-                                text = "Süpermarket Karşılaştırması",
+                                text = "7 Süpermarket Karşılaştırması",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -311,66 +475,45 @@ fun DetailScreen(
                         }
                     }
 
-                    // 4 market seçim hapı
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    // Yatay kaydırılabilir 8 seçim hapı (En Ucuz + 7 Süpermarket)
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp)
                     ) {
-                        MarketOption.entries.forEach { option ->
+                        items(MarketOption.entries) { option ->
                             val isSelected = selectedMarket == option
                             Surface(
                                 onClick = { viewModel.onSelectMarket(option) },
                                 shape = CircleShape,
                                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier.weight(1f)
+                                border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 7.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = option.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
+                                Text(
+                                    text = option.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                )
                             }
                         }
                     }
 
-                    // BİM • ŞOK • A101 yan yana toplam kıyaslama (Kasa Toplamı + Tarif Payı)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
+                    // 7 Süpermarket en ucuzdan sıralı kıyaslama kartları
+                    LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        MarketCompareCell(
-                            marketName = "BİM",
-                            totalText = String.format(trLocale, "%.2f ₺", cost.marketTotals.bimCheckoutTotalTl),
-                            checkoutText = String.format(trLocale, "Pay: ~%.0f ₺", cost.marketTotals.bimTotalTl),
-                            isBest = cost.marketTotals.cheapestCheckoutMarket == MarketOption.BIM,
-                            isSelected = selectedMarket == MarketOption.BIM,
-                            onClick = { viewModel.onSelectMarket(MarketOption.BIM) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        MarketCompareCell(
-                            marketName = "ŞOK",
-                            totalText = String.format(trLocale, "%.2f ₺", cost.marketTotals.sokCheckoutTotalTl),
-                            checkoutText = String.format(trLocale, "Pay: ~%.0f ₺", cost.marketTotals.sokTotalTl),
-                            isBest = cost.marketTotals.cheapestCheckoutMarket == MarketOption.SOK,
-                            isSelected = selectedMarket == MarketOption.SOK,
-                            onClick = { viewModel.onSelectMarket(MarketOption.SOK) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        MarketCompareCell(
-                            marketName = "A101",
-                            totalText = String.format(trLocale, "%.2f ₺", cost.marketTotals.a101CheckoutTotalTl),
-                            checkoutText = String.format(trLocale, "Pay: ~%.0f ₺", cost.marketTotals.a101TotalTl),
-                            isBest = cost.marketTotals.cheapestCheckoutMarket == MarketOption.A101,
-                            isSelected = selectedMarket == MarketOption.A101,
-                            onClick = { viewModel.onSelectMarket(MarketOption.A101) },
-                            modifier = Modifier.weight(1f)
-                        )
+                        items(sortedMarkets) { market ->
+                            MarketCompareCell(
+                                marketName = market.label,
+                                totalText = String.format(trLocale, "%.2f ₺", cost.marketTotals.checkoutTotalFor(market)),
+                                checkoutText = String.format(trLocale, "Pay: ~%.0f ₺", cost.marketTotals.totalFor(market)),
+                                isBest = cost.marketTotals.cheapestCheckoutMarket == market,
+                                isSelected = selectedMarket == market,
+                                onClick = { viewModel.onSelectMarket(market) },
+                                modifier = Modifier.width(104.dp)
+                            )
+                        }
                     }
 
                     Text(
@@ -389,7 +532,7 @@ fun DetailScreen(
                 }
             }
 
-            // Etkileşimli Malzemeler + Ürün Bazlı Kalori & Market Fiyatı
+            // Etkileşimli Malzemeler + Ürün Markası + Kutu/Paket Raf Fiyatı & Kalori
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -414,12 +557,13 @@ fun DetailScreen(
                         val amountFormatted = if (line.ingredient.amount % 1.0 == 0.0) {
                             line.ingredient.amount.toInt().toString()
                         } else {
-                            line.ingredient.amount.toString()
+                            line.ingredient.amount.toString().replace('.', ',')
                         }
                         val linePrice = line.costFor(selectedMarket)
                         val shelfPrice = line.shelfPriceFor(selectedMarket)
                         val checkoutCost = line.checkoutCostFor(selectedMarket)
                         val displayBoxPrice = checkoutCost ?: shelfPrice ?: linePrice
+                        val brandName = line.brandFor(selectedMarket)
                         val kcalSuffix = line.estimatedKcal?.let { " • $it kcal" } ?: ""
                         val marketTag = if (selectedMarket == MarketOption.EN_UCUZ) {
                             line.cheapestMarket?.label
@@ -466,12 +610,31 @@ fun DetailScreen(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = line.ingredient.name,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = if (isChecked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                                    textDecoration = if (isChecked) TextDecoration.LineThrough else TextDecoration.None
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = line.ingredient.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = if (isChecked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                        textDecoration = if (isChecked) TextDecoration.LineThrough else TextDecoration.None
+                                    )
+                                    if (!brandName.isNullOrBlank()) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                        ) {
+                                            Text(
+                                                text = brandName,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
                                 Text(
                                     text = "$amountFormatted ${line.ingredient.unit}$kcalSuffix",
                                     style = MaterialTheme.typography.labelMedium,
@@ -579,8 +742,38 @@ fun DetailScreen(
                 }
             }
 
-            // Numaralı hazırlanış adımları
-            Text(text = "Hazırlanış Adımları", style = MaterialTheme.typography.titleLarge)
+            // Numaralı hazırlanış adımları + her adım yanında sesli dinleme ikonu
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "Hazırlanış Adımları", style = MaterialTheme.typography.titleLarge)
+                Surface(
+                    onClick = { showGuidedSheet = true },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "Sesli Rehber",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -591,6 +784,7 @@ fun DetailScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     recipe.steps.forEachIndexed { idx, step ->
+                        val enriched = guidedPreviewSteps.getOrNull(idx + 1)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.Top
@@ -608,13 +802,213 @@ fun DetailScreen(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = step,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.weight(1f)
-                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = enriched?.writtenText ?: step,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    voiceGuideManager.speak(enriched?.spokenText ?: "Adım ${idx + 1}. $step")
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                    contentDescription = "Bu adımı sesli dinle",
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Yorumlar & Değerlendirmeler Bölümü
+            val avgRating = if (comments.isNotEmpty()) {
+                comments.map { it.rating }.average()
+            } else {
+                0.0
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Yorumlar (${comments.size})",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                if (comments.isNotEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = String.format(trLocale, "%.1f / 5", avgRating),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (currentUser == null) {
+                        Text(
+                            text = "Bu tarifi denedin mi? Puan verip yorum yazmak için e-posta ile giriş yap.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = onNavigateToProfile,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Profil'den E-posta ile Giriş Yap")
+                        }
+                    } else {
+                        Text(
+                            text = "${currentUser!!.displayName} olarak yorum yaz",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            (1..5).forEach { star ->
+                                IconButton(
+                                    onClick = { commentRating = star },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (star <= commentRating) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                        contentDescription = "$star yıldız",
+                                        tint = MaterialTheme.colorScheme.tertiary
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = commentText,
+                            onValueChange = { commentText = it },
+                            placeholder = { Text("Yurtta denedin mi? Kıvamı, maliyeti veya ipuçlarını yaz…") },
+                            minLines = 2,
+                            maxLines = 4,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = {
+                                viewModel.onSubmitComment(commentRating, commentText) {
+                                    commentText = ""
+                                    commentRating = 5
+                                }
+                            },
+                            enabled = !isSubmittingComment && commentText.trim().length >= 2,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (isSubmittingComment) "Gönderiliyor…" else "Yorum Gönder")
+                        }
+                    }
+
+                    commentFeedback?.let { fb ->
+                        Text(
+                            text = fb,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+
+                    if (comments.isNotEmpty()) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        comments.forEachIndexed { idx, cmt ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = cmt.authorName.take(1).uppercase(),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            )
+                                        }
+                                        Column {
+                                            Text(
+                                                text = cmt.authorName,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = "${"★".repeat(cmt.rating)} • ${dateFormatter.format(Date(cmt.createdAt))}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.tertiary
+                                            )
+                                        }
+                                    }
+                                    if (currentUser?.uid == cmt.authorUid) {
+                                        IconButton(
+                                            onClick = { viewModel.onDeleteComment(cmt.id) },
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.DeleteOutline,
+                                                contentDescription = "Yorumu sil",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = cmt.text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            if (idx < comments.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            }
                         }
                     }
                 }
@@ -648,6 +1042,16 @@ fun DetailScreen(
             Spacer(modifier = Modifier.navigationBarsPadding().height(16.dp))
         }
     }
+
+    if (showGuidedSheet) {
+        GuidedCookingSheet(
+            recipe = recipe,
+            perPortionKcal = cost.perPortionKcal,
+            voiceGuideManager = voiceGuideManager,
+            ai33VoiceClient = ai33VoiceClient,
+            onDismiss = { showGuidedSheet = false }
+        )
+    }
 }
 
 @Composable
@@ -680,18 +1084,21 @@ private fun MarketCompareCell(
             Text(
                 text = if (isBest) "$marketName ★" else marketName,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (isBest) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (isBest) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
             )
             Text(
                 text = totalText,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
             )
             Text(
                 text = checkoutText,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
             )
         }
     }
@@ -719,12 +1126,14 @@ private fun StatTile(
                 text = value,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = accent
+                color = accent,
+                maxLines = 1
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
             )
         }
     }

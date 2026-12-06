@@ -57,6 +57,29 @@ class RecipeRepository(
             }
         }
 
+    fun observeFavoriteCount(): Flow<Int> =
+        favoriteDao.observeFavoriteCount()
+
+    fun observeRecipesByAuthor(authorUid: String): Flow<List<RecipeWithCost>> =
+        combine(
+            recipeDao.observeByAuthorUid(authorUid),
+            priceSource.observePrices(),
+            favoriteDao.observeFavoriteIds()
+        ) { entities, prices, favIds ->
+            val favSet = favIds.toSet()
+            entities.map { entity ->
+                val recipe = entity.toDomain()
+                RecipeWithCost(
+                    recipe = recipe,
+                    cost = CostCalculator.calculate(recipe, prices),
+                    isFavorite = recipe.id in favSet
+                )
+            }
+        }
+
+    fun observeRecipeCountByAuthor(authorUid: String): Flow<Int> =
+        recipeDao.observeCountByAuthorUid(authorUid)
+
     fun observeFavoriteRecipes(): Flow<List<RecipeWithCost>> =
         combine(
             recipeDao.observeAll(),
@@ -118,7 +141,16 @@ class RecipeRepository(
                 result
             }
             is CommunityResult.Error -> result
-            CommunityResult.NotConfigured -> CommunityResult.NotConfigured
+            CommunityResult.NotConfigured -> {
+                val now = System.currentTimeMillis()
+                val localSaved = recipe.copy(
+                    id = "community_local_$now",
+                    source = RecipeSource.COMMUNITY,
+                    createdAt = now
+                )
+                recipeDao.insert(localSaved.toEntity())
+                CommunityResult.Success(localSaved)
+            }
         }
     }
 }

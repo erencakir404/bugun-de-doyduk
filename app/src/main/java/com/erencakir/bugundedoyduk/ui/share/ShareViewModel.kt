@@ -3,8 +3,10 @@ package com.erencakir.bugundedoyduk.ui.share
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.erencakir.bugundedoyduk.data.auth.AuthRepository
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.data.model.RecipeCategory
+import com.erencakir.bugundedoyduk.data.model.UserProfile
 import com.erencakir.bugundedoyduk.data.network.ConnectivityObserver
 import com.erencakir.bugundedoyduk.data.remote.CommunityResult
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
@@ -21,39 +23,50 @@ import kotlinx.coroutines.launch
 
 data class ShareUiState(
     val draft: ShareFormDraft = ShareFormDraft(),
+    val currentUser: UserProfile? = null,
+    val voiceNotePath: String = "",
     val isOnline: Boolean = true,
-    val isConfigured: Boolean = false,
+    val isCloudConfigured: Boolean = false,
     val isSubmitting: Boolean = false,
     val validationErrors: List<String> = emptyList(),
     val submitError: String? = null,
     val successMessage: String? = null
 ) {
     val canSubmit: Boolean
-        get() = isOnline && isConfigured && !isSubmitting
+        get() = (!isCloudConfigured || isOnline) && !isSubmitting
 }
 
 class ShareViewModel(
     private val repository: RecipeRepository,
-    private val connectivityObserver: ConnectivityObserver
+    private val connectivityObserver: ConnectivityObserver,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     private val draftFlow = MutableStateFlow(ShareFormDraft())
+    private val voiceNotePathFlow = MutableStateFlow("")
     private val isSubmittingFlow = MutableStateFlow(false)
     private val validationErrorsFlow = MutableStateFlow<List<String>>(emptyList())
     private val submitErrorFlow = MutableStateFlow<String?>(null)
     private val successMessageFlow = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<ShareUiState> = combine(
-        draftFlow,
+        combine(draftFlow, voiceNotePathFlow, authRepository.currentUser) { d, v, u -> Triple(d, v, u) },
         connectivityObserver.isOnline,
         isSubmittingFlow,
         validationErrorsFlow,
         combine(submitErrorFlow, successMessageFlow) { err, ok -> err to ok }
-    ) { draft, isOnline, isSubmitting, valErrors, (submitErr, successMsg) ->
+    ) { (draft, voicePath, user), isOnline, isSubmitting, valErrors, (submitErr, successMsg) ->
+        val resolvedDraft = if (draft.authorName.isBlank() && user != null) {
+            draft.copy(authorName = user.displayName)
+        } else {
+            draft
+        }
         ShareUiState(
-            draft = draft,
+            draft = resolvedDraft,
+            currentUser = user,
+            voiceNotePath = voicePath,
             isOnline = isOnline,
-            isConfigured = repository.isCommunityConfigured,
+            isCloudConfigured = repository.isCommunityConfigured,
             isSubmitting = isSubmitting,
             validationErrors = valErrors,
             submitError = submitErr,
@@ -62,7 +75,7 @@ class ShareViewModel(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = ShareUiState(isConfigured = repository.isCommunityConfigured)
+        initialValue = ShareUiState(isCloudConfigured = repository.isCommunityConfigured)
     )
 
     fun onTitleChange(value: String) = updateDraft { it.copy(title = value) }
@@ -77,6 +90,32 @@ class ShareViewModel(
     fun onProteinChange(value: String) = updateDraft { it.copy(proteinGramsText = value) }
     fun onKcalChange(value: String) = updateDraft { it.copy(kcalText = value) }
 
+    fun appendSpokenStep(spoken: String) {
+        val cleaned = spoken.trim()
+        if (cleaned.isBlank()) return
+        updateDraft { current ->
+            val updatedSteps = if (current.stepsText.isBlank()) cleaned else "${current.stepsText.trimEnd()}\n$cleaned"
+            current.copy(stepsText = updatedSteps)
+        }
+    }
+
+    fun appendSpokenIngredient(spoken: String) {
+        val cleaned = spoken.trim()
+        if (cleaned.isBlank()) return
+        updateDraft { current ->
+            val updated = if (current.ingredientsText.isBlank()) cleaned else "${current.ingredientsText.trimEnd()}\n$cleaned"
+            current.copy(ingredientsText = updated)
+        }
+    }
+
+    fun onVoiceNoteRecorded(path: String) {
+        voiceNotePathFlow.value = path
+    }
+
+    fun clearVoiceNote() {
+        voiceNotePathFlow.value = ""
+    }
+
     fun clearSuccessMessage() {
         successMessageFlow.value = null
     }
@@ -88,17 +127,18 @@ class ShareViewModel(
     }
 
     fun submit() {
-        if (!repository.isCommunityConfigured) {
-            submitErrorFlow.value = "Paylaşım henüz yapılandırılmadı."
-            return
-        }
-        if (!connectivityObserver.isCurrentlyOnline()) {
+        if (repository.isCommunityConfigured && !connectivityObserver.isCurrentlyOnline()) {
             submitErrorFlow.value = "İnternet bağlantısı yok. Çevrimiçi olduğunda tekrar dene."
             return
         }
         if (!isSubmittingFlow.compareAndSet(expect = false, update = true)) return
 
-        when (val validation = RecipeValidator.validate(draftFlow.value)) {
+        val currentUser = authRepository.currentUser.value
+        val draftToValidate = draftFlow.value.let { d ->
+            if (d.authorName.isBlank() && currentUser != null) d.copy(authorName = currentUser.displayName) else d
+        }
+
+        when (val validation = RecipeValidator.validate(draftToValidate)) {
             is ValidationResult.Invalid -> {
                 validationErrorsFlow.value = validation.errors
                 isSubmittingFlow.value = false
@@ -106,11 +146,16 @@ class ShareViewModel(
             is ValidationResult.Valid -> {
                 validationErrorsFlow.value = emptyList()
                 submitErrorFlow.value = null
+                val recipeToSave = validation.recipe.copy(
+                    authorUid = currentUser?.uid.orEmpty(),
+                    voiceNotePath = voiceNotePathFlow.value
+                )
                 viewModelScope.launch {
                     try {
-                        when (val result = repository.shareRecipe(validation.recipe)) {
+                        when (val result = repository.shareRecipe(recipeToSave)) {
                             is CommunityResult.Success -> {
                                 draftFlow.value = ShareFormDraft()
+                                voiceNotePathFlow.value = ""
                                 successMessageFlow.value = "Tarifin toplulukla paylaşıldı!"
                             }
                             is CommunityResult.Error -> {
@@ -131,11 +176,12 @@ class ShareViewModel(
     companion object {
         fun factory(
             repository: RecipeRepository,
-            connectivityObserver: ConnectivityObserver
+            connectivityObserver: ConnectivityObserver,
+            authRepository: AuthRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                ShareViewModel(repository, connectivityObserver) as T
+                ShareViewModel(repository, connectivityObserver, authRepository) as T
         }
     }
 }

@@ -2,13 +2,18 @@ package com.erencakir.bugundedoyduk.data.local
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.data.model.IngredientItem
 import com.erencakir.bugundedoyduk.data.model.IngredientPrice
+import com.erencakir.bugundedoyduk.data.model.MarketOffer
+import com.erencakir.bugundedoyduk.data.model.MarketOption
 import com.erencakir.bugundedoyduk.data.model.Recipe
 import com.erencakir.bugundedoyduk.data.model.RecipeCategory
+import com.erencakir.bugundedoyduk.data.model.RecipeComment
 import com.erencakir.bugundedoyduk.data.model.RecipeSource
+import com.erencakir.bugundedoyduk.data.model.UserProfile
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -29,6 +34,10 @@ data class RecipeEntity(
     val isSporcu: Boolean,
     val source: String,
     val authorName: String,
+    @ColumnInfo(defaultValue = "")
+    val authorUid: String = "",
+    @ColumnInfo(defaultValue = "")
+    val voiceNotePath: String = "",
     val createdAt: Long
 )
 
@@ -59,9 +68,39 @@ data class IngredientPriceEntity(
     val sokPackagePriceTl: Double = 0.0,
     @ColumnInfo(defaultValue = "0.0")
     val a101PackagePriceTl: Double = 0.0,
+    @ColumnInfo(defaultValue = "")
+    val marketOffersJson: String = "",
     @ColumnInfo(defaultValue = "0.0")
     val kcalPerUnit: Double = 0.0,
     val updatedLabel: String
+)
+
+@Entity(tableName = "user_accounts")
+data class UserAccountEntity(
+    @PrimaryKey val uid: String,
+    val email: String,
+    val passwordHash: String,
+    val displayName: String,
+    val username: String,
+    val university: String = "",
+    val bio: String = "",
+    val avatarColorIndex: Int = 0,
+    val isEmailVerified: Boolean = false,
+    val createdAt: Long
+)
+
+@Entity(
+    tableName = "recipe_comments",
+    indices = [Index(value = ["recipeId"])]
+)
+data class RecipeCommentEntity(
+    @PrimaryKey val id: String,
+    val recipeId: String,
+    val authorUid: String,
+    val authorName: String,
+    val rating: Int,
+    val text: String,
+    val createdAt: Long
 )
 
 private val localJson = Json { ignoreUnknownKeys = true }
@@ -91,6 +130,8 @@ fun RecipeEntity.toDomain(): Recipe {
         isSporcu = isSporcu,
         source = src,
         authorName = authorName,
+        authorUid = authorUid,
+        voiceNotePath = voiceNotePath,
         createdAt = createdAt
     )
 }
@@ -110,6 +151,8 @@ fun Recipe.toEntity(): RecipeEntity = RecipeEntity(
     isSporcu = isSporcu,
     source = source.name,
     authorName = authorName,
+    authorUid = authorUid,
+    voiceNotePath = voiceNotePath,
     createdAt = createdAt
 )
 
@@ -121,10 +164,33 @@ fun IngredientPriceEntity.toDomain(): IngredientPrice {
     val bimPkg = if (bimPackagePriceTl > 0.0) bimPackagePriceTl else bim * safeUnits
     val sokPkg = if (sokPackagePriceTl > 0.0) sokPackagePriceTl else sok * safeUnits
     val a101Pkg = if (a101PackagePriceTl > 0.0) a101PackagePriceTl else a101 * safeUnits
+
+    val parsedOffers: Map<MarketOption, MarketOffer> = if (marketOffersJson.isNotBlank()) {
+        runCatching {
+            localJson.decodeFromString<Map<String, MarketOffer>>(marketOffersJson)
+                .mapNotNull { (k, v) -> MarketOption.fromKey(k)?.let { it to v } }
+                .toMap()
+        }.getOrDefault(emptyMap())
+    } else {
+        emptyMap()
+    }
+
+    val minUnit = if (parsedOffers.isNotEmpty()) {
+        parsedOffers.values.mapNotNull { o ->
+            when {
+                o.unitPriceTl > 0.0 -> o.unitPriceTl
+                o.packagePriceTl > 0.0 -> o.packagePriceTl / safeUnits
+                else -> null
+            }
+        }.minOrNull() ?: minOf(bim, sok, a101)
+    } else {
+        minOf(bim, sok, a101)
+    }
+
     return IngredientPrice(
         name = name,
         unit = unit,
-        unitPriceTl = minOf(bim, sok, a101),
+        unitPriceTl = minUnit,
         bimPriceTl = bim,
         sokPriceTl = sok,
         a101PriceTl = a101,
@@ -133,7 +199,41 @@ fun IngredientPriceEntity.toDomain(): IngredientPrice {
         bimPackagePriceTl = bimPkg,
         sokPackagePriceTl = sokPkg,
         a101PackagePriceTl = a101Pkg,
+        offers = parsedOffers,
         kcalPerUnit = kcalPerUnit.coerceAtLeast(0.0),
         updatedLabel = updatedLabel
     )
 }
+
+fun UserAccountEntity.toDomain(isCloudBacked: Boolean = false): UserProfile = UserProfile(
+    uid = uid,
+    email = email,
+    displayName = displayName,
+    username = username,
+    university = university,
+    bio = bio,
+    avatarColorIndex = avatarColorIndex,
+    isEmailVerified = isEmailVerified,
+    isCloudBacked = isCloudBacked,
+    createdAt = createdAt
+)
+
+fun RecipeCommentEntity.toDomain(): RecipeComment = RecipeComment(
+    id = id,
+    recipeId = recipeId,
+    authorUid = authorUid,
+    authorName = authorName,
+    rating = rating.coerceIn(1, 5),
+    text = text,
+    createdAt = createdAt
+)
+
+fun RecipeComment.toEntity(): RecipeCommentEntity = RecipeCommentEntity(
+    id = id,
+    recipeId = recipeId,
+    authorUid = authorUid,
+    authorName = authorName,
+    rating = rating.coerceIn(1, 5),
+    text = text,
+    createdAt = createdAt
+)

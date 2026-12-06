@@ -23,8 +23,27 @@ enum class MarketOption(val label: String) {
     EN_UCUZ("En Ucuz"),
     BIM("BİM"),
     SOK("ŞOK"),
-    A101("A101")
+    A101("A101"),
+    MIGROS("Migros"),
+    METRO("Metro"),
+    FURPA("Furpa"),
+    MUGI("Mugi");
+
+    companion object {
+        val CHAINS: List<MarketOption> = listOf(BIM, SOK, A101, MIGROS, METRO, FURPA, MUGI)
+
+        fun fromKey(key: String): MarketOption? =
+            CHAINS.firstOrNull { it.name.equals(key, ignoreCase = true) }
+    }
 }
+
+@Keep
+@Serializable
+data class MarketOffer(
+    val brand: String = "",
+    val packagePriceTl: Double = 0.0,
+    val unitPriceTl: Double = 0.0
+)
 
 @Keep
 enum class RecipeSource {
@@ -56,6 +75,42 @@ data class Recipe(
     val isSporcu: Boolean,
     val source: RecipeSource,
     val authorName: String,
+    val authorUid: String = "",
+    val voiceNotePath: String = "",
+    val createdAt: Long
+)
+
+@Keep
+data class UserProfile(
+    val uid: String,
+    val email: String,
+    val displayName: String,
+    val username: String,
+    val university: String = "",
+    val bio: String = "",
+    val avatarColorIndex: Int = 0,
+    val isEmailVerified: Boolean = false,
+    val isCloudBacked: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+) {
+    val initials: String
+        get() = displayName
+            .trim()
+            .split(" ")
+            .filter { it.isNotBlank() }
+            .take(2)
+            .joinToString("") { it.first().uppercase() }
+            .ifBlank { email.take(2).uppercase() }
+}
+
+@Keep
+data class RecipeComment(
+    val id: String,
+    val recipeId: String,
+    val authorUid: String,
+    val authorName: String,
+    val rating: Int,
+    val text: String,
     val createdAt: Long
 )
 
@@ -72,36 +127,59 @@ data class IngredientPrice(
     val bimPackagePriceTl: Double = 0.0,
     val sokPackagePriceTl: Double = 0.0,
     val a101PackagePriceTl: Double = 0.0,
+    val offers: Map<MarketOption, MarketOffer> = emptyMap(),
     val kcalPerUnit: Double = 0.0,
     val updatedLabel: String
 ) {
-    fun priceFor(market: MarketOption): Double = when (market) {
-        MarketOption.BIM -> bimPriceTl
-        MarketOption.SOK -> sokPriceTl
-        MarketOption.A101 -> a101PriceTl
-        MarketOption.EN_UCUZ -> minOf(bimPriceTl, sokPriceTl, a101PriceTl)
-    }
-
     fun safePackageUnits(): Double = if (packageUnits > 0.0) packageUnits else 1.0
 
     fun resolvedPackageLabel(): String = packageLabel.ifBlank { "1 $unit" }
 
-    fun packagePriceFor(market: MarketOption): Double {
-        val units = safePackageUnits()
-        val bimPkg = if (bimPackagePriceTl > 0.0) bimPackagePriceTl else bimPriceTl * units
-        val sokPkg = if (sokPackagePriceTl > 0.0) sokPackagePriceTl else sokPriceTl * units
-        val a101Pkg = if (a101PackagePriceTl > 0.0) a101PackagePriceTl else a101PriceTl * units
+    fun activeChains(): List<MarketOption> =
+        if (offers.isNotEmpty()) {
+            MarketOption.CHAINS.filter { it in offers }
+        } else {
+            listOf(MarketOption.BIM, MarketOption.SOK, MarketOption.A101)
+        }
+
+    fun priceFor(market: MarketOption): Double {
+        if (market == MarketOption.EN_UCUZ) {
+            return activeChains().minOf { priceFor(it) }
+        }
+        val offer = offers[market]
+        if (offer != null && offer.unitPriceTl > 0.0) return offer.unitPriceTl
+        if (offer != null && offer.packagePriceTl > 0.0) return offer.packagePriceTl / safePackageUnits()
         return when (market) {
-            MarketOption.BIM -> bimPkg
-            MarketOption.SOK -> sokPkg
-            MarketOption.A101 -> a101Pkg
-            MarketOption.EN_UCUZ -> minOf(bimPkg, sokPkg, a101Pkg)
+            MarketOption.BIM -> bimPriceTl
+            MarketOption.SOK -> sokPriceTl
+            MarketOption.A101 -> a101PriceTl
+            else -> unitPriceTl
         }
     }
 
-    fun cheapestMarket(): MarketOption = when {
-        bimPriceTl <= sokPriceTl && bimPriceTl <= a101PriceTl -> MarketOption.BIM
-        a101PriceTl <= sokPriceTl -> MarketOption.A101
-        else -> MarketOption.SOK
+    fun packagePriceFor(market: MarketOption): Double {
+        if (market == MarketOption.EN_UCUZ) {
+            return activeChains().minOf { packagePriceFor(it) }
+        }
+        val offer = offers[market]
+        if (offer != null && offer.packagePriceTl > 0.0) return offer.packagePriceTl
+        val units = safePackageUnits()
+        val legacyPkg = when (market) {
+            MarketOption.BIM -> if (bimPackagePriceTl > 0.0) bimPackagePriceTl else bimPriceTl * units
+            MarketOption.SOK -> if (sokPackagePriceTl > 0.0) sokPackagePriceTl else sokPriceTl * units
+            MarketOption.A101 -> if (a101PackagePriceTl > 0.0) a101PackagePriceTl else a101PriceTl * units
+            else -> priceFor(market) * units
+        }
+        return legacyPkg
+    }
+
+    fun brandFor(market: MarketOption): String {
+        val target = if (market == MarketOption.EN_UCUZ) cheapestMarket() else market
+        return offers[target]?.brand?.trim().orEmpty()
+    }
+
+    fun cheapestMarket(): MarketOption {
+        val chains = activeChains()
+        return chains.minByOrNull { packagePriceFor(it) } ?: MarketOption.BIM
     }
 }

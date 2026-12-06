@@ -1818,5 +1818,91 @@
     "isSporcu": false,
     "authorName": "Bugün de Doyduk",
     "createdAt": 1764800032400
+  },
+  {
+    "id": "seed_41",
+    "title": "Çiğ Köfte Dürüm & Buz Gibi Ayran Menüsü (2 Kişilik)",
+    "description": "Pişirmesiz 3 dakikada hazırlanan, ayranlı bol doyurucu KYK akşam menüsü.",
+    "ingredients": [
+      {
+        "name": "Hazır çiğ köfte",
+        "amount": 400,
+        "unit": "g"
+      },
+      {
+        "name": "Lavaş",
+        "amount": 2,
+        "unit": "adet"
+      },
+      {
+        "name": "Marul",
+        "amount": 4,
+        "unit": "yaprak"
+      },
+      {
+        "name": "Nar ekşisi",
+        "amount": 1,
+        "unit": "yk"
+      },
+      {
+        "name": "Ayran",
+        "amount": 500,
+        "unit": "ml"
+      }
+    ],
+    "steps": [
+      "Lavaşları açıp ortasına marul yapraklarını ve çiğ köfteleri yerleştirin.",
+      "Üzerine nar ekşisi gezdirip sıkıca dürüm yapın.",
+      "Soğuk ayranı iki bardağa doldurup hemen servis edin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "category": "YEMEK",
+    "portions": 2,
+    "prepMinutes": 3,
+    "proteinGrams": 15,
+    "kcal": 675,
+    "isSporcu": false,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800037000
+  },
+  {
+    "id": "seed_42",
+    "title": "Simit, Beyaz Peynir & Soğuk Ayran İkilisi",
+    "description": "Ders aralarında 2 dakikada hazırlanan, taze simit, peynir ve ayranla klasik öğrenci öğünü.",
+    "ingredients": [
+      {
+        "name": "Simit",
+        "amount": 1,
+        "unit": "adet"
+      },
+      {
+        "name": "Beyaz peynir",
+        "amount": 60,
+        "unit": "g"
+      },
+      {
+        "name": "Domates",
+        "amount": 1,
+        "unit": "adet"
+      },
+      {
+        "name": "Ayran",
+        "amount": 300,
+        "unit": "ml"
+      }
+    ],
+    "steps": [
+      "Domatesi ve beyaz peyniri dilimleyip ikiye böldüğünüz simidin arasına yerleştirin.",
+      "Buz gibi ayran eşliğinde servis edin."
+    ],
+    "equipment": "PISIRMESIZ",
+    "category": "KAHVALTI",
+    "portions": 1,
+    "prepMinutes": 2,
+    "proteinGrams": 20,
+    "kcal": 567,
+    "isSporcu": true,
+    "authorName": "Bugün de Doyduk",
+    "createdAt": 1764800038000
   }
 ]

@@ -1,6 +1,7 @@
 package com.erencakir.bugundedoyduk
 
 import android.content.Context
+import com.erencakir.bugundedoyduk.data.auth.AuthRepository
 import com.erencakir.bugundedoyduk.data.local.AppDatabase
 import com.erencakir.bugundedoyduk.data.local.SeedManager
 import com.erencakir.bugundedoyduk.data.network.ConnectivityObserver
@@ -9,7 +10,10 @@ import com.erencakir.bugundedoyduk.data.price.PriceSource
 import com.erencakir.bugundedoyduk.data.remote.CommunityRecipeDataSource
 import com.erencakir.bugundedoyduk.data.remote.DisabledCommunityDataSource
 import com.erencakir.bugundedoyduk.data.remote.FirestoreCommunityDataSource
+import com.erencakir.bugundedoyduk.data.repository.CommentRepository
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
+import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
+import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
 import com.google.firebase.FirebaseApp
 
 class AppContainer(context: Context) {
@@ -17,6 +21,24 @@ class AppContainer(context: Context) {
     val database: AppDatabase by lazy { AppDatabase.getInstance(appContext) }
     val connectivityObserver: ConnectivityObserver by lazy { ConnectivityObserver(appContext) }
     val priceSource: PriceSource by lazy { LocalPriceSource(database.priceDao()) }
+
+    val authRepository: AuthRepository by lazy {
+        AuthRepository(
+            context = appContext,
+            userAccountDao = database.userAccountDao()
+        )
+    }
+
+    val ai33VoiceClient: Ai33VoiceClient by lazy {
+        Ai33VoiceClient(appContext)
+    }
+
+    val voiceGuideManager: VoiceGuideManager by lazy {
+        VoiceGuideManager(
+            context = appContext,
+            ai33Client = ai33VoiceClient
+        )
+    }
 
     private val seedManager: SeedManager by lazy {
         SeedManager(
@@ -44,6 +66,13 @@ class AppContainer(context: Context) {
             favoriteDao = database.favoriteDao(),
             priceSource = priceSource,
             seedManager = seedManager,
+            communityDataSource = communityDataSource
+        )
+    }
+
+    val commentRepository: CommentRepository by lazy {
+        CommentRepository(
+            commentDao = database.commentDao(),
             communityDataSource = communityDataSource
         )
     }

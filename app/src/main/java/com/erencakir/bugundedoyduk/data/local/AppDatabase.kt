@@ -11,15 +11,19 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         RecipeEntity::class,
         FavoriteEntity::class,
-        IngredientPriceEntity::class
+        IngredientPriceEntity::class,
+        UserAccountEntity::class,
+        RecipeCommentEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun recipeDao(): RecipeDao
     abstract fun favoriteDao(): FavoriteDao
     abstract fun priceDao(): PriceDao
+    abstract fun userAccountDao(): UserAccountDao
+    abstract fun commentDao(): CommentDao
 
     companion object {
         @Volatile
@@ -70,6 +74,52 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE recipes ADD COLUMN authorUid TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    "ALTER TABLE recipes ADD COLUMN voiceNotePath TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    "ALTER TABLE ingredient_prices ADD COLUMN marketOffersJson TEXT NOT NULL DEFAULT ''"
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS user_accounts (
+                        uid TEXT NOT NULL PRIMARY KEY,
+                        email TEXT NOT NULL,
+                        passwordHash TEXT NOT NULL,
+                        displayName TEXT NOT NULL,
+                        username TEXT NOT NULL,
+                        university TEXT NOT NULL,
+                        bio TEXT NOT NULL,
+                        avatarColorIndex INTEGER NOT NULL,
+                        isEmailVerified INTEGER NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS recipe_comments (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        recipeId TEXT NOT NULL,
+                        authorUid TEXT NOT NULL,
+                        authorName TEXT NOT NULL,
+                        rating INTEGER NOT NULL,
+                        text TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_recipe_comments_recipeId ON recipe_comments(recipeId)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -77,7 +127,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "bugunde_doyduk.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

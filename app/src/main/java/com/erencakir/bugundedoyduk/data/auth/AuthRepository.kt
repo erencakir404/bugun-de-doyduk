@@ -1,0 +1,406 @@
+package com.erencakir.bugundedoyduk.data.auth
+
+import android.content.Context
+import com.erencakir.bugundedoyduk.data.local.UserAccountDao
+import com.erencakir.bugundedoyduk.data.local.UserAccountEntity
+import com.erencakir.bugundedoyduk.data.local.toDomain
+import com.erencakir.bugundedoyduk.data.model.UserProfile
+import com.erencakir.bugundedoyduk.domain.AuthValidator
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import java.util.UUID
+
+sealed interface AuthResult {
+    data class Success(val profile: UserProfile, val infoMessage: String) : AuthResult
+    data class Error(val message: String) : AuthResult
+}
+
+sealed interface OtpRequestResult {
+    data class Sent(
+        val email: String,
+        val expiresInSeconds: Int,
+        val localPreviewCode: String?,
+        val message: String
+    ) : OtpRequestResult
+    data class Error(val message: String) : OtpRequestResult
+}
+
+private data class PendingOtp(
+    val email: String,
+    val code: String,
+    val expiresAtMs: Long
+)
+
+class AuthRepository(
+    context: Context,
+    private val userAccountDao: UserAccountDao
+) {
+    private val appContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val prefs by lazy {
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    val isCloudAuthAvailable: Boolean
+        get() = runCatching { FirebaseApp.getApps(appContext).isNotEmpty() }.getOrDefault(false)
+
+    private val _currentUser = MutableStateFlow<UserProfile?>(null)
+    val currentUser: StateFlow<UserProfile?> = _currentUser.asStateFlow()
+
+    @Volatile
+    private var pendingOtp: PendingOtp? = null
+
+    init {
+        scope.launch { restoreSession() }
+    }
+
+    private suspend fun restoreSession() {
+        val activeUid = prefs.getString(KEY_ACTIVE_UID, null)
+        if (isCloudAuthAvailable) {
+            val fbUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+            if (fbUser != null && !fbUser.isAnonymous && !fbUser.email.isNullOrBlank()) {
+                val cached = userAccountDao.findByUid(fbUser.uid)
+                if (cached != null) {
+                    _currentUser.value = cached.toDomain(isCloudBacked = true)
+                    return
+                }
+                val profile = loadOrCreateCloudProfile(
+                    uid = fbUser.uid,
+                    email = fbUser.email.orEmpty(),
+                    fallbackName = fbUser.displayName.orEmpty(),
+                    isVerified = fbUser.isEmailVerified
+                )
+                _currentUser.value = profile
+                return
+            }
+        }
+        if (!activeUid.isNullOrBlank()) {
+            val entity = userAccountDao.findByUid(activeUid)
+            _currentUser.value = entity?.toDomain(isCloudBacked = false)
+        }
+    }
+
+    suspend fun registerWithEmailPassword(
+        emailRaw: String,
+        password: String,
+        displayNameRaw: String,
+        universityRaw: String
+    ): AuthResult = withContext(Dispatchers.IO) {
+        AuthValidator.validateEmail(emailRaw)?.let { return@withContext AuthResult.Error(it) }
+        AuthValidator.validatePassword(password)?.let { return@withContext AuthResult.Error(it) }
+        AuthValidator.validateDisplayName(displayNameRaw)?.let { return@withContext AuthResult.Error(it) }
+
+        val email = AuthValidator.normalizeEmail(emailRaw)
+        val displayName = displayNameRaw.trim()
+        val university = universityRaw.trim()
+        val username = AuthValidator.deriveUsername(displayName, email)
+
+        if (isCloudAuthAvailable) {
+            return@withContext try {
+                val auth = FirebaseAuth.getInstance()
+                val res = auth.createUserWithEmailAndPassword(email, password).await()
+                val fbUser = res.user ?: return@withContext AuthResult.Error("Hesap oluşturulamadı.")
+                runCatching {
+                    fbUser.updateProfile(
+                        UserProfileChangeRequest.Builder().setDisplayName(displayName).build()
+                    ).await()
+                    fbUser.sendEmailVerification().await()
+                }
+                val now = System.currentTimeMillis()
+                val entity = UserAccountEntity(
+                    uid = fbUser.uid,
+                    email = email,
+                    passwordHash = "",
+                    displayName = displayName,
+                    username = username,
+                    university = university,
+                    bio = "",
+                    avatarColorIndex = (displayName.hashCode().and(0x7fffffff)) % AVATAR_COLOR_COUNT,
+                    isEmailVerified = fbUser.isEmailVerified,
+                    createdAt = now
+                )
+                userAccountDao.upsert(entity)
+                syncProfileToFirestore(entity)
+                saveActiveUid(fbUser.uid)
+                val profile = entity.toDomain(isCloudBacked = true)
+                _currentUser.value = profile
+                AuthResult.Success(
+                    profile = profile,
+                    infoMessage = "Hesabın oluşturuldu! Doğrulama bağlantısı $email adresine gönderildi."
+                )
+            } catch (e: Exception) {
+                AuthResult.Error("Kayıt başarısız: ${e.localizedMessage ?: "Bu e-posta zaten kayıtlı olabilir."}")
+            }
+        }
+
+        // Yerel cihaz hesabı (Firebase google-services.json eklenene kadar tam işlevli mod)
+        val existing = userAccountDao.findByEmail(email)
+        if (existing != null) {
+            return@withContext AuthResult.Error("Bu e-posta adresiyle zaten bir hesap var. Giriş yapın veya doğrulama kodu isteyin.")
+        }
+        val uid = "local_${UUID.randomUUID().toString().take(12)}"
+        val entity = UserAccountEntity(
+            uid = uid,
+            email = email,
+            passwordHash = AuthValidator.hashPassword(email, password),
+            displayName = displayName,
+            username = username,
+            university = university,
+            bio = "",
+            avatarColorIndex = (displayName.hashCode().and(0x7fffffff)) % AVATAR_COLOR_COUNT,
+            isEmailVerified = true,
+            createdAt = System.currentTimeMillis()
+        )
+        userAccountDao.upsert(entity)
+        saveActiveUid(uid)
+        val profile = entity.toDomain(isCloudBacked = false)
+        _currentUser.value = profile
+        AuthResult.Success(
+            profile = profile,
+            infoMessage = "Hoş geldin $displayName! Profilin oluşturuldu."
+        )
+    }
+
+    suspend fun signInWithEmailPassword(
+        emailRaw: String,
+        password: String
+    ): AuthResult = withContext(Dispatchers.IO) {
+        AuthValidator.validateEmail(emailRaw)?.let { return@withContext AuthResult.Error(it) }
+        AuthValidator.validatePassword(password)?.let { return@withContext AuthResult.Error(it) }
+
+        val email = AuthValidator.normalizeEmail(emailRaw)
+
+        if (isCloudAuthAvailable) {
+            return@withContext try {
+                val auth = FirebaseAuth.getInstance()
+                val res = auth.signInWithEmailAndPassword(email, password).await()
+                val fbUser = res.user ?: return@withContext AuthResult.Error("Giriş yapılamadı.")
+                val profile = loadOrCreateCloudProfile(
+                    uid = fbUser.uid,
+                    email = email,
+                    fallbackName = fbUser.displayName.orEmpty(),
+                    isVerified = fbUser.isEmailVerified
+                )
+                saveActiveUid(fbUser.uid)
+                _currentUser.value = profile
+                AuthResult.Success(profile, "Tekrar hoş geldin ${profile.displayName}!")
+            } catch (e: Exception) {
+                AuthResult.Error("Giriş başarısız: E-posta veya şifre hatalı.")
+            }
+        }
+
+        val existing = userAccountDao.findByEmail(email)
+            ?: return@withContext AuthResult.Error("Bu e-posta ile kayıtlı hesap bulunamadı. Kayıt olabilir veya doğrulama koduyla katılabilirsiniz.")
+
+        val expectedHash = AuthValidator.hashPassword(email, password)
+        if (existing.passwordHash.isBlank()) {
+            return@withContext AuthResult.Error("Bu hesap doğrulama koduyla açılmış. Doğrulama kodu sekmesinden giriş yapabilirsiniz.")
+        }
+        if (existing.passwordHash != expectedHash) {
+            return@withContext AuthResult.Error("Şifre hatalı. Tekrar deneyin.")
+        }
+        saveActiveUid(existing.uid)
+        val profile = existing.toDomain(isCloudBacked = false)
+        _currentUser.value = profile
+        AuthResult.Success(profile, "Tekrar hoş geldin ${profile.displayName}!")
+    }
+
+    suspend fun requestEmailOtp(emailRaw: String): OtpRequestResult = withContext(Dispatchers.IO) {
+        AuthValidator.validateEmail(emailRaw)?.let { return@withContext OtpRequestResult.Error(it) }
+        val email = AuthValidator.normalizeEmail(emailRaw)
+        val code = AuthValidator.generateSixDigitCode()
+        pendingOtp = PendingOtp(
+            email = email,
+            code = code,
+            expiresAtMs = System.currentTimeMillis() + OTP_TTL_MS
+        )
+
+        if (isCloudAuthAvailable) {
+            val currentFb = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+            if (currentFb != null && currentFb.email.equals(email, ignoreCase = true)) {
+                runCatching { currentFb.sendEmailVerification().await() }
+            }
+        }
+
+        OtpRequestResult.Sent(
+            email = email,
+            expiresInSeconds = (OTP_TTL_MS / 1000).toInt(),
+            localPreviewCode = code,
+            message = "6 haneli doğrulama kodu oluşturuldu (yerel test modunda kod aşağıda gösterilir; SMTP/Cloud Function bağlanınca doğrudan e-postaya iletilir)."
+        )
+    }
+
+    suspend fun verifyEmailOtp(
+        emailRaw: String,
+        codeInput: String,
+        displayNameIfNew: String = ""
+    ): AuthResult = withContext(Dispatchers.IO) {
+        AuthValidator.validateEmail(emailRaw)?.let { return@withContext AuthResult.Error(it) }
+        val email = AuthValidator.normalizeEmail(emailRaw)
+        val trimmedCode = codeInput.trim()
+        val current = pendingOtp
+            ?: return@withContext AuthResult.Error("Önce e-posta adresiniz için doğrulama kodu isteyin.")
+
+        if (current.email != email) {
+            return@withContext AuthResult.Error("Kod farklı bir e-posta adresi için üretilmiş. Yeni kod isteyin.")
+        }
+        if (System.currentTimeMillis() > current.expiresAtMs) {
+            pendingOtp = null
+            return@withContext AuthResult.Error("Doğrulama kodunun süresi doldu. Lütfen yeni kod isteyin.")
+        }
+        if (current.code != trimmedCode) {
+            return@withContext AuthResult.Error("Doğrulama kodu eşleşmiyor. 6 haneli kodu kontrol edin.")
+        }
+
+        pendingOtp = null
+        val existing = userAccountDao.findByEmail(email)
+        val entity = if (existing != null) {
+            existing.copy(isEmailVerified = true).also { userAccountDao.upsert(it) }
+        } else {
+            val resolvedName = displayNameIfNew.trim()
+                .ifBlank { email.substringBefore("@").replaceFirstChar { it.uppercase() } }
+            val uid = "local_${UUID.randomUUID().toString().take(12)}"
+            UserAccountEntity(
+                uid = uid,
+                email = email,
+                passwordHash = "",
+                displayName = resolvedName,
+                username = AuthValidator.deriveUsername(resolvedName, email),
+                university = "",
+                bio = "",
+                avatarColorIndex = (resolvedName.hashCode().and(0x7fffffff)) % AVATAR_COLOR_COUNT,
+                isEmailVerified = true,
+                createdAt = System.currentTimeMillis()
+            ).also { userAccountDao.upsert(it) }
+        }
+
+        saveActiveUid(entity.uid)
+        val profile = entity.toDomain(isCloudBacked = false)
+        _currentUser.value = profile
+        AuthResult.Success(profile, "E-posta doğrulandı! Hoş geldin ${profile.displayName}.")
+    }
+
+    suspend fun updateProfile(
+        displayNameRaw: String,
+        usernameRaw: String,
+        universityRaw: String,
+        bioRaw: String,
+        avatarColorIndex: Int
+    ): AuthResult = withContext(Dispatchers.IO) {
+        val current = _currentUser.value
+            ?: return@withContext AuthResult.Error("Profili düzenlemek için giriş yapmalısınız.")
+        AuthValidator.validateDisplayName(displayNameRaw)?.let { return@withContext AuthResult.Error(it) }
+
+        val existing = userAccountDao.findByUid(current.uid)
+        val updated = UserAccountEntity(
+            uid = current.uid,
+            email = current.email,
+            passwordHash = existing?.passwordHash.orEmpty(),
+            displayName = displayNameRaw.trim(),
+            username = usernameRaw.trim().removePrefix("@").ifBlank {
+                AuthValidator.deriveUsername(displayNameRaw, current.email)
+            },
+            university = universityRaw.trim().take(60),
+            bio = bioRaw.trim().take(160),
+            avatarColorIndex = avatarColorIndex.coerceIn(0, AVATAR_COLOR_COUNT - 1),
+            isEmailVerified = current.isEmailVerified,
+            createdAt = current.createdAt
+        )
+        userAccountDao.upsert(updated)
+        if (current.isCloudBacked && isCloudAuthAvailable) {
+            runCatching {
+                FirebaseAuth.getInstance().currentUser?.updateProfile(
+                    UserProfileChangeRequest.Builder().setDisplayName(updated.displayName).build()
+                )?.await()
+                syncProfileToFirestore(updated)
+            }
+        }
+        val profile = updated.toDomain(isCloudBacked = current.isCloudBacked)
+        _currentUser.value = profile
+        AuthResult.Success(profile, "Profil bilgilerin güncellendi.")
+    }
+
+    fun signOut() {
+        if (isCloudAuthAvailable) {
+            runCatching { FirebaseAuth.getInstance().signOut() }
+        }
+        prefs.edit().remove(KEY_ACTIVE_UID).apply()
+        pendingOtp = null
+        _currentUser.value = null
+    }
+
+    private suspend fun loadOrCreateCloudProfile(
+        uid: String,
+        email: String,
+        fallbackName: String,
+        isVerified: Boolean
+    ): UserProfile {
+        val firestore = FirebaseFirestore.getInstance()
+        val doc = runCatching { firestore.collection("users").document(uid).get().await() }.getOrNull()
+        val displayName = doc?.getString("displayName")?.takeIf { it.isNotBlank() }
+            ?: fallbackName.ifBlank { email.substringBefore("@").replaceFirstChar { it.uppercase() } }
+        val username = doc?.getString("username")?.takeIf { it.isNotBlank() }
+            ?: AuthValidator.deriveUsername(displayName, email)
+        val university = doc?.getString("university").orEmpty()
+        val bio = doc?.getString("bio").orEmpty()
+        val colorIdx = (doc?.getLong("avatarColorIndex") ?: 0L).toInt().coerceIn(0, AVATAR_COLOR_COUNT - 1)
+        val createdAt = doc?.getLong("createdAt") ?: System.currentTimeMillis()
+
+        val entity = UserAccountEntity(
+            uid = uid,
+            email = email,
+            passwordHash = "",
+            displayName = displayName,
+            username = username,
+            university = university,
+            bio = bio,
+            avatarColorIndex = colorIdx,
+            isEmailVerified = isVerified,
+            createdAt = createdAt
+        )
+        userAccountDao.upsert(entity)
+        return entity.toDomain(isCloudBacked = true)
+    }
+
+    private suspend fun syncProfileToFirestore(entity: UserAccountEntity) {
+        if (!isCloudAuthAvailable) return
+        runCatching {
+            val data = mapOf(
+                "email" to entity.email,
+                "displayName" to entity.displayName,
+                "username" to entity.username,
+                "university" to entity.university,
+                "bio" to entity.bio,
+                "avatarColorIndex" to entity.avatarColorIndex,
+                "createdAt" to entity.createdAt
+            )
+            FirebaseFirestore.getInstance()
+                .collection("users")
+                .document(entity.uid)
+                .set(data)
+                .await()
+        }
+    }
+
+    private fun saveActiveUid(uid: String) {
+        prefs.edit().putString(KEY_ACTIVE_UID, uid).apply()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "bugunde_doyduk_auth"
+        private const val KEY_ACTIVE_UID = "active_uid"
+        private const val OTP_TTL_MS = 5 * 60 * 1000L
+        const val AVATAR_COLOR_COUNT = 6
+    }
+}

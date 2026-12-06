@@ -28,12 +28,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.ui.components.RecipeCard
 
 @Composable
 fun FavoritesScreen(
     viewModel: FavoritesViewModel,
-    onRecipeClick: (String) -> Unit
+    onRecipeClick: (String) -> Unit,
+    onQuickGuideClick: (RecipeWithCost) -> Unit
 ) {
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
 
@@ -105,7 +107,8 @@ fun FavoritesScreen(
                     RecipeCard(
                         item = item,
                         onClick = { onRecipeClick(item.recipe.id) },
-                        onToggleFavorite = { viewModel.onRemoveFavorite(item.recipe.id) }
+                        onToggleFavorite = { viewModel.onRemoveFavorite(item.recipe.id) },
+                        onQuickGuideClick = { onQuickGuideClick(item) }
                     )
                 }
             }

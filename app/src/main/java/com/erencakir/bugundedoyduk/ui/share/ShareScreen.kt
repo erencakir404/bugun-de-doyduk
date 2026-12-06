@@ -1,5 +1,12 @@
 package com.erencakir.bugundedoyduk.ui.share
 
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,15 +21,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -31,29 +46,100 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.data.model.RecipeCategory
+import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
+import com.erencakir.bugundedoyduk.data.voice.VoiceRecorderHelper
 import com.erencakir.bugundedoyduk.ui.components.visual
+
+private enum class DictationTarget { TITLE, DESCRIPTION, INGREDIENTS, STEPS }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShareScreen(
     viewModel: ShareViewModel,
-    onSharedSuccessfully: () -> Unit
+    voiceGuideManager: VoiceGuideManager,
+    onSharedSuccessfully: () -> Unit,
+    onNavigateToProfile: () -> Unit
 ) {
+    val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isPlayingVoice by voiceGuideManager.isSpeaking.collectAsStateWithLifecycle()
     val draft = uiState.draft
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val recorder = remember { VoiceRecorderHelper(context) }
+    var isRecordingNote by remember { mutableStateOf(false) }
+    var voiceFeedback by remember { mutableStateOf<String?>(null) }
+    var activeTarget by remember { mutableStateOf(DictationTarget.STEPS) }
+
+    val speechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (spoken.isNotBlank()) {
+                when (activeTarget) {
+                    DictationTarget.TITLE -> viewModel.onTitleChange(spoken)
+                    DictationTarget.DESCRIPTION -> viewModel.onDescriptionChange(spoken)
+                    DictationTarget.INGREDIENTS -> viewModel.appendSpokenIngredient(spoken)
+                    DictationTarget.STEPS -> viewModel.appendSpokenStep(spoken)
+                }
+                voiceFeedback = "Sesle eklendi: \"$spoken\""
+            }
+        }
+    }
+
+    val micPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            recorder.startRecording("voice_notes", "recipe_note")
+                .onSuccess {
+                    isRecordingNote = true
+                    voiceFeedback = "Kendi sesinle tarif anlatımı kaydediliyor… Bitirmek için tekrar dokun."
+                }
+                .onFailure { voiceFeedback = "Mikrofon başlatılamadı." }
+        } else {
+            voiceFeedback = "Ses kaydı için mikrofon izni gerekli."
+        }
+    }
+
+    fun startDictation(target: DictationTarget, prompt: String) {
+        activeTarget = target
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
+        }
+        runCatching { speechLauncher.launch(intent) }
+            .onFailure { voiceFeedback = "Bu cihazda sesli yazma servisi bulunamadı." }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            if (recorder.isRecording) recorder.cancelRecording()
+            voiceGuideManager.stop()
+        }
+    }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -92,36 +178,150 @@ fun ShareScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Yurt kurallarına uygun pratik tarifini diğer öğrencilerle paylaş",
+                    text = "Yazarak veya mikrofonla konuşarak kendi KYK tarifini topluluğa ekle",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            if (!uiState.isConfigured) {
+            // Konuşarak Tarif Anlat + Ses Kaydı Kartı
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Konuşarak Tarif Anlat (Mikrofon)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { startDictation(DictationTarget.STEPS, "Tarif adımını söyleyin (ör. Muzu çatalla ezip süt ekleyin)") },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text("Adım Söyle", maxLines = 1)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                if (isRecordingNote) {
+                                    val saved = recorder.stopRecording()
+                                    isRecordingNote = false
+                                    if (saved != null) {
+                                        viewModel.onVoiceNoteRecorded(saved.absolutePath)
+                                        voiceFeedback = "Sesli anlatım tarife eklendi! Dinleyebilir veya paylaşabilirsin."
+                                    } else {
+                                        voiceFeedback = "Ses kaydı çok kısa oldu."
+                                    }
+                                } else {
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.RECORD_AUDIO
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (granted) {
+                                        recorder.startRecording("voice_notes", "recipe_note")
+                                            .onSuccess {
+                                                isRecordingNote = true
+                                                voiceFeedback = "Kendi sesinle tarif anlatımı kaydediliyor…"
+                                            }
+                                            .onFailure { voiceFeedback = "Mikrofon başlatılamadı." }
+                                    } else {
+                                        micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = if (isRecordingNote) Icons.Rounded.Stop else Icons.Rounded.Mic,
+                                contentDescription = null,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(if (isRecordingNote) "Kaydı Bitir" else "Ses Kaydet", maxLines = 1)
+                        }
+                    }
+
+                    if (uiState.voiceNotePath.isNotBlank()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (isPlayingVoice) voiceGuideManager.stop()
+                                    else voiceGuideManager.playLocalFile(uiState.voiceNotePath)
+                                },
+                                shape = CircleShape
+                            ) {
+                                Icon(
+                                    imageVector = if (isPlayingVoice) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(if (isPlayingVoice) "Durdur" else "Ses Kaydını Dinle")
+                            }
+                            IconButton(onClick = {
+                                voiceGuideManager.stop()
+                                viewModel.clearVoiceNote()
+                            }) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Ses kaydını sil")
+                            }
+                        }
+                    }
+
+                    voiceFeedback?.let { fb ->
+                        Text(
+                            text = fb,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
+            }
+
+            if (uiState.currentUser == null) {
                 Surface(
+                    onClick = onNavigateToProfile,
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
-                    Text(
-                        text = stringResource(R.string.community_not_configured),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(14.dp)
-                    )
-                }
-            } else if (!uiState.isOnline) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer
-                ) {
-                    Text(
-                        text = "İnternet bağlantısı yok. Tarif paylaşmak için çevrimiçi olmalısın.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(14.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Profilinle paylaşmak için e-posta ile giriş yapabilirsin (isteğe bağlı)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "Giriş",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
 
@@ -160,6 +360,11 @@ fun ShareScreen(
                 value = draft.title,
                 onValueChange = viewModel::onTitleChange,
                 label = { Text("Tarif Başlığı (3–80 karakter)") },
+                trailingIcon = {
+                    IconButton(onClick = { startDictation(DictationTarget.TITLE, "Tarif başlığını söyleyin") }) {
+                        Icon(Icons.Rounded.Mic, contentDescription = "Başlığı konuşarak yaz", tint = MaterialTheme.colorScheme.primary)
+                    }
+                },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = fieldColors,
@@ -170,6 +375,11 @@ fun ShareScreen(
                 value = draft.description,
                 onValueChange = viewModel::onDescriptionChange,
                 label = { Text("Kısa Açıklama") },
+                trailingIcon = {
+                    IconButton(onClick = { startDictation(DictationTarget.DESCRIPTION, "Tarifi kısaca anlatın") }) {
+                        Icon(Icons.Rounded.Mic, contentDescription = "Açıklamayı konuşarak yaz", tint = MaterialTheme.colorScheme.primary)
+                    }
+                },
                 maxLines = 3,
                 shape = RoundedCornerShape(14.dp),
                 colors = fieldColors,
@@ -179,7 +389,7 @@ fun ShareScreen(
             OutlinedTextField(
                 value = draft.authorName,
                 onValueChange = viewModel::onAuthorNameChange,
-                label = { Text("Takma Adın (isteğe bağlı)") },
+                label = { Text("Paylaşan Adı") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = fieldColors,
@@ -248,7 +458,12 @@ fun ShareScreen(
                 value = draft.ingredientsText,
                 onValueChange = viewModel::onIngredientsChange,
                 label = { Text("Malzemeler (Her satır: Ad, Miktar, Birim)") },
-                placeholder = { Text("Yulaf ezmesi, 60, g\nMuz, 1,5, adet") },
+                placeholder = { Text("Süt, 200, ml\nYulaf ezmesi, 60, g\nMuz, 1, adet") },
+                trailingIcon = {
+                    IconButton(onClick = { startDictation(DictationTarget.INGREDIENTS, "Malzeme söyleyin (ör. Süt, 200, ml)") }) {
+                        Icon(Icons.Rounded.Mic, contentDescription = "Malzeme ekle", tint = MaterialTheme.colorScheme.primary)
+                    }
+                },
                 minLines = 3,
                 maxLines = 6,
                 shape = RoundedCornerShape(14.dp),
@@ -261,6 +476,11 @@ fun ShareScreen(
                 onValueChange = viewModel::onStepsChange,
                 label = { Text("Hazırlanış Adımları (Satır satır)") },
                 placeholder = { Text("Yulafı kaseye alın\nKaynar su ekleyip 4 dk bekleyin") },
+                trailingIcon = {
+                    IconButton(onClick = { startDictation(DictationTarget.STEPS, "Hazırlanış adımını söyleyin") }) {
+                        Icon(Icons.Rounded.Mic, contentDescription = "Adım ekle", tint = MaterialTheme.colorScheme.primary)
+                    }
+                },
                 minLines = 3,
                 maxLines = 6,
                 shape = RoundedCornerShape(14.dp),

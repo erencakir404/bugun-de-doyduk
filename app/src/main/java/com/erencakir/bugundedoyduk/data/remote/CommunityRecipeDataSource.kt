@@ -5,6 +5,7 @@ import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.data.model.IngredientItem
 import com.erencakir.bugundedoyduk.data.model.Recipe
 import com.erencakir.bugundedoyduk.data.model.RecipeCategory
+import com.erencakir.bugundedoyduk.data.model.RecipeComment
 import com.erencakir.bugundedoyduk.data.model.RecipeSource
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -21,6 +22,9 @@ interface CommunityRecipeDataSource {
     val isConfigured: Boolean
     suspend fun fetchLatestRecipes(): CommunityResult<List<Recipe>>
     suspend fun submitRecipe(recipe: Recipe): CommunityResult<Recipe>
+    suspend fun fetchComments(recipeId: String): CommunityResult<List<RecipeComment>>
+    suspend fun submitComment(comment: RecipeComment): CommunityResult<RecipeComment>
+    suspend fun deleteComment(recipeId: String, commentId: String): CommunityResult<Unit>
 }
 
 class DisabledCommunityDataSource : CommunityRecipeDataSource {
@@ -30,6 +34,15 @@ class DisabledCommunityDataSource : CommunityRecipeDataSource {
         CommunityResult.NotConfigured
 
     override suspend fun submitRecipe(recipe: Recipe): CommunityResult<Recipe> =
+        CommunityResult.NotConfigured
+
+    override suspend fun fetchComments(recipeId: String): CommunityResult<List<RecipeComment>> =
+        CommunityResult.NotConfigured
+
+    override suspend fun submitComment(comment: RecipeComment): CommunityResult<RecipeComment> =
+        CommunityResult.NotConfigured
+
+    override suspend fun deleteComment(recipeId: String, commentId: String): CommunityResult<Unit> =
         CommunityResult.NotConfigured
 }
 
@@ -58,17 +71,27 @@ data class FirestoreRecipeDto(
     val createdAt: Long = 0L
 )
 
+@Keep
+data class FirestoreCommentDto(
+    val recipeId: String = "",
+    val authorUid: String = "",
+    val authorName: String = "",
+    val rating: Int = 5,
+    val text: String = "",
+    val createdAt: Long = 0L
+)
+
 class FirestoreCommunityDataSource : CommunityRecipeDataSource {
     override val isConfigured: Boolean = true
 
     private val auth: FirebaseAuth by lazy { FirebaseAuth.getInstance() }
     private val firestore: FirebaseFirestore by lazy { FirebaseFirestore.getInstance() }
 
-    private suspend fun ensureAnonymousUser(): String {
+    private suspend fun ensureSignedInUser(): String {
         val current = auth.currentUser
         if (current != null) return current.uid
         val result = auth.signInAnonymously().await()
-        return result.user?.uid ?: throw IllegalStateException("Anonim kimlik doğrulanamadı.")
+        return result.user?.uid ?: throw IllegalStateException("Kimlik doğrulanamadı.")
     }
 
     override suspend fun fetchLatestRecipes(): CommunityResult<List<Recipe>> = try {
@@ -95,6 +118,7 @@ class FirestoreCommunityDataSource : CommunityRecipeDataSource {
                 isSporcu = dto.isSporcu || dto.proteinGrams >= 20,
                 source = RecipeSource.COMMUNITY,
                 authorName = dto.authorName.ifBlank { "KYK Öğrencisi" },
+                authorUid = dto.authorUid,
                 createdAt = dto.createdAt
             )
         }
@@ -104,7 +128,7 @@ class FirestoreCommunityDataSource : CommunityRecipeDataSource {
     }
 
     override suspend fun submitRecipe(recipe: Recipe): CommunityResult<Recipe> = try {
-        val uid = ensureAnonymousUser()
+        val uid = ensureSignedInUser()
         val now = System.currentTimeMillis()
         val dto = FirestoreRecipeDto(
             title = recipe.title.trim(),
@@ -128,6 +152,7 @@ class FirestoreCommunityDataSource : CommunityRecipeDataSource {
         CommunityResult.Success(
             recipe.copy(
                 id = "community_${docRef.id}",
+                authorUid = uid,
                 source = RecipeSource.COMMUNITY,
                 createdAt = now
             )
@@ -136,8 +161,64 @@ class FirestoreCommunityDataSource : CommunityRecipeDataSource {
         CommunityResult.Error("Tarif paylaşılamadı: ${e.localizedMessage ?: "Bağlantı veya yetki hatası"}")
     }
 
+    override suspend fun fetchComments(recipeId: String): CommunityResult<List<RecipeComment>> = try {
+        val snapshot = firestore.collection(COLLECTION_COMMENTS)
+            .whereEqualTo("recipeId", recipeId)
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .limit(MAX_FETCH_LIMIT)
+            .get()
+            .await()
+
+        val comments = snapshot.documents.mapNotNull { doc ->
+            val dto = doc.toObject(FirestoreCommentDto::class.java) ?: return@mapNotNull null
+            RecipeComment(
+                id = doc.id,
+                recipeId = dto.recipeId,
+                authorUid = dto.authorUid,
+                authorName = dto.authorName.ifBlank { "KYK Öğrencisi" },
+                rating = dto.rating.coerceIn(1, 5),
+                text = dto.text,
+                createdAt = dto.createdAt
+            )
+        }
+        CommunityResult.Success(comments)
+    } catch (e: Exception) {
+        CommunityResult.Error("Yorumlar alınamadı: ${e.localizedMessage ?: "Bağlantı hatası"}")
+    }
+
+    override suspend fun submitComment(comment: RecipeComment): CommunityResult<RecipeComment> = try {
+        val uid = ensureSignedInUser()
+        val now = System.currentTimeMillis()
+        val dto = FirestoreCommentDto(
+            recipeId = comment.recipeId,
+            authorUid = uid,
+            authorName = comment.authorName.trim().ifBlank { "KYK Öğrencisi" },
+            rating = comment.rating.coerceIn(1, 5),
+            text = comment.text.trim(),
+            createdAt = now
+        )
+        val docRef = firestore.collection(COLLECTION_COMMENTS).add(dto).await()
+        CommunityResult.Success(
+            comment.copy(
+                id = docRef.id,
+                authorUid = uid,
+                createdAt = now
+            )
+        )
+    } catch (e: Exception) {
+        CommunityResult.Error("Yorum gönderilemedi: ${e.localizedMessage ?: "Bağlantı hatası"}")
+    }
+
+    override suspend fun deleteComment(recipeId: String, commentId: String): CommunityResult<Unit> = try {
+        firestore.collection(COLLECTION_COMMENTS).document(commentId).delete().await()
+        CommunityResult.Success(Unit)
+    } catch (e: Exception) {
+        CommunityResult.Error("Yorum silinemedi: ${e.localizedMessage ?: "Yetki hatası"}")
+    }
+
     companion object {
         private const val COLLECTION_RECIPES = "recipes"
+        private const val COLLECTION_COMMENTS = "recipe_comments"
         private const val MAX_FETCH_LIMIT = 50L
     }
 }

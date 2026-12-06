@@ -71,13 +71,15 @@ import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import com.erencakir.bugundedoyduk.domain.BudgetTier
+import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.ui.components.RecipeCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    onRecipeClick: (String) -> Unit
+    onRecipeClick: (String) -> Unit,
+    onQuickGuideClick: (RecipeWithCost) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val criteria = uiState.criteria
@@ -331,7 +333,8 @@ fun HomeScreen(
                         RecipeCard(
                             item = item,
                             onClick = { onRecipeClick(item.recipe.id) },
-                            onToggleFavorite = { viewModel.onToggleFavorite(item) }
+                            onToggleFavorite = { viewModel.onToggleFavorite(item) },
+                            onQuickGuideClick = { onQuickGuideClick(item) }
                         )
                     }
                 }
@@ -548,7 +551,7 @@ private fun QuickHighlightBanner(
                 color = Color.White
             )
             Text(
-                text = "Ocaksız ve fırınsız $totalCount yemek, kahvaltı, kek, tatlı, dondurma ve atıştırmalık tarifi BİM/ŞOK/A101 fiyat kıyaslamasıyla hazır.",
+                text = "Ocaksız ve fırınsız $totalCount tarif • 7 süpermarket marka/fiyat kıyaslaması ve (i) butonunda sesli rehber hazır.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.9f)
             )

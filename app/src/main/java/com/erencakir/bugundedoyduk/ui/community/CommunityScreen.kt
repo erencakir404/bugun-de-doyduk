@@ -43,12 +43,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.R
+import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.ui.components.RecipeCard
 
 @Composable
 fun CommunityScreen(
     viewModel: CommunityViewModel,
-    onRecipeClick: (String) -> Unit
+    onRecipeClick: (String) -> Unit,
+    onQuickGuideClick: (RecipeWithCost) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -155,10 +157,10 @@ fun CommunityScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Text(
-                        text = stringResource(R.string.community_not_configured),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "Paylaş sekmesinden kendi tarifini ekleyip burada anında görebilir, yorum yapabilirsin (Firebase eklendiğinde tüm kullanıcılarla bulutta eşitlenir).",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(14.dp)
+                        modifier = Modifier.padding(12.dp)
                     )
                 }
             }
@@ -211,17 +213,13 @@ fun CommunityScreen(
                         }
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
-                            text = if (uiState.isConfigured) {
-                                "Henüz topluluk tarifi bulunmuyor."
-                            } else {
-                                "Topluluk paylaşımı yapılandırma bekliyor"
-                            },
+                            text = "Henüz topluluk tarifi paylaşılmadı.",
                             style = MaterialTheme.typography.titleMedium,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "İlk tarifi Paylaş sekmesinden ekleyebilir, 20 temel KYK tarifine Tarifler sekmesinden internetsiz ulaşabilirsin.",
+                            text = "İlk tarifi Paylaş sekmesinden yazarak veya mikrofonla konuşarak ekleyebilirsin!",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -238,7 +236,8 @@ fun CommunityScreen(
                             item = item,
                             onClick = { onRecipeClick(item.recipe.id) },
                             onToggleFavorite = { viewModel.onToggleFavorite(item) },
-                            showAuthor = true
+                            showAuthor = true,
+                            onQuickGuideClick = { onQuickGuideClick(item) }
                         )
                     }
                 }

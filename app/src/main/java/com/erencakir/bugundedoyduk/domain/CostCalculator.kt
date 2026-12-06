@@ -23,28 +23,46 @@ data class IngredientCostLine(
     val sokCheckoutCostTl: Double? = null,
     val a101CheckoutCostTl: Double? = null,
     val bestCheckoutCostTl: Double? = null,
+    val marketCosts: Map<MarketOption, Double> = emptyMap(),
+    val marketShelfPrices: Map<MarketOption, Double> = emptyMap(),
+    val marketCheckoutCosts: Map<MarketOption, Double> = emptyMap(),
+    val marketBrands: Map<MarketOption, String> = emptyMap(),
     val cheapestMarket: MarketOption? = null,
     val estimatedKcal: Int? = null
 ) {
     fun costFor(market: MarketOption): Double? = when (market) {
-        MarketOption.BIM -> bimCostTl
-        MarketOption.SOK -> sokCostTl
-        MarketOption.A101 -> a101CostTl
         MarketOption.EN_UCUZ -> estimatedCostTl
+        else -> marketCosts[market] ?: when (market) {
+            MarketOption.BIM -> bimCostTl
+            MarketOption.SOK -> sokCostTl
+            MarketOption.A101 -> a101CostTl
+            else -> estimatedCostTl
+        }
     }
 
     fun shelfPriceFor(market: MarketOption): Double? = when (market) {
-        MarketOption.BIM -> bimShelfPriceTl
-        MarketOption.SOK -> sokShelfPriceTl
-        MarketOption.A101 -> a101ShelfPriceTl
         MarketOption.EN_UCUZ -> bestShelfPriceTl
+        else -> marketShelfPrices[market] ?: when (market) {
+            MarketOption.BIM -> bimShelfPriceTl
+            MarketOption.SOK -> sokShelfPriceTl
+            MarketOption.A101 -> a101ShelfPriceTl
+            else -> bestShelfPriceTl
+        }
     }
 
     fun checkoutCostFor(market: MarketOption): Double? = when (market) {
-        MarketOption.BIM -> bimCheckoutCostTl
-        MarketOption.SOK -> sokCheckoutCostTl
-        MarketOption.A101 -> a101CheckoutCostTl
         MarketOption.EN_UCUZ -> bestCheckoutCostTl
+        else -> marketCheckoutCosts[market] ?: when (market) {
+            MarketOption.BIM -> bimCheckoutCostTl
+            MarketOption.SOK -> sokCheckoutCostTl
+            MarketOption.A101 -> a101CheckoutCostTl
+            else -> bestCheckoutCostTl
+        }
+    }
+
+    fun brandFor(market: MarketOption): String? {
+        val target = if (market == MarketOption.EN_UCUZ) cheapestMarket ?: MarketOption.BIM else market
+        return marketBrands[target]?.takeIf { it.isNotBlank() }
     }
 }
 
@@ -59,20 +77,39 @@ data class MarketTotals(
     val a101CheckoutTotalTl: Double = a101TotalTl,
     val cheapestMixCheckoutTotalTl: Double = cheapestMixTotalTl,
     val cheapestCheckoutMarket: MarketOption = cheapestSingleMarket,
-    val cheapestSingleCheckoutTotalTl: Double = minOf(bimCheckoutTotalTl, sokCheckoutTotalTl, a101CheckoutTotalTl)
+    val cheapestSingleCheckoutTotalTl: Double = minOf(bimCheckoutTotalTl, sokCheckoutTotalTl, a101CheckoutTotalTl),
+    val totalsByMarket: Map<MarketOption, Double> = mapOf(
+        MarketOption.BIM to bimTotalTl,
+        MarketOption.SOK to sokTotalTl,
+        MarketOption.A101 to a101TotalTl
+    ),
+    val checkoutByMarket: Map<MarketOption, Double> = mapOf(
+        MarketOption.BIM to bimCheckoutTotalTl,
+        MarketOption.SOK to sokCheckoutTotalTl,
+        MarketOption.A101 to a101CheckoutTotalTl
+    )
 ) {
+    val availableMarkets: List<MarketOption>
+        get() = MarketOption.CHAINS.filter { it in checkoutByMarket }
+
     fun totalFor(market: MarketOption): Double = when (market) {
-        MarketOption.BIM -> bimTotalTl
-        MarketOption.SOK -> sokTotalTl
-        MarketOption.A101 -> a101TotalTl
         MarketOption.EN_UCUZ -> cheapestMixTotalTl
+        else -> totalsByMarket[market] ?: when (market) {
+            MarketOption.BIM -> bimTotalTl
+            MarketOption.SOK -> sokTotalTl
+            MarketOption.A101 -> a101TotalTl
+            else -> cheapestMixTotalTl
+        }
     }
 
     fun checkoutTotalFor(market: MarketOption): Double = when (market) {
-        MarketOption.BIM -> bimCheckoutTotalTl
-        MarketOption.SOK -> sokCheckoutTotalTl
-        MarketOption.A101 -> a101CheckoutTotalTl
         MarketOption.EN_UCUZ -> cheapestMixCheckoutTotalTl
+        else -> checkoutByMarket[market] ?: when (market) {
+            MarketOption.BIM -> bimCheckoutTotalTl
+            MarketOption.SOK -> sokCheckoutTotalTl
+            MarketOption.A101 -> a101CheckoutTotalTl
+            else -> cheapestMixCheckoutTotalTl
+        }
     }
 }
 
@@ -106,13 +143,16 @@ object CostCalculator {
         val priceMap = prices.associateBy { TurkishText.normalize(it.name) }
         val safePortions = recipe.portions.coerceAtLeast(1)
 
-        var bimSum = 0.0
-        var sokSum = 0.0
-        var a101Sum = 0.0
+        val hasExtendedMarkets = prices.any { it.offers.isNotEmpty() }
+        val trackedMarkets = if (hasExtendedMarkets) {
+            MarketOption.CHAINS
+        } else {
+            listOf(MarketOption.BIM, MarketOption.SOK, MarketOption.A101)
+        }
+
+        val marketSums = trackedMarkets.associateWith { 0.0 }.toMutableMap()
+        val marketCheckoutSums = trackedMarkets.associateWith { 0.0 }.toMutableMap()
         var bestMixSum = 0.0
-        var bimCheckoutSum = 0.0
-        var sokCheckoutSum = 0.0
-        var a101CheckoutSum = 0.0
         var bestMixCheckoutSum = 0.0
         var kcalSum = 0
         var hasUnpriced = false
@@ -122,57 +162,64 @@ object CostCalculator {
             val safeAmount = item.amount.coerceAtLeast(0.0)
             val matched = priceMap[TurkishText.normalize(item.name)]
             if (matched != null) {
-                val bimLine = roundTwoDecimals(safeAmount * matched.bimPriceTl)
-                val sokLine = roundTwoDecimals(safeAmount * matched.sokPriceTl)
-                val a101Line = roundTwoDecimals(safeAmount * matched.a101PriceTl)
-                val bestLine = minOf(bimLine, sokLine, a101Line)
-
                 val neededPackages = if (safeAmount <= 0.0) {
                     0
                 } else {
                     ceil(safeAmount / matched.safePackageUnits()).toInt().coerceAtLeast(1)
                 }
-                val bimShelf = roundTwoDecimals(matched.packagePriceFor(MarketOption.BIM))
-                val sokShelf = roundTwoDecimals(matched.packagePriceFor(MarketOption.SOK))
-                val a101Shelf = roundTwoDecimals(matched.packagePriceFor(MarketOption.A101))
-                val bestShelf = roundTwoDecimals(matched.packagePriceFor(MarketOption.EN_UCUZ))
 
-                val bimCheckout = roundTwoDecimals(neededPackages * bimShelf)
-                val sokCheckout = roundTwoDecimals(neededPackages * sokShelf)
-                val a101Checkout = roundTwoDecimals(neededPackages * a101Shelf)
-                val bestCheckout = roundTwoDecimals(neededPackages * bestShelf)
+                val lineMarketCosts = linkedMapOf<MarketOption, Double>()
+                val lineShelfPrices = linkedMapOf<MarketOption, Double>()
+                val lineCheckoutCosts = linkedMapOf<MarketOption, Double>()
+                val lineBrands = linkedMapOf<MarketOption, String>()
 
+                trackedMarkets.forEach { market ->
+                    val lineCost = roundTwoDecimals(safeAmount * matched.priceFor(market))
+                    val shelf = roundTwoDecimals(matched.packagePriceFor(market))
+                    val checkout = roundTwoDecimals(neededPackages * shelf)
+                    lineMarketCosts[market] = lineCost
+                    lineShelfPrices[market] = shelf
+                    lineCheckoutCosts[market] = checkout
+                    val brand = matched.brandFor(market)
+                    if (brand.isNotBlank()) {
+                        lineBrands[market] = brand
+                    }
+                    marketSums[market] = (marketSums[market] ?: 0.0) + lineCost
+                    marketCheckoutSums[market] = (marketCheckoutSums[market] ?: 0.0) + checkout
+                }
+
+                val bestMarket = trackedMarkets.minByOrNull { lineCheckoutCosts[it] ?: Double.MAX_VALUE }
+                    ?: MarketOption.BIM
+                val bestLine = lineMarketCosts.values.minOrNull() ?: 0.0
+                val bestShelf = lineShelfPrices.values.minOrNull() ?: 0.0
+                val bestCheckout = lineCheckoutCosts.values.minOrNull() ?: 0.0
                 val lineKcal = (safeAmount * matched.kcalPerUnit).roundToInt().coerceAtLeast(0)
 
-                bimSum += bimLine
-                sokSum += sokLine
-                a101Sum += a101Line
                 bestMixSum += bestLine
-
-                bimCheckoutSum += bimCheckout
-                sokCheckoutSum += sokCheckout
-                a101CheckoutSum += a101Checkout
                 bestMixCheckoutSum += bestCheckout
-
                 kcalSum += lineKcal
 
                 IngredientCostLine(
                     ingredient = item,
                     estimatedCostTl = bestLine,
-                    bimCostTl = bimLine,
-                    sokCostTl = sokLine,
-                    a101CostTl = a101Line,
+                    bimCostTl = lineMarketCosts[MarketOption.BIM],
+                    sokCostTl = lineMarketCosts[MarketOption.SOK],
+                    a101CostTl = lineMarketCosts[MarketOption.A101],
                     packageLabel = matched.resolvedPackageLabel(),
                     neededPackages = neededPackages,
-                    bimShelfPriceTl = bimShelf,
-                    sokShelfPriceTl = sokShelf,
-                    a101ShelfPriceTl = a101Shelf,
+                    bimShelfPriceTl = lineShelfPrices[MarketOption.BIM],
+                    sokShelfPriceTl = lineShelfPrices[MarketOption.SOK],
+                    a101ShelfPriceTl = lineShelfPrices[MarketOption.A101],
                     bestShelfPriceTl = bestShelf,
-                    bimCheckoutCostTl = bimCheckout,
-                    sokCheckoutCostTl = sokCheckout,
-                    a101CheckoutCostTl = a101Checkout,
+                    bimCheckoutCostTl = lineCheckoutCosts[MarketOption.BIM],
+                    sokCheckoutCostTl = lineCheckoutCosts[MarketOption.SOK],
+                    a101CheckoutCostTl = lineCheckoutCosts[MarketOption.A101],
                     bestCheckoutCostTl = bestCheckout,
-                    cheapestMarket = matched.cheapestMarket(),
+                    marketCosts = lineMarketCosts,
+                    marketShelfPrices = lineShelfPrices,
+                    marketCheckoutCosts = lineCheckoutCosts,
+                    marketBrands = lineBrands,
+                    cheapestMarket = bestMarket,
                     estimatedKcal = lineKcal
                 )
             } else {
@@ -192,42 +239,32 @@ object CostCalculator {
             }
         }
 
-        val bimTotal = roundTwoDecimals(bimSum)
-        val sokTotal = roundTwoDecimals(sokSum)
-        val a101Total = roundTwoDecimals(a101Sum)
-        val cheapestMixTotal = roundTwoDecimals(bestMixSum)
+        val roundedTotals = trackedMarkets.associateWith { roundTwoDecimals(marketSums[it] ?: 0.0) }
+        val roundedCheckouts = trackedMarkets.associateWith { roundTwoDecimals(marketCheckoutSums[it] ?: 0.0) }
 
-        val bimCheckoutTotal = roundTwoDecimals(bimCheckoutSum)
-        val sokCheckoutTotal = roundTwoDecimals(sokCheckoutSum)
-        val a101CheckoutTotal = roundTwoDecimals(a101CheckoutSum)
+        val cheapestMixTotal = roundTwoDecimals(bestMixSum)
         val cheapestMixCheckoutTotal = roundTwoDecimals(bestMixCheckoutSum)
 
-        val cheapestSingle = when {
-            bimTotal <= sokTotal && bimTotal <= a101Total -> MarketOption.BIM
-            a101Total <= sokTotal -> MarketOption.A101
-            else -> MarketOption.SOK
-        }
-
-        val cheapestCheckoutSingle = when {
-            bimCheckoutTotal <= sokCheckoutTotal && bimCheckoutTotal <= a101CheckoutTotal -> MarketOption.BIM
-            a101CheckoutTotal <= sokCheckoutTotal -> MarketOption.A101
-            else -> MarketOption.SOK
-        }
-
-        val cheapestCheckoutSingleTotal = minOf(bimCheckoutTotal, sokCheckoutTotal, a101CheckoutTotal)
+        val cheapestSingle = trackedMarkets.minByOrNull { roundedTotals[it] ?: Double.MAX_VALUE }
+            ?: MarketOption.BIM
+        val cheapestCheckoutSingle = trackedMarkets.minByOrNull { roundedCheckouts[it] ?: Double.MAX_VALUE }
+            ?: MarketOption.BIM
+        val cheapestCheckoutSingleTotal = roundedCheckouts[cheapestCheckoutSingle] ?: cheapestMixCheckoutTotal
 
         val marketTotals = MarketTotals(
-            bimTotalTl = bimTotal,
-            sokTotalTl = sokTotal,
-            a101TotalTl = a101Total,
+            bimTotalTl = roundedTotals[MarketOption.BIM] ?: 0.0,
+            sokTotalTl = roundedTotals[MarketOption.SOK] ?: 0.0,
+            a101TotalTl = roundedTotals[MarketOption.A101] ?: 0.0,
             cheapestMixTotalTl = cheapestMixTotal,
             cheapestSingleMarket = cheapestSingle,
-            bimCheckoutTotalTl = bimCheckoutTotal,
-            sokCheckoutTotalTl = sokCheckoutTotal,
-            a101CheckoutTotalTl = a101CheckoutTotal,
+            bimCheckoutTotalTl = roundedCheckouts[MarketOption.BIM] ?: 0.0,
+            sokCheckoutTotalTl = roundedCheckouts[MarketOption.SOK] ?: 0.0,
+            a101CheckoutTotalTl = roundedCheckouts[MarketOption.A101] ?: 0.0,
             cheapestMixCheckoutTotalTl = cheapestMixCheckoutTotal,
             cheapestCheckoutMarket = cheapestCheckoutSingle,
-            cheapestSingleCheckoutTotalTl = cheapestCheckoutSingleTotal
+            cheapestSingleCheckoutTotalTl = cheapestCheckoutSingleTotal,
+            totalsByMarket = roundedTotals,
+            checkoutByMarket = roundedCheckouts
         )
 
         val resolvedTotalKcal = if (!hasUnestimatedKcal && lines.isNotEmpty()) {
@@ -239,7 +276,8 @@ object CostCalculator {
         }
         val resolvedPerPortionKcal = (resolvedTotalKcal.toDouble() / safePortions).roundToInt()
 
-        val label = prices.firstOrNull()?.updatedLabel ?: "Aralık 2026 • BİM/ŞOK/A101 güncel raf fiyatları"
+        val label = prices.firstOrNull()?.updatedLabel
+            ?: "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
 
         return RecipeCostBreakdown(
             totalCostTl = cheapestMixTotal,

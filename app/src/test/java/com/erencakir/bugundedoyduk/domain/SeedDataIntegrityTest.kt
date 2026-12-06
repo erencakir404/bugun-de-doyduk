@@ -5,6 +5,7 @@ import com.erencakir.bugundedoyduk.data.local.toDomain
 import com.erencakir.bugundedoyduk.data.local.toEntity
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.data.model.IngredientItem
+import com.erencakir.bugundedoyduk.data.model.MarketOption
 import com.erencakir.bugundedoyduk.data.model.Recipe
 import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import com.erencakir.bugundedoyduk.data.model.RecipeSource
@@ -58,20 +59,19 @@ class SeedDataIntegrityTest {
         val prices = priceDtos.map { it.toEntity().toDomain() }
         val recipeDtos = json.decodeFromString<List<TestRecipeDto>>(resolveAssetFile("recipes.json").readText())
 
-        assertTrue("En az 40 tarif olmalı", recipeDtos.size >= 40)
-        assertTrue("En az 65 ürün olmalı", prices.size >= 65)
+        assertTrue("En az 42 tarif olmalı", recipeDtos.size >= 42)
+        assertTrue("En az 66 ürün olmalı", prices.size >= 66)
 
-        // Tüm ürünlerde geçerli BİM, ŞOK, A101 raf paket fiyatları ve kalori değeri olmalı
+        // Tüm ürünlerde 7 süpermarketin tamamında geçerli marka + raf paket fiyatı ve kalori değeri olmalı
         prices.forEach { p ->
             assertTrue("${p.name} paket etiketi boş olmamalı", p.packageLabel.isNotBlank())
             assertTrue("${p.name} paket birimi > 0 olmalı", p.packageUnits > 0.0)
-            assertTrue("${p.name} BİM paket fiyatı > 0 olmalı", p.bimPackagePriceTl > 0.0)
-            assertTrue("${p.name} ŞOK paket fiyatı > 0 olmalı", p.sokPackagePriceTl > 0.0)
-            assertTrue("${p.name} A101 paket fiyatı > 0 olmalı", p.a101PackagePriceTl > 0.0)
-            assertTrue("${p.name} BİM birim fiyatı > 0 olmalı", p.bimPriceTl > 0.0)
-            assertTrue("${p.name} ŞOK birim fiyatı > 0 olmalı", p.sokPriceTl > 0.0)
-            assertTrue("${p.name} A101 birim fiyatı > 0 olmalı", p.a101PriceTl > 0.0)
             assertTrue("${p.name} kalori > 0 olmalı", p.kcalPerUnit > 0.0)
+            MarketOption.CHAINS.forEach { market ->
+                assertTrue("${p.name} / ${market.label} paket fiyatı > 0 olmalı", p.packagePriceFor(market) > 0.0)
+                assertTrue("${p.name} / ${market.label} birim fiyatı > 0 olmalı", p.priceFor(market) > 0.0)
+                assertTrue("${p.name} / ${market.label} marka adı boş olmamalı", p.brandFor(market).isNotBlank())
+            }
             assertEquals(
                 "${p.name} BİM birim fiyatı paket/birim oranıyla tutarlı olmalı",
                 p.bimPackagePriceTl / p.packageUnits,
@@ -79,6 +79,14 @@ class SeedDataIntegrityTest {
                 0.001
             )
         }
+
+        // Ayran markaları doğrulaması (ör. BİM -> Dost, ŞOK -> Mis, A101 -> Birşah)
+        val ayran = prices.first { TurkishText.normalize(it.name) == "ayran" }
+        assertEquals("Dost", ayran.brandFor(MarketOption.BIM))
+        assertEquals("Mis", ayran.brandFor(MarketOption.SOK))
+        assertEquals("Birşah", ayran.brandFor(MarketOption.A101))
+        assertEquals("Eker", ayran.brandFor(MarketOption.FURPA))
+        assertEquals("Sütaş", ayran.brandFor(MarketOption.MUGI))
 
         // Dondurma ürünleri mevcut olmalı
         val normalizedNames = prices.map { TurkishText.normalize(it.name) }.toSet()
@@ -119,27 +127,17 @@ class SeedDataIntegrityTest {
             )
             assertEquals("${recipe.title} JSON kcal değeri dinamik hesapla birebir örtüşmeli", dto.kcal, breakdown.perPortionKcal)
 
-            val minSingleMarket = minOf(
-                breakdown.marketTotals.bimTotalTl,
-                breakdown.marketTotals.sokTotalTl,
-                breakdown.marketTotals.a101TotalTl
-            )
+            val minSingleMarket = MarketOption.CHAINS.minOf { breakdown.marketTotals.totalFor(it) }
             assertTrue(
                 "${recipe.title} karma en ucuz toplam (${breakdown.marketTotals.cheapestMixTotalTl}) tek market en ucuzundan ($minSingleMarket) büyük olamaz",
                 breakdown.marketTotals.cheapestMixTotalTl <= minSingleMarket + 0.02
             )
-            assertTrue(
-                "${recipe.title} kasa tutarı (${breakdown.marketTotals.bimCheckoutTotalTl}) tarif payından (${breakdown.marketTotals.bimTotalTl}) küçük olamaz",
-                breakdown.marketTotals.bimCheckoutTotalTl + 0.02 >= breakdown.marketTotals.bimTotalTl
-            )
-            assertTrue(
-                "${recipe.title} ŞOK kasa tutarı tarif payından küçük olamaz",
-                breakdown.marketTotals.sokCheckoutTotalTl + 0.02 >= breakdown.marketTotals.sokTotalTl
-            )
-            assertTrue(
-                "${recipe.title} A101 kasa tutarı tarif payından küçük olamaz",
-                breakdown.marketTotals.a101CheckoutTotalTl + 0.02 >= breakdown.marketTotals.a101TotalTl
-            )
+            MarketOption.CHAINS.forEach { market ->
+                assertTrue(
+                    "${recipe.title} ${market.label} kasa tutarı tarif payından küçük olamaz",
+                    breakdown.marketTotals.checkoutTotalFor(market) + 0.02 >= breakdown.marketTotals.totalFor(market)
+                )
+            }
         }
 
         // Her bütçe kademesinde (50/100/300/500/1000 TL kasa tutarı) en az 1 gerçek tarif olmalı
