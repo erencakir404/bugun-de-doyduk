@@ -52,6 +52,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -60,6 +61,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,7 +89,10 @@ import com.erencakir.bugundedoyduk.data.model.UserProfile
 import com.erencakir.bugundedoyduk.data.voice.VoiceRecorderHelper
 import com.erencakir.bugundedoyduk.data.voice.VoiceSettings
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
+import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.ui.components.RecipeCard
+import java.text.SimpleDateFormat
+import java.util.Date
 
 private val avatarPalette = listOf(
     Color(0xFFE05336),
@@ -123,6 +128,8 @@ fun ProfileScreen(
     val otpSentEmail by viewModel.otpSentEmail.collectAsStateWithLifecycle()
     val isSyncingPrices by viewModel.isSyncingPrices.collectAsStateWithLifecycle()
     val priceSyncMessage by viewModel.priceSyncMessage.collectAsStateWithLifecycle()
+    val priceSyncState by viewModel.priceSyncState.collectAsStateWithLifecycle()
+    val timeFormatter = remember { SimpleDateFormat("dd MMM HH:mm", TurkishText.LOCALE) }
 
     var showEditProfileSheet by remember { mutableStateOf(false) }
     var showVoiceStudioSheet by remember { mutableStateOf(false) }
@@ -306,30 +313,97 @@ fun ProfileScreen(
             }
         }
 
-        // 7 Süpermarket bilgisi ve canlı güncelleme
-        InfoFeatureCard(
-            icon = Icons.Rounded.LocalOffer,
-            iconBg = MaterialTheme.colorScheme.secondaryContainer,
-            iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-            title = "7 Süpermarket & Marka Karşılaştırması",
-            body = "BİM (Dost/Aknaz), ŞOK (Mis/Piyale), A101 (Birşah/Ahir), Migros, Metro (Metro Chef/Aro), Furpa ve Mugi güncel raf fiyatlarıyla 66 ürün ve 42 tarifi karşılaştır."
-        )
-
-        OutlinedButton(
-            onClick = viewModel::refreshPrices,
-            enabled = !isSyncingPrices,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
+        // 7 Süpermarket bilgisi ve otomatik fiyat güncelleme kartı
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Text(if (isSyncingPrices) "7 Market Fiyatı Güncelleniyor…" else "7 Süpermarket Fiyatlarını Güncelle")
-        }
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.secondaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocalOffer,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "Otomatik Fiyat Güncelleme",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (priceSyncState.autoSyncEnabled) {
+                                    "Açık • Açılışta, ağ gelince ve 6 saatte bir günceller"
+                                } else {
+                                    "Kapalı • Yalnızca manuel güncelleme"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = priceSyncState.autoSyncEnabled,
+                        onCheckedChange = viewModel::setAutoPriceSync
+                    )
+                }
 
-        priceSyncMessage?.let { feedback ->
-            Text(
-                text = feedback,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.secondary
-            )
+                val lastSyncLabel = if (priceSyncState.lastSyncEpochMs > 0L) {
+                    "Son kontrol: ${timeFormatter.format(Date(priceSyncState.lastSyncEpochMs))} • ${priceSyncState.lastStatusText}"
+                } else {
+                    priceSyncState.lastStatusText
+                }
+                Text(
+                    text = lastSyncLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+
+                OutlinedButton(
+                    onClick = viewModel::refreshPrices,
+                    enabled = !isSyncingPrices && !priceSyncState.isSyncing,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (isSyncingPrices || priceSyncState.isSyncing) {
+                            "7 Market Fiyatı Kontrol Ediliyor…"
+                        } else {
+                            "7 Süpermarket Fiyatını Şimdi Kontrol Et"
+                        }
+                    )
+                }
+
+                priceSyncMessage?.let { feedback ->
+                    Text(
+                        text = feedback,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            }
         }
 
         InfoFeatureCard(
@@ -851,6 +925,7 @@ private fun Ai33VoiceStudioSheet(
     var voiceId by remember(saved.voiceId) { mutableStateOf(saved.voiceId) }
     var voiceName by remember(saved.voiceName) { mutableStateOf(saved.voiceName) }
     var modelId by remember(saved.modelId) { mutableStateOf(saved.modelId) }
+    var ai33Speed by remember(saved.ai33Speed) { mutableFloatStateOf(saved.ai33Speed) }
     var useAi33 by remember(saved.useAi33) { mutableStateOf(saved.useAi33) }
     var cloneName by remember { mutableStateOf("Benim Şef Sesim") }
 
@@ -885,6 +960,7 @@ private fun Ai33VoiceStudioSheet(
         voiceId = voiceId,
         voiceName = voiceName,
         modelId = modelId,
+        ai33Speed = ai33Speed,
         useAi33 = useAi33
     )
 
@@ -979,6 +1055,29 @@ private fun Ai33VoiceStudioSheet(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Konuşma Hızı (Tane Tane Akış)",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        text = String.format(TurkishText.LOCALE, "%.2f×", ai33Speed),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Slider(
+                    value = ai33Speed,
+                    onValueChange = { ai33Speed = it },
+                    valueRange = 0.75f..1.30f
                 )
             }
 

@@ -80,8 +80,27 @@ class NewFeaturesUnitTest {
         assertTrue(steps[0].writtenText.contains("300 mililitre süt"))
         assertTrue(steps[0].writtenText.contains("yarım adet muz"))
         assertTrue(steps[0].writtenText.contains("1 tatlı kaşığı kakao"))
-        assertTrue(steps[2].spokenText.contains("30 saniye"))
+        // Konuşma metninde sayılar tamamen doğal Türkçe kelimelere çevrilmiş olmalı (şivesiz, tane tane akış)
+        assertTrue(steps[0].spokenText.contains("iki yüz gram kakaolu dondurma"))
+        assertTrue(steps[0].spokenText.contains("üç yüz mililitre süt"))
+        assertTrue(steps[2].spokenText.contains("otuz saniye"))
+        assertFalse("Konuşma metninde ham rakam kalmamalı", steps[0].spokenText.any { it.isDigit() })
         assertEquals(30, steps[2].detectedTimer?.seconds)
         assertTrue(steps[3].writtenText.contains("bir tutam kakao"))
+    }
+
+    @Test
+    fun turkishNumberAndSpeechNormalizerProducesFluentWords() {
+        assertEquals("sıfır", RecipeNarrator.numberToTurkishWords(0))
+        assertEquals("yüz", RecipeNarrator.numberToTurkishWords(100))
+        assertEquals("iki yüz", RecipeNarrator.numberToTurkishWords(200))
+        assertEquals("üç yüz altmış dört", RecipeNarrator.numberToTurkishWords(364))
+        assertEquals("bin üç yüz elli", RecipeNarrator.numberToTurkishWords(1350))
+
+        val speech = RecipeNarrator.prepareForNaturalTurkishSpeech("75–90 sn pişirin, 1,5 yk kakao & 200 ml süt ekleyin.")
+        assertTrue(speech.contains("yetmiş beş ile doksan saniye"))
+        assertTrue(speech.contains("bir buçuk yemek kaşığı"))
+        assertTrue(speech.contains("iki yüz mililitre"))
+        assertFalse(speech.any { it.isDigit() })
     }
 }

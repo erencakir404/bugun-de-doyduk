@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import com.erencakir.bugundedoyduk.domain.RecipeNarrator
 import com.erencakir.bugundedoyduk.domain.TurkishText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +79,7 @@ class VoiceGuideManager(
 
     fun speak(text: String, forceAi33: Boolean = false, onComplete: (() -> Unit)? = null) {
         stop()
+        val fluentText = RecipeNarrator.prepareForNaturalTurkishSpeech(text)
         val settings = ai33Client.settings.value
         val shouldUseAi33 = (forceAi33 || settings.useAi33) && settings.isAi33Configured
 
@@ -85,7 +87,7 @@ class VoiceGuideManager(
             activeJob = scope.launch {
                 _isLoadingAudio.value = true
                 _statusMessage.value = "AI33 seçili ses hazırlanıyor…"
-                when (val result = ai33Client.synthesizeSpeech(text, settings)) {
+                when (val result = ai33Client.synthesizeSpeech(fluentText, settings)) {
                     is Ai33AudioResult.Success -> {
                         _isLoadingAudio.value = false
                         _statusMessage.value = if (result.fromCache) {
@@ -98,13 +100,13 @@ class VoiceGuideManager(
                     is Ai33AudioResult.Error -> {
                         _isLoadingAudio.value = false
                         _statusMessage.value = "${result.message} • Cihaz sesine geçildi."
-                        speakWithDeviceTts(text, onComplete)
+                        speakWithDeviceTts(fluentText, onComplete)
                     }
                 }
             }
         } else {
             _statusMessage.value = null
-            speakWithDeviceTts(text, onComplete)
+            speakWithDeviceTts(fluentText, onComplete)
         }
     }
 

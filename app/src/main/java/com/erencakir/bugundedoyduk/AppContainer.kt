@@ -20,7 +20,7 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
     val database: AppDatabase by lazy { AppDatabase.getInstance(appContext) }
     val connectivityObserver: ConnectivityObserver by lazy { ConnectivityObserver(appContext) }
-    val priceSource: PriceSource by lazy { LocalPriceSource(database.priceDao()) }
+    val priceSource: PriceSource by lazy { LocalPriceSource(appContext, database.priceDao()) }
 
     val authRepository: AuthRepository by lazy {
         AuthRepository(

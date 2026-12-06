@@ -20,6 +20,7 @@ captures/
 # Yerel ortam ve gizli anahtarlar (ASLA Git'e eklemeyin)
 local.properties
 keystore.properties
+ai33.properties
 *.jks
 *.keystore
 *.p12

@@ -17,6 +17,19 @@ val keystoreProps = Properties().apply {
         keystorePropsFile.inputStream().use { load(it) }
     }
 }
+val ai33PropsFile = rootProject.file("ai33.properties")
+val ai33Props = Properties().apply {
+    if (ai33PropsFile.exists()) {
+        ai33PropsFile.inputStream().use { load(it) }
+    }
+}
+fun escapeBuildConfig(raw: String): String =
+    "\"" + raw.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+val defaultAi33BaseUrl = ai33Props.getProperty("AI33_BASE_URL", "https://api.ai33.pro").trim()
+val defaultAi33ApiKey = ai33Props.getProperty("AI33_API_KEY", "").trim()
+val defaultAi33VoiceId = ai33Props.getProperty("AI33_VOICE_ID", "").trim()
+val defaultAi33VoiceName = ai33Props.getProperty("AI33_VOICE_NAME", "").trim()
+val defaultAi33Speed = ai33Props.getProperty("AI33_SPEED", "1.10").trim()
 val hasReleaseSigning = keystorePropsFile.exists() &&
     !keystoreProps.getProperty("storeFile").isNullOrBlank() &&
     !keystoreProps.getProperty("storePassword").isNullOrBlank() &&
@@ -31,8 +44,14 @@ android {
         applicationId = "com.erencakir.bugundedoyduk"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.5.0"
+        versionCode = 4
+        versionName = "0.5.1"
+
+        buildConfigField("String", "DEFAULT_AI33_BASE_URL", escapeBuildConfig(defaultAi33BaseUrl))
+        buildConfigField("String", "DEFAULT_AI33_API_KEY", escapeBuildConfig(defaultAi33ApiKey))
+        buildConfigField("String", "DEFAULT_AI33_VOICE_ID", escapeBuildConfig(defaultAi33VoiceId))
+        buildConfigField("String", "DEFAULT_AI33_VOICE_NAME", escapeBuildConfig(defaultAi33VoiceName))
+        buildConfigField("String", "DEFAULT_AI33_SPEED", escapeBuildConfig(defaultAi33Speed))
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -92,6 +111,7 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.work.runtime.ktx)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)

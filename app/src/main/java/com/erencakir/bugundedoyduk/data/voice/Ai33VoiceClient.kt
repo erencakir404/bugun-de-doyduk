@@ -1,6 +1,7 @@
 package com.erencakir.bugundedoyduk.data.voice
 
 import android.content.Context
+import com.erencakir.bugundedoyduk.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.Locale
 
 data class VoiceSettings(
     val baseUrl: String = DEFAULT_BASE_URL,
@@ -21,6 +23,7 @@ data class VoiceSettings(
     val voiceId: String = "",
     val voiceName: String = "",
     val modelId: String = DEFAULT_MODEL_ID,
+    val ai33Speed: Float = DEFAULT_SPEED,
     val useAi33: Boolean = false,
     val ttsRate: Float = 1.0f,
     val ttsPitch: Float = 1.0f,
@@ -29,9 +32,23 @@ data class VoiceSettings(
     val isAi33Configured: Boolean
         get() = baseUrl.isNotBlank() && apiKey.isNotBlank() && voiceId.isNotBlank()
 
+    val isV3ProviderVoice: Boolean
+        get() = V3_PREFIXES.any { voiceId.startsWith(it, ignoreCase = true) } ||
+            baseUrl.contains("ai33.pro", ignoreCase = true)
+
     companion object {
         const val DEFAULT_BASE_URL = "https://api.ai33.pro"
         const val DEFAULT_MODEL_ID = "eleven_multilingual_v2"
+        const val DEFAULT_SPEED = 0.98f
+        val V3_PREFIXES = listOf(
+            "fishaudio_",
+            "elevenlabs_",
+            "minimax_",
+            "clone_",
+            "edge_",
+            "kokoro_",
+            "vbee_"
+        )
     }
 }
 
@@ -57,9 +74,10 @@ sealed interface Ai33CloneResult {
 }
 
 /**
- * AI33.pro (ve ElevenLabs uyumlu) ses sentezi + ses listeleme + ses klonlama istemcisi.
- * Hem doğrudan MP3/WAV akışını hem de asenkron task_id kuyruğunu (/v1/task/{id}) destekler.
- * Üretilen sesleri cihaz önbelleğinde saklayarak tekrar dinlemede ek kredi harcamaz.
+ * AI33.pro V3 (Fish Audio, ElevenLabs, MiniMax, Clone vb.) ve ElevenLabs uyumlu ses istemcisi.
+ * - V3 uç noktası: POST /v3/text-to-speech (multipart/form-data: voice_id, text, speed, with_transcript)
+ * - Görev sorgulama: GET /v1/task/{task_id} -> metadata.audio_url (cdn.ai33.pro MP3)
+ * - Üretilen sesleri cihazda SHA-256 ile önbellekler; tekrar dinlemede ek kredi harcamaz.
  */
 class Ai33VoiceClient(context: Context) {
     private val appContext = context.applicationContext
@@ -73,19 +91,47 @@ class Ai33VoiceClient(context: Context) {
     private val _settings = MutableStateFlow(loadSettings())
     val settings: StateFlow<VoiceSettings> = _settings.asStateFlow()
 
-    private fun loadSettings(): VoiceSettings = VoiceSettings(
-        baseUrl = prefs.getString(KEY_BASE_URL, VoiceSettings.DEFAULT_BASE_URL)
-            ?.ifBlank { VoiceSettings.DEFAULT_BASE_URL } ?: VoiceSettings.DEFAULT_BASE_URL,
-        apiKey = prefs.getString(KEY_API_KEY, "").orEmpty(),
-        voiceId = prefs.getString(KEY_VOICE_ID, "").orEmpty(),
-        voiceName = prefs.getString(KEY_VOICE_NAME, "").orEmpty(),
-        modelId = prefs.getString(KEY_MODEL_ID, VoiceSettings.DEFAULT_MODEL_ID)
-            ?.ifBlank { VoiceSettings.DEFAULT_MODEL_ID } ?: VoiceSettings.DEFAULT_MODEL_ID,
-        useAi33 = prefs.getBoolean(KEY_USE_AI33, false),
-        ttsRate = prefs.getFloat(KEY_TTS_RATE, 1.0f).coerceIn(0.6f, 1.5f),
-        ttsPitch = prefs.getFloat(KEY_TTS_PITCH, 1.0f).coerceIn(0.7f, 1.4f),
-        recordedSamplePath = prefs.getString(KEY_SAMPLE_PATH, "").orEmpty()
-    )
+    private fun loadSettings(): VoiceSettings {
+        val defaultBase = BuildConfig.DEFAULT_AI33_BASE_URL.ifBlank { VoiceSettings.DEFAULT_BASE_URL }
+        val defaultKey = BuildConfig.DEFAULT_AI33_API_KEY
+        val defaultVoiceId = BuildConfig.DEFAULT_AI33_VOICE_ID
+        val defaultVoiceName = BuildConfig.DEFAULT_AI33_VOICE_NAME
+        val defaultSpeed = BuildConfig.DEFAULT_AI33_SPEED.toFloatOrNull()?.coerceIn(0.5f, 1.5f)
+            ?: VoiceSettings.DEFAULT_SPEED
+        val hasBuiltInVoice = defaultKey.isNotBlank() && defaultVoiceId.isNotBlank()
+
+        val savedKey = prefs.getString(KEY_API_KEY, null)
+        val savedVoiceId = prefs.getString(KEY_VOICE_ID, null)
+        val hasSavedCustom = !savedKey.isNullOrBlank() && !savedVoiceId.isNullOrBlank()
+
+        val resolvedKey = if (hasSavedCustom) savedKey!! else defaultKey
+        val resolvedVoiceId = if (hasSavedCustom) savedVoiceId!! else defaultVoiceId
+        val resolvedVoiceName = if (hasSavedCustom) {
+            prefs.getString(KEY_VOICE_NAME, "").orEmpty()
+        } else {
+            defaultVoiceName
+        }
+        val resolvedUseAi33 = if (prefs.contains(KEY_USE_AI33)) {
+            prefs.getBoolean(KEY_USE_AI33, hasBuiltInVoice)
+        } else {
+            hasBuiltInVoice
+        }
+
+        return VoiceSettings(
+            baseUrl = prefs.getString(KEY_BASE_URL, defaultBase)
+                ?.ifBlank { defaultBase } ?: defaultBase,
+            apiKey = resolvedKey,
+            voiceId = resolvedVoiceId,
+            voiceName = resolvedVoiceName,
+            modelId = prefs.getString(KEY_MODEL_ID, VoiceSettings.DEFAULT_MODEL_ID)
+                ?.ifBlank { VoiceSettings.DEFAULT_MODEL_ID } ?: VoiceSettings.DEFAULT_MODEL_ID,
+            ai33Speed = prefs.getFloat(KEY_AI33_SPEED, defaultSpeed).coerceIn(0.5f, 1.5f),
+            useAi33 = resolvedUseAi33,
+            ttsRate = prefs.getFloat(KEY_TTS_RATE, 1.0f).coerceIn(0.6f, 1.5f),
+            ttsPitch = prefs.getFloat(KEY_TTS_PITCH, 1.0f).coerceIn(0.7f, 1.4f),
+            recordedSamplePath = prefs.getString(KEY_SAMPLE_PATH, "").orEmpty()
+        )
+    }
 
     fun saveSettings(updated: VoiceSettings) {
         val cleaned = updated.copy(
@@ -94,6 +140,7 @@ class Ai33VoiceClient(context: Context) {
             voiceId = updated.voiceId.trim(),
             voiceName = updated.voiceName.trim(),
             modelId = updated.modelId.trim().ifBlank { VoiceSettings.DEFAULT_MODEL_ID },
+            ai33Speed = updated.ai33Speed.coerceIn(0.5f, 1.5f),
             ttsRate = updated.ttsRate.coerceIn(0.6f, 1.5f),
             ttsPitch = updated.ttsPitch.coerceIn(0.7f, 1.4f)
         )
@@ -103,6 +150,7 @@ class Ai33VoiceClient(context: Context) {
             .putString(KEY_VOICE_ID, cleaned.voiceId)
             .putString(KEY_VOICE_NAME, cleaned.voiceName)
             .putString(KEY_MODEL_ID, cleaned.modelId)
+            .putFloat(KEY_AI33_SPEED, cleaned.ai33Speed)
             .putBoolean(KEY_USE_AI33, cleaned.useAi33)
             .putFloat(KEY_TTS_RATE, cleaned.ttsRate)
             .putFloat(KEY_TTS_PITCH, cleaned.ttsPitch)
@@ -121,19 +169,26 @@ class Ai33VoiceClient(context: Context) {
 
     suspend fun fetchVoices(
         baseUrlOverride: String = _settings.value.baseUrl,
-        apiKeyOverride: String = _settings.value.apiKey
+        apiKeyOverride: String = _settings.value.apiKey,
+        provider: String = "fishaudio"
     ): Ai33VoicesResult = withContext(Dispatchers.IO) {
         val base = baseUrlOverride.trim().trimEnd('/')
         val key = apiKeyOverride.trim()
         if (base.isBlank() || key.isBlank()) {
             return@withContext Ai33VoicesResult.Error("Ses listesini almak için önce AI33 API anahtarınızı girin.")
         }
+        val endpoint = if (base.contains("ai33.pro", ignoreCase = true)) {
+            "$base/v3/voices?provider=$provider&page_size=30"
+        } else {
+            "$base/v1/voices"
+        }
         try {
-            val conn = (URL("$base/v1/voices").openConnection() as HttpURLConnection).apply {
+            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10_000
                 readTimeout = 12_000
                 setRequestProperty("xi-api-key", key)
+                setRequestProperty("User-Agent", MOBILE_USER_AGENT)
                 setRequestProperty("Accept", "application/json")
             }
             try {
@@ -144,7 +199,7 @@ class Ai33VoiceClient(context: Context) {
                 }
                 val voices = parseVoicesJson(body)
                 if (voices.isEmpty()) {
-                    Ai33VoicesResult.Error("Hesabınızda kayıtlı ses bulunamadı veya ses ID'nizi elle girebilirsiniz.")
+                    Ai33VoicesResult.Error("Ses bulunamadı; seçili Voice ID'yi doğrudan girebilirsiniz.")
                 } else {
                     Ai33VoicesResult.Success(voices)
                 }
@@ -169,13 +224,63 @@ class Ai33VoiceClient(context: Context) {
             return@withContext Ai33AudioResult.Error("Okunacak metin boş.")
         }
 
-        val cacheKey = sha256("${cfg.baseUrl}|${cfg.voiceId}|${cfg.modelId}|$cleanText")
+        val speedStr = String.format(Locale.US, "%.2f", cfg.ai33Speed.coerceIn(0.5f, 1.5f))
+        val cacheKey = sha256("${cfg.baseUrl}|${cfg.voiceId}|$speedStr|${cfg.modelId}|$cleanText")
         val cachedFile = File(audioCacheDir, "$cacheKey.mp3")
         if (cachedFile.exists() && cachedFile.length() > 1024L) {
             return@withContext Ai33AudioResult.Success(cachedFile, fromCache = true)
         }
 
-        try {
+        if (cfg.isV3ProviderVoice) {
+            synthesizeViaV3Multipart(cfg, cleanText, speedStr, cachedFile)
+        } else {
+            synthesizeViaLegacyV1Json(cfg, cleanText, cachedFile)
+        }
+    }
+
+    private suspend fun synthesizeViaV3Multipart(
+        cfg: VoiceSettings,
+        cleanText: String,
+        speedStr: String,
+        cachedFile: File
+    ): Ai33AudioResult {
+        val boundary = "----BddAi33V3_${System.currentTimeMillis()}"
+        return try {
+            val endpoint = "${cfg.baseUrl}/v3/text-to-speech"
+            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 12_000
+                readTimeout = 25_000
+                setRequestProperty("xi-api-key", cfg.apiKey)
+                setRequestProperty("User-Agent", MOBILE_USER_AGENT)
+                setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+                setRequestProperty("Accept", "application/json, audio/mpeg")
+            }
+            try {
+                DataOutputStream(conn.outputStream).use { out ->
+                    writeFormField(out, boundary, "voice_id", cfg.voiceId)
+                    writeFormField(out, boundary, "text", cleanText)
+                    writeFormField(out, boundary, "speed", speedStr)
+                    writeFormField(out, boundary, "with_transcript", "false")
+                    out.writeBytes("--$boundary--\r\n")
+                    out.flush()
+                }
+                handleTtsResponse(conn, cfg, cachedFile)
+            } finally {
+                conn.disconnect()
+            }
+        } catch (e: Exception) {
+            Ai33AudioResult.Error("AI33 V3 ses isteği başarısız: ${e.localizedMessage ?: "Bağlantı hatası"}")
+        }
+    }
+
+    private suspend fun synthesizeViaLegacyV1Json(
+        cfg: VoiceSettings,
+        cleanText: String,
+        cachedFile: File
+    ): Ai33AudioResult {
+        return try {
             val endpoint = "${cfg.baseUrl}/v1/text-to-speech/${cfg.voiceId}"
             val payload = JSONObject().apply {
                 put("text", cleanText)
@@ -189,54 +294,60 @@ class Ai33VoiceClient(context: Context) {
                 connectTimeout = 12_000
                 readTimeout = 25_000
                 setRequestProperty("xi-api-key", cfg.apiKey)
+                setRequestProperty("User-Agent", MOBILE_USER_AGENT)
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "audio/mpeg, application/json")
             }
-
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                val code = conn.responseCode
-                val contentType = conn.contentType.orEmpty().lowercase()
-
-                if (code !in 200..299) {
-                    val errBody = readBody(conn, false)
-                    return@withContext Ai33AudioResult.Error("AI33 ses üretemedi (HTTP $code): ${extractError(errBody)}")
-                }
-
-                if (contentType.contains("audio") || contentType.contains("octet-stream")) {
-                    conn.inputStream.use { input ->
-                        cachedFile.outputStream().use { out -> input.copyTo(out) }
-                    }
-                    if (cachedFile.length() > 512L) {
-                        return@withContext Ai33AudioResult.Success(cachedFile, fromCache = false)
-                    }
-                    cachedFile.delete()
-                    return@withContext Ai33AudioResult.Error("AI33 boş ses verisi döndürdü.")
-                }
-
-                val jsonBody = readBody(conn, true)
-                val obj = runCatching { JSONObject(jsonBody) }.getOrNull()
-                    ?: return@withContext Ai33AudioResult.Error("AI33 yanıtı okunamadı.")
-
-                // 1) Doğrudan audio_url döndüyse indir
-                val directUrl = extractAudioUrl(obj)
-                if (!directUrl.isNullOrBlank()) {
-                    return@withContext downloadAudioFile(directUrl, cfg.apiKey, cachedFile)
-                }
-
-                // 2) Asenkron task_id döndüyse /v1/task/{task_id} üzerinden bekle
-                val taskId = extractTaskId(obj)
-                if (!taskId.isNullOrBlank()) {
-                    return@withContext pollTaskAndDownload(cfg.baseUrl, cfg.apiKey, taskId, cachedFile)
-                }
-
-                Ai33AudioResult.Error("AI33 yanıtında ses bağlantısı bulunamadı: ${extractError(jsonBody)}")
+                handleTtsResponse(conn, cfg, cachedFile)
             } finally {
                 conn.disconnect()
             }
         } catch (e: Exception) {
-            Ai33AudioResult.Error("AI33 ses isteği başarısız: ${e.localizedMessage ?: "Bağlantı hatası"}")
+            Ai33AudioResult.Error("Ses isteği başarısız: ${e.localizedMessage ?: "Bağlantı hatası"}")
         }
+    }
+
+    private suspend fun handleTtsResponse(
+        conn: HttpURLConnection,
+        cfg: VoiceSettings,
+        cachedFile: File
+    ): Ai33AudioResult {
+        val code = conn.responseCode
+        val contentType = conn.contentType.orEmpty().lowercase()
+
+        if (code !in 200..299) {
+            val errBody = readBody(conn, false)
+            return Ai33AudioResult.Error("AI33 ses üretemedi (HTTP $code): ${extractError(errBody)}")
+        }
+
+        if (contentType.contains("audio") || contentType.contains("octet-stream")) {
+            conn.inputStream.use { input ->
+                cachedFile.outputStream().use { out -> input.copyTo(out) }
+            }
+            if (cachedFile.length() > 512L) {
+                return Ai33AudioResult.Success(cachedFile, fromCache = false)
+            }
+            cachedFile.delete()
+            return Ai33AudioResult.Error("AI33 boş ses verisi döndürdü.")
+        }
+
+        val jsonBody = readBody(conn, true)
+        val obj = runCatching { JSONObject(jsonBody) }.getOrNull()
+            ?: return Ai33AudioResult.Error("AI33 yanıtı okunamadı.")
+
+        val directUrl = extractAudioUrl(obj)
+        if (!directUrl.isNullOrBlank()) {
+            return downloadAudioFile(directUrl, cachedFile)
+        }
+
+        val taskId = extractTaskId(obj)
+        if (!taskId.isNullOrBlank()) {
+            return pollTaskAndDownload(cfg.baseUrl, cfg.apiKey, taskId, cachedFile)
+        }
+
+        return Ai33AudioResult.Error("AI33 yanıtında ses bağlantısı bulunamadı: ${extractError(jsonBody)}")
     }
 
     suspend fun cloneVoiceFromSample(
@@ -260,16 +371,13 @@ class Ai33VoiceClient(context: Context) {
                 connectTimeout = 15_000
                 readTimeout = 45_000
                 setRequestProperty("xi-api-key", cfg.apiKey)
+                setRequestProperty("User-Agent", MOBILE_USER_AGENT)
                 setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
                 setRequestProperty("Accept", "application/json")
             }
             try {
                 DataOutputStream(conn.outputStream).use { out ->
-                    out.writeBytes("--$boundary\r\n")
-                    out.writeBytes("Content-Disposition: form-data; name=\"name\"\r\n\r\n")
-                    out.write(cleanName.toByteArray(Charsets.UTF_8))
-                    out.writeBytes("\r\n")
-
+                    writeFormField(out, boundary, "name", cleanName)
                     out.writeBytes("--$boundary\r\n")
                     out.writeBytes("Content-Disposition: form-data; name=\"files\"; filename=\"${sampleFile.name}\"\r\n")
                     out.writeBytes("Content-Type: audio/mp4\r\n\r\n")
@@ -312,12 +420,14 @@ class Ai33VoiceClient(context: Context) {
         targetFile: File
     ): Ai33AudioResult {
         repeat(25) {
-            delay(1_200L)
+            delay(1_100L)
             val conn = (URL("$baseUrl/v1/task/$taskId").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10_000
                 readTimeout = 12_000
                 setRequestProperty("xi-api-key", apiKey)
+                setRequestProperty("User-Agent", MOBILE_USER_AGENT)
+                setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Accept", "application/json")
             }
             try {
@@ -328,11 +438,12 @@ class Ai33VoiceClient(context: Context) {
                     if (obj != null) {
                         val status = obj.optString("status").lowercase()
                         val audioUrl = extractAudioUrl(obj)
-                        if (!audioUrl.isNullOrBlank()) {
-                            return downloadAudioFile(audioUrl, apiKey, targetFile)
+                        if (!audioUrl.isNullOrBlank() && (status == "done" || status == "completed" || status == "success")) {
+                            return downloadAudioFile(audioUrl, targetFile)
                         }
                         if (status == "error" || status == "failed") {
-                            return Ai33AudioResult.Error("AI33 ses üretimi başarısız oldu: ${extractError(body)}")
+                            val errMsg = obj.optString("error_message").ifBlank { extractError(body) }
+                            return Ai33AudioResult.Error("AI33 ses üretimi başarısız: $errMsg")
                         }
                     }
                 }
@@ -343,14 +454,13 @@ class Ai33VoiceClient(context: Context) {
         return Ai33AudioResult.Error("AI33 ses üretimi zaman aşımına uğradı. Tekrar deneyin.")
     }
 
-    private fun downloadAudioFile(audioUrl: String, apiKey: String, targetFile: File): Ai33AudioResult {
+    private fun downloadAudioFile(audioUrl: String, targetFile: File): Ai33AudioResult {
         val conn = (URL(audioUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 12_000
             readTimeout = 20_000
-            if (audioUrl.contains("ai33.pro", ignoreCase = true)) {
-                setRequestProperty("xi-api-key", apiKey)
-            }
+            setRequestProperty("User-Agent", MOBILE_USER_AGENT)
+            setRequestProperty("Accept", "audio/mpeg, audio/*;q=0.9, */*;q=0.8")
         }
         return try {
             val code = conn.responseCode
@@ -372,12 +482,24 @@ class Ai33VoiceClient(context: Context) {
         }
     }
 
+    private fun writeFormField(
+        out: DataOutputStream,
+        boundary: String,
+        name: String,
+        value: String
+    ) {
+        out.writeBytes("--$boundary\r\n")
+        out.writeBytes("Content-Disposition: form-data; name=\"$name\"\r\n\r\n")
+        out.write(value.toByteArray(Charsets.UTF_8))
+        out.writeBytes("\r\n")
+    }
+
     private fun parseVoicesJson(body: String): List<RemoteVoiceItem> {
         val out = mutableListOf<RemoteVoiceItem>()
         val root = runCatching { JSONObject(body) }.getOrNull()
         val array: JSONArray? = when {
-            root?.has("voices") == true -> root.optJSONArray("voices")
             root?.has("data") == true -> root.optJSONArray("data")
+            root?.has("voices") == true -> root.optJSONArray("voices")
             body.trim().startsWith("[") -> runCatching { JSONArray(body) }.getOrNull()
             else -> null
         }
@@ -386,7 +508,7 @@ class Ai33VoiceClient(context: Context) {
                 val item = array.optJSONObject(i) ?: continue
                 val id = item.optString("voice_id").ifBlank { item.optString("id") }
                 val name = item.optString("name").ifBlank { id }
-                val category = item.optString("category")
+                val category = item.optString("category").ifBlank { item.optString("language") }
                 if (id.isNotBlank()) {
                     out.add(RemoteVoiceItem(voiceId = id, name = name, category = category))
                 }
@@ -397,9 +519,9 @@ class Ai33VoiceClient(context: Context) {
 
     private fun extractAudioUrl(obj: JSONObject): String? {
         val candidates = listOf(
+            obj.optJSONObject("metadata")?.optString("audio_url").orEmpty(),
             obj.optString("audio_url"),
             obj.optJSONObject("data")?.optString("audio_url").orEmpty(),
-            obj.optJSONObject("metadata")?.optString("audio_url").orEmpty(),
             obj.optJSONObject("result")?.optString("audio_url").orEmpty(),
             obj.optString("url")
         )
@@ -417,7 +539,8 @@ class Ai33VoiceClient(context: Context) {
 
     private fun extractError(raw: String): String {
         val obj = runCatching { JSONObject(raw) }.getOrNull()
-        val msg = obj?.optString("message")?.takeIf { it.isNotBlank() }
+        val msg = obj?.optString("error_message")?.takeIf { it.isNotBlank() }
+            ?: obj?.optString("message")?.takeIf { it.isNotBlank() }
             ?: obj?.optJSONObject("detail")?.optString("message")?.takeIf { it.isNotBlank() }
             ?: obj?.optString("detail")?.takeIf { it.isNotBlank() }
             ?: obj?.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
@@ -442,9 +565,12 @@ class Ai33VoiceClient(context: Context) {
         private const val KEY_VOICE_ID = "ai33_voice_id"
         private const val KEY_VOICE_NAME = "ai33_voice_name"
         private const val KEY_MODEL_ID = "ai33_model_id"
+        private const val KEY_AI33_SPEED = "ai33_speed"
         private const val KEY_USE_AI33 = "use_ai33"
         private const val KEY_TTS_RATE = "tts_rate"
         private const val KEY_TTS_PITCH = "tts_pitch"
         private const val KEY_SAMPLE_PATH = "voice_sample_path"
+        private const val MOBILE_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
     }
 }

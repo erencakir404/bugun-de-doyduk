@@ -7,6 +7,7 @@ import com.erencakir.bugundedoyduk.data.auth.AuthRepository
 import com.erencakir.bugundedoyduk.data.auth.AuthResult
 import com.erencakir.bugundedoyduk.data.auth.OtpRequestResult
 import com.erencakir.bugundedoyduk.data.model.UserProfile
+import com.erencakir.bugundedoyduk.data.price.PriceAutoSyncState
 import com.erencakir.bugundedoyduk.data.price.PriceSyncResult
 import com.erencakir.bugundedoyduk.data.repository.CommentRepository
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
@@ -39,6 +40,7 @@ class ProfileViewModel(
 
     val currentUser: StateFlow<UserProfile?> = authRepository.currentUser
     val voiceSettings: StateFlow<VoiceSettings> = ai33VoiceClient.settings
+    val priceSyncState: StateFlow<PriceAutoSyncState> = recipeRepository.priceSyncState
     val isCloudAuthAvailable: Boolean get() = authRepository.isCloudAuthAvailable
     val isVoiceSpeaking: StateFlow<Boolean> = voiceGuideManager.isSpeaking
     val isVoiceLoading: StateFlow<Boolean> = voiceGuideManager.isLoadingAudio
@@ -191,6 +193,10 @@ class ProfileViewModel(
         _authMessage.value = "Oturum kapatıldı."
     }
 
+    fun setAutoPriceSync(enabled: Boolean) {
+        recipeRepository.setAutoPriceSyncEnabled(enabled)
+    }
+
     fun refreshPrices() {
         if (!_isSyncingPrices.compareAndSet(false, true)) return
         _priceSyncMessage.value = null
@@ -239,7 +245,7 @@ class ProfileViewModel(
 
     fun testSelectedVoice(settingsToTest: VoiceSettings) {
         ai33VoiceClient.saveSettings(settingsToTest)
-        val demoText = "Merhaba! Bugün de Doyduk mutfağına hoş geldin. Tarif adımlarını bu sesle birlikte hazırlayacağız."
+        val demoText = "Merhaba. Bugün de Doyduk mutfağına hoş geldin. İki yüz gram yoğurt, bir adet muz ve bir tutam tarçın ile tarifimizi adım adım birlikte hazırlayacağız."
         voiceGuideManager.speak(demoText, forceAi33 = settingsToTest.useAi33 && settingsToTest.isAi33Configured)
         _voiceFeedback.value = if (settingsToTest.useAi33 && settingsToTest.isAi33Configured) {
             "AI33 seçili ses test ediliyor…"

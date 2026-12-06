@@ -2,6 +2,7 @@ package com.erencakir.bugundedoyduk.domain
 
 import com.erencakir.bugundedoyduk.data.model.IngredientItem
 import com.erencakir.bugundedoyduk.data.model.Recipe
+import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import kotlin.math.abs
 
 data class GuidedStep(
@@ -15,22 +16,23 @@ data class GuidedStep(
 
 object RecipeNarrator {
 
-    fun formatNaturalMeasure(item: IngredientItem): String {
-        val amountText = formatNaturalAmount(item.amount)
+    fun formatNaturalMeasure(item: IngredientItem, forSpeech: Boolean = false): String {
+        val amountText = formatNaturalAmount(item.amount, forSpeech = forSpeech)
         val unitText = expandUnit(item.unit)
         val cupHint = when {
             TurkishText.normalize(item.unit) == "ml" && item.amount >= 100.0 -> {
                 val cups = item.amount / 200.0
                 val rounded = ((cups * 2.0).toInt()) / 2.0
                 if (abs(cups - rounded) < 0.15 && rounded >= 0.5) {
-                    val cupStr = if (rounded % 1.0 == 0.0) {
-                        "${rounded.toInt()} su bardağı"
-                    } else if (rounded == 0.5) {
-                        "yarım su bardağı"
-                    } else {
-                        "${rounded.toString().replace('.', ',')} su bardağı"
+                    val cupStr = when {
+                        rounded == 0.5 -> "yarım su bardağı"
+                        rounded == 1.5 -> "bir buçuk su bardağı"
+                        rounded % 1.0 == 0.0 ->
+                            if (forSpeech) "${numberToTurkishWords(rounded.toInt())} su bardağı"
+                            else "${rounded.toInt()} su bardağı"
+                        else -> "${rounded.toString().replace('.', ',')} su bardağı"
                     }
-                    " (yaklaşık $cupStr)"
+                    if (forSpeech) ", yani yaklaşık $cupStr" else " (yaklaşık $cupStr)"
                 } else {
                     ""
                 }
@@ -53,24 +55,24 @@ object RecipeNarrator {
         val result = mutableListOf<GuidedStep>()
 
         // Adım 1: Malzeme & Gramaj Hazırlığı
-        val measureList = recipe.ingredients.map { formatNaturalMeasure(it) }
-        val joinedMeasures = when (measureList.size) {
-            0 -> "gerekli malzemeleri"
-            1 -> measureList.first()
-            else -> measureList.dropLast(1).joinToString(", ") + " ve " + measureList.last()
-        }
+        val writtenMeasures = joinTurkishList(recipe.ingredients.map { formatNaturalMeasure(it, forSpeech = false) })
+        val spokenMeasures = joinTurkishList(recipe.ingredients.map { formatNaturalMeasure(it, forSpeech = true) })
+        val cleanSpokenTitle = prepareForNaturalTurkishSpeech(recipe.title)
+
         val prepWritten = buildString {
             append("${recipe.portions} kişilik ${recipe.title} için önce malzemeleri tam ölçüsünde hazırlayalım: ")
-            append(joinedMeasures)
+            append(writtenMeasures)
             append(". ")
             append("Ekipman: ${recipe.equipment.label}. Tahmini hazırlık süresi ${recipe.prepMinutes} dakika.")
         }
-        val prepSpoken = buildString {
-            append("Merhaba! Şimdi ${recipe.portions} kişilik ${recipe.title} hazırlıyoruz. ")
-            append("Önce tezgaha şu malzemeleri tam ölçüsünde koyalım: ")
-            append(joinedMeasures)
-            append(". Hazırsan bir sonraki adıma geçelim.")
-        }
+        val prepSpoken = prepareForNaturalTurkishSpeech(
+            buildString {
+                append("Merhaba. Şimdi ${numberToTurkishWords(recipe.portions)} kişilik $cleanSpokenTitle hazırlıyoruz. ")
+                append("Önce tezgaha şu malzemeleri tam ölçüsünde koyalım: ")
+                append(spokenMeasures)
+                append(". Hazırlık yaklaşık ${numberToTurkishWords(recipe.prepMinutes)} dakika sürecek. Hazırsan başlayalım.")
+            }
+        )
         result.add(
             GuidedStep(
                 stepNumber = 1,
@@ -87,37 +89,29 @@ object RecipeNarrator {
         rawSteps.forEachIndexed { idx, step ->
             val matched = findIngredientsForStep(step, recipe.ingredients)
             val measurePrefix = if (matched.isNotEmpty()) {
-                val listText = if (matched.size == 1) {
-                    formatNaturalMeasure(matched.first())
-                } else {
-                    matched.dropLast(1).joinToString(", ") { formatNaturalMeasure(it) } +
-                        " ve " + formatNaturalMeasure(matched.last())
-                }
+                val listText = joinTurkishList(matched.map { formatNaturalMeasure(it, forSpeech = false) })
                 "Kullanılacak ölçü: $listText. "
             } else {
                 ""
             }
 
-            val spokenNaturalStep = expandInlineAbbreviations(step)
             val spokenMeasureLead = if (matched.isNotEmpty()) {
-                val listText = if (matched.size == 1) {
-                    formatNaturalMeasure(matched.first())
-                } else {
-                    matched.dropLast(1).joinToString(", ") { formatNaturalMeasure(it) } +
-                        " ve " + formatNaturalMeasure(matched.last())
-                }
+                val listText = joinTurkishList(matched.map { formatNaturalMeasure(it, forSpeech = true) })
                 "Bu adımda $listText kullanıyoruz. "
             } else {
                 ""
             }
 
             val stepNum = idx + 2
+            val spokenStep = prepareForNaturalTurkishSpeech(
+                "${ordinalStepPrefix(idx + 1)} $spokenMeasureLead$step"
+            )
             result.add(
                 GuidedStep(
                     stepNumber = stepNum,
                     title = "Yapım Aşaması ${idx + 1}",
                     writtenText = "$measurePrefix$step",
-                    spokenText = "Adım ${idx + 1}. $spokenMeasureLead$spokenNaturalStep",
+                    spokenText = spokenStep,
                     relevantIngredients = matched,
                     detectedTimer = StepTimerParser.extract(step)
                 )
@@ -126,19 +120,22 @@ object RecipeNarrator {
 
         // Son adım: Tutam / servis & besin özeti
         val pinchTip = when {
-            recipe.ingredients.any { TurkishText.normalize(it.name).contains("tarcin") || TurkishText.normalize(it.name).contains("tarçın") } ->
-                "Servis ederken üzerine bir tutam tarçın serperek aromayı güçlendirebilirsin."
+            recipe.ingredients.any {
+                val n = TurkishText.normalize(it.name)
+                n.contains("tarcin") || n.contains("tarçın")
+            } -> "Servis ederken üzerine bir tutam tarçın serperek aromayı güçlendirebilirsin."
             recipe.ingredients.any { TurkishText.normalize(it.name).contains("kakao") } ->
                 "İstersen servis öncesi üzerine bir tutam kakao serpebilirsin."
-            recipe.category == com.erencakir.bugundedoyduk.data.model.RecipeCategory.YEMEK ||
-                recipe.category == com.erencakir.bugundedoyduk.data.model.RecipeCategory.KAHVALTI ->
+            recipe.category == RecipeCategory.YEMEK || recipe.category == RecipeCategory.KAHVALTI ->
                 "Damak tadına göre bir tutam tuz, karabiber veya kekik ekleyerek lezzeti tamamlayabilirsin."
             else ->
                 "Tarifin servise hazır; taze ve bekletmeden tüketmen en iyi kıvamı verir."
         }
         val finalNum = result.size + 1
         val finalWritten = "$pinchTip Porsiyon başına yaklaşık $perPortionKcal kcal ve ${recipe.proteinGrams} gram protein içerir. Afiyet olsun!"
-        val finalSpoken = "Harika iş çıkardın, tarifin hazır! $pinchTip Bu tarif porsiyon başına yaklaşık $perPortionKcal kalori ve ${recipe.proteinGrams} gram protein içeriyor. Şimdiden afiyet olsun!"
+        val finalSpoken = prepareForNaturalTurkishSpeech(
+            "Tarifin hazır. $pinchTip Porsiyon başına yaklaşık ${numberToTurkishWords(perPortionKcal)} kalori ve ${numberToTurkishWords(recipe.proteinGrams)} gram protein içeriyor. Şimdiden afiyet olsun."
+        )
 
         result.add(
             GuidedStep(
@@ -152,6 +149,111 @@ object RecipeNarrator {
         )
 
         return result
+    }
+
+    /**
+     * AI33 (Fish Audio) ve Türkçe TTS motorlarının şivesiz, tane tane ve akıcı okuması için:
+     * - Tüm sayı aralıklarını ("75–90 saniye"), ondalıkları ("1,5") ve tam sayıları Türkçe sözcüklere çevirir
+     * - Kısaltmaları (dk, sn, g, ml, yk, tk, kcal, ₺) doğal Türkçe kelimelere açar
+     * - Sembolleri (&, •, /, parantezler) temiz nefes duraklarına dönüştürür
+     */
+    fun prepareForNaturalTurkishSpeech(raw: String): String {
+        var text = raw
+            .replace("&", " ve ")
+            .replace("•", ", ")
+            .replace("+", " ve ")
+            .replace("(", ", ")
+            .replace(")", ", ")
+            .replace("/", " veya ")
+            .replace("₺", " lira ")
+            .replace(Regex("\\bkcal\\b", RegexOption.IGNORE_CASE), "kalori")
+            .replace(Regex("\\bdk\\b", RegexOption.IGNORE_CASE), "dakika")
+            .replace(Regex("\\bsn\\b", RegexOption.IGNORE_CASE), "saniye")
+            .replace(Regex("\\byk\\b", RegexOption.IGNORE_CASE), "yemek kaşığı")
+            .replace(Regex("\\btk\\b", RegexOption.IGNORE_CASE), "tatlı kaşığı")
+            .replace(Regex("\\bçk\\b", RegexOption.IGNORE_CASE), "çay kaşığı")
+            .replace(Regex("\\bml\\b", RegexOption.IGNORE_CASE), "mililitre")
+            .replace(Regex("(\\d+)\\s*gr?\\b", RegexOption.IGNORE_CASE), "$1 gram")
+
+        // Aralıklar: "75–90" veya "3-4" -> "yetmiş beş ile doksan"
+        text = Regex("(\\d+)\\s*[–\\-]\\s*(\\d+)").replace(text) { m ->
+            val a = m.groupValues[1].toIntOrNull()
+            val b = m.groupValues[2].toIntOrNull()
+            if (a != null && b != null) {
+                "${numberToTurkishWords(a)} ile ${numberToTurkishWords(b)}"
+            } else {
+                m.value
+            }
+        }
+
+        // Ondalıklar: "1,5" veya "0,5"
+        text = Regex("(\\d+)[,\\.](\\d+)").replace(text) { m ->
+            val whole = m.groupValues[1].toIntOrNull() ?: 0
+            val frac = m.groupValues[2]
+            when {
+                whole == 0 && frac == "5" -> "yarım"
+                whole == 0 && frac == "25" -> "çeyrek"
+                frac == "5" -> "${numberToTurkishWords(whole)} buçuk"
+                else -> "${numberToTurkishWords(whole)} virgül ${numberToTurkishWords(frac.toIntOrNull() ?: 0)}"
+            }
+        }
+
+        // Kalan tam sayıları doğal Türkçe okunuşa çevir (İngilizce ses modelinde sayı aksanını sıfırlar)
+        text = Regex("\\b\\d{1,4}\\b").replace(text) { m ->
+            val num = m.value.toIntOrNull()
+            if (num != null) numberToTurkishWords(num) else m.value
+        }
+
+        return text
+            .replace(Regex("\\s*,\\s*,+"), ", ")
+            .replace(Regex("\\s+([.,!?])"), "$1")
+            .replace(Regex("\\s{2,}"), " ")
+            .trim()
+    }
+
+    fun numberToTurkishWords(number: Int): String {
+        if (number == 0) return "sıfır"
+        if (number < 0) return "eksi ${numberToTurkishWords(-number)}"
+
+        val ones = arrayOf("", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz")
+        val tens = arrayOf("", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan")
+
+        val parts = mutableListOf<String>()
+        var n = number
+        if (n >= 1000) {
+            val thousands = n / 1000
+            parts.add(if (thousands == 1) "bin" else "${ones[thousands.coerceAtMost(9)]} bin")
+            n %= 1000
+        }
+        if (n >= 100) {
+            val hundreds = n / 100
+            parts.add(if (hundreds == 1) "yüz" else "${ones[hundreds]} yüz")
+            n %= 100
+        }
+        if (n >= 10) {
+            parts.add(tens[n / 10])
+            n %= 10
+        }
+        if (n > 0) {
+            parts.add(ones[n])
+        }
+        return parts.joinToString(" ")
+    }
+
+    private fun ordinalStepPrefix(index: Int): String = when (index) {
+        1 -> "Birinci adım."
+        2 -> "İkinci adım."
+        3 -> "Üçüncü adım."
+        4 -> "Dördüncü adım."
+        5 -> "Beşinci adım."
+        6 -> "Altıncı adım."
+        else -> "Adım ${numberToTurkishWords(index)}."
+    }
+
+    private fun joinTurkishList(items: List<String>): String = when (items.size) {
+        0 -> "gerekli malzemeleri"
+        1 -> items.first()
+        else -> items.dropLast(1).joinToString(", ") + " ve " + items.last()
     }
 
     private fun findIngredientsForStep(
@@ -170,12 +272,13 @@ object RecipeNarrator {
         }
     }
 
-    private fun formatNaturalAmount(amount: Double): String {
+    private fun formatNaturalAmount(amount: Double, forSpeech: Boolean): String {
         return when {
             abs(amount - 0.5) < 0.01 -> "yarım"
             abs(amount - 0.25) < 0.01 -> "çeyrek"
             abs(amount - 1.5) < 0.01 -> "bir buçuk"
-            amount % 1.0 == 0.0 -> amount.toInt().toString()
+            amount % 1.0 == 0.0 ->
+                if (forSpeech) numberToTurkishWords(amount.toInt()) else amount.toInt().toString()
             else -> amount.toString().replace('.', ',')
         }
     }
@@ -194,14 +297,6 @@ object RecipeNarrator {
         "tutam" -> "tutam"
         else -> unit.trim()
     }
-
-    private fun expandInlineAbbreviations(text: String): String = text
-        .replace(Regex("\\b(\\d+)\\s*dk\\b", RegexOption.IGNORE_CASE), "$1 dakika")
-        .replace(Regex("\\b(\\d+)\\s*sn\\b", RegexOption.IGNORE_CASE), "$1 saniye")
-        .replace(Regex("\\b(\\d+)\\s*yk\\b", RegexOption.IGNORE_CASE), "$1 yemek kaşığı")
-        .replace(Regex("\\b(\\d+)\\s*tk\\b", RegexOption.IGNORE_CASE), "$1 tatlı kaşığı")
-        .replace(Regex("\\b(\\d+)\\s*ml\\b", RegexOption.IGNORE_CASE), "$1 mililitre")
-        .replace(Regex("\\b(\\d+)\\s*gr?\\b", RegexOption.IGNORE_CASE), "$1 gram")
 
     private val STOP_WORDS = setOf(
         "konserve", "hazir", "hazır", "toz", "taze", "ince", "tam", "sivi", "sıvı", "haslanmis", "haşlanmış", "kuru"

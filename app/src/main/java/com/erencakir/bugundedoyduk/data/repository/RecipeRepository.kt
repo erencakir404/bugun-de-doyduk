@@ -8,8 +8,10 @@ import com.erencakir.bugundedoyduk.data.local.toDomain
 import com.erencakir.bugundedoyduk.data.local.toEntity
 import com.erencakir.bugundedoyduk.data.model.Recipe
 import com.erencakir.bugundedoyduk.data.model.RecipeSource
+import com.erencakir.bugundedoyduk.data.price.PriceAutoSyncState
 import com.erencakir.bugundedoyduk.data.price.PriceSource
 import com.erencakir.bugundedoyduk.data.price.PriceSyncResult
+import kotlinx.coroutines.flow.StateFlow
 import com.erencakir.bugundedoyduk.data.remote.CommunityRecipeDataSource
 import com.erencakir.bugundedoyduk.data.remote.CommunityResult
 import com.erencakir.bugundedoyduk.domain.CostCalculator
@@ -31,8 +33,18 @@ class RecipeRepository(
         seedManager.seedIfNeeded()
     }
 
+    val priceSyncState: StateFlow<PriceAutoSyncState>
+        get() = priceSource.syncState
+
+    fun setAutoPriceSyncEnabled(enabled: Boolean) {
+        priceSource.setAutoSyncEnabled(enabled)
+    }
+
+    suspend fun autoSyncMarketPricesIfStale(): PriceSyncResult? =
+        priceSource.autoSyncIfStale()
+
     suspend fun refreshMarketPrices(): PriceSyncResult =
-        priceSource.refreshFromRemote()
+        priceSource.refreshFromRemote(force = true)
 
     fun observeCatalogRecipes(): Flow<List<RecipeWithCost>> =
         observeRecipesBySource(RecipeSource.SEED)
