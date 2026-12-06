@@ -11,6 +11,9 @@ import com.erencakir.bugundedoyduk.data.price.PriceAutoSyncState
 import com.erencakir.bugundedoyduk.data.price.PriceSyncResult
 import com.erencakir.bugundedoyduk.data.repository.CommentRepository
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
+import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
+import com.erencakir.bugundedoyduk.ui.theme.ThemeMode
+import com.erencakir.bugundedoyduk.ui.theme.ThemePreferenceManager
 import com.erencakir.bugundedoyduk.data.voice.Ai33CloneResult
 import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
 import com.erencakir.bugundedoyduk.data.voice.Ai33VoicesResult
@@ -35,12 +38,17 @@ class ProfileViewModel(
     private val recipeRepository: RecipeRepository,
     private val commentRepository: CommentRepository,
     private val ai33VoiceClient: Ai33VoiceClient,
-    private val voiceGuideManager: VoiceGuideManager
+    private val voiceGuideManager: VoiceGuideManager,
+    private val themePreferenceManager: ThemePreferenceManager,
+    private val shoppingListRepository: ShoppingListRepository
 ) : ViewModel() {
 
     val currentUser: StateFlow<UserProfile?> = authRepository.currentUser
     val voiceSettings: StateFlow<VoiceSettings> = ai33VoiceClient.settings
     val priceSyncState: StateFlow<PriceAutoSyncState> = recipeRepository.priceSyncState
+    val themeMode: StateFlow<ThemeMode> = themePreferenceManager.themeMode
+    val shoppingCount: StateFlow<Int> = shoppingListRepository.observeUncheckedCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
     val isCloudAuthAvailable: Boolean get() = authRepository.isCloudAuthAvailable
     val isVoiceSpeaking: StateFlow<Boolean> = voiceGuideManager.isSpeaking
     val isVoiceLoading: StateFlow<Boolean> = voiceGuideManager.isLoadingAudio
@@ -193,6 +201,10 @@ class ProfileViewModel(
         _authMessage.value = "Oturum kapatıldı."
     }
 
+    fun setThemeMode(mode: ThemeMode) {
+        themePreferenceManager.setThemeMode(mode)
+    }
+
     fun setAutoPriceSync(enabled: Boolean) {
         recipeRepository.setAutoPriceSyncEnabled(enabled)
     }
@@ -303,7 +315,9 @@ class ProfileViewModel(
             recipeRepository: RecipeRepository,
             commentRepository: CommentRepository,
             ai33VoiceClient: Ai33VoiceClient,
-            voiceGuideManager: VoiceGuideManager
+            voiceGuideManager: VoiceGuideManager,
+            themePreferenceManager: ThemePreferenceManager,
+            shoppingListRepository: ShoppingListRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -312,7 +326,9 @@ class ProfileViewModel(
                     recipeRepository = recipeRepository,
                     commentRepository = commentRepository,
                     ai33VoiceClient = ai33VoiceClient,
-                    voiceGuideManager = voiceGuideManager
+                    voiceGuideManager = voiceGuideManager,
+                    themePreferenceManager = themePreferenceManager,
+                    shoppingListRepository = shoppingListRepository
                 ) as T
         }
     }

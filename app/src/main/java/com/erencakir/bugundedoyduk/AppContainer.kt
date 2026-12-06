@@ -12,8 +12,10 @@ import com.erencakir.bugundedoyduk.data.remote.DisabledCommunityDataSource
 import com.erencakir.bugundedoyduk.data.remote.FirestoreCommunityDataSource
 import com.erencakir.bugundedoyduk.data.repository.CommentRepository
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
+import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
 import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
 import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
+import com.erencakir.bugundedoyduk.ui.theme.ThemePreferenceManager
 import com.google.firebase.FirebaseApp
 
 class AppContainer(context: Context) {
@@ -21,6 +23,17 @@ class AppContainer(context: Context) {
     val database: AppDatabase by lazy { AppDatabase.getInstance(appContext) }
     val connectivityObserver: ConnectivityObserver by lazy { ConnectivityObserver(appContext) }
     val priceSource: PriceSource by lazy { LocalPriceSource(appContext, database.priceDao()) }
+
+    val themePreferenceManager: ThemePreferenceManager by lazy {
+        ThemePreferenceManager(appContext)
+    }
+
+    val shoppingListRepository: ShoppingListRepository by lazy {
+        ShoppingListRepository(
+            dao = database.shoppingListDao(),
+            priceSource = priceSource
+        )
+    }
 
     val authRepository: AuthRepository by lazy {
         AuthRepository(

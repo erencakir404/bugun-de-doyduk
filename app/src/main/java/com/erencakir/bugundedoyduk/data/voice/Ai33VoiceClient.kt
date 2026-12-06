@@ -104,8 +104,8 @@ class Ai33VoiceClient(context: Context) {
         val savedVoiceId = prefs.getString(KEY_VOICE_ID, null)
         val hasSavedCustom = !savedKey.isNullOrBlank() && !savedVoiceId.isNullOrBlank()
 
-        val resolvedKey = if (hasSavedCustom) savedKey!! else defaultKey
-        val resolvedVoiceId = if (hasSavedCustom) savedVoiceId!! else defaultVoiceId
+        val resolvedKey = savedKey?.takeIf { hasSavedCustom } ?: defaultKey
+        val resolvedVoiceId = savedVoiceId?.takeIf { hasSavedCustom } ?: defaultVoiceId
         val resolvedVoiceName = if (hasSavedCustom) {
             prefs.getString(KEY_VOICE_NAME, "").orEmpty()
         } else {

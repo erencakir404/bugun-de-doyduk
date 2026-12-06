@@ -58,10 +58,10 @@ fun SplashScreen(
             .background(
                 Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFF05070B),
-                        Color(0xFF0A1224),
-                        Color(0xFF132C55),
-                        Color(0xFF21518A)
+                        Color(0xFF142D22),
+                        Color(0xFF1D3E30),
+                        Color(0xFF234B3B),
+                        Color(0xFF2F634E)
                     )
                 )
             ),

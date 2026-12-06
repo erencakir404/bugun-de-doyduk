@@ -2,12 +2,12 @@
 <resources>
     <string name="app_name">Bugün de Doyduk</string>
     <string name="splash_tagline">KYK dostu, bütçe dostu, pratik tarifler</string>
-    <string name="nav_recipes">Tarifler</string>
-    <string name="nav_community">Topluluk</string>
+    <string name="nav_recipes">Ana Sayfa</string>
+    <string name="nav_community">Keşfet</string>
     <string name="nav_share">Paylaş</string>
     <string name="nav_favorites">Favoriler</string>
     <string name="nav_profile">Profil</string>
-    <string name="search_hint">Tarif, tatlı veya malzeme ara…</string>
+    <string name="search_hint">Tarif, malzeme veya yemek ara…</string>
     <string name="filter_all">Hepsi</string>
     <string name="filter_no_cook">Pişirmesiz</string>
     <string name="filter_kettle">Kettle</string>

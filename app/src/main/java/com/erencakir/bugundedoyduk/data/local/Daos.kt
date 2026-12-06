@@ -117,3 +117,27 @@ interface CommentDao {
         insertAll(comments)
     }
 }
+
+@Dao
+interface ShoppingListDao {
+    @Query("SELECT * FROM shopping_list_items ORDER BY isChecked ASC, updatedAt DESC")
+    fun observeAll(): Flow<List<ShoppingListItemEntity>>
+
+    @Query("SELECT COUNT(*) FROM shopping_list_items WHERE isChecked = 0")
+    fun observeUncheckedCount(): Flow<Int>
+
+    @Query("SELECT * FROM shopping_list_items WHERE normalizedKey = :key LIMIT 1")
+    suspend fun findByKey(key: String): ShoppingListItemEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: ShoppingListItemEntity)
+
+    @Query("UPDATE shopping_list_items SET isChecked = :checked WHERE normalizedKey = :key")
+    suspend fun setChecked(key: String, checked: Boolean)
+
+    @Query("DELETE FROM shopping_list_items WHERE normalizedKey = :key")
+    suspend fun deleteByKey(key: String)
+
+    @Query("DELETE FROM shopping_list_items")
+    suspend fun clearAll()
+}

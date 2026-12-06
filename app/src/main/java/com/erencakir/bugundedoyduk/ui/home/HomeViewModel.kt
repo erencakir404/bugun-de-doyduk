@@ -3,9 +3,11 @@ package com.erencakir.bugundedoyduk.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.erencakir.bugundedoyduk.data.auth.AuthRepository
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
+import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
 import com.erencakir.bugundedoyduk.domain.RecipeFilter
 import com.erencakir.bugundedoyduk.domain.RecipeFilterCriteria
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
@@ -19,24 +21,59 @@ import kotlinx.coroutines.launch
 
 data class HomeUiState(
     val recipes: List<RecipeWithCost> = emptyList(),
+    val forYouRecipes: List<RecipeWithCost> = emptyList(),
+    val cheapestRecipes: List<RecipeWithCost> = emptyList(),
+    val communityRecipes: List<RecipeWithCost> = emptyList(),
     val totalCatalogCount: Int = 0,
+    val shoppingCount: Int = 0,
+    val userInitials: String? = null,
+    val userDisplayName: String? = null,
     val criteria: RecipeFilterCriteria = RecipeFilterCriteria(),
     val isLoading: Boolean = true
 )
 
 class HomeViewModel(
-    private val repository: RecipeRepository
+    private val repository: RecipeRepository,
+    private val shoppingListRepository: ShoppingListRepository,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     private val criteriaFlow = MutableStateFlow(RecipeFilterCriteria())
 
-    val uiState: StateFlow<HomeUiState> = combine(
+    private val catalogAndCommunityFlow = combine(
         repository.observeCatalogRecipes(),
+        repository.observeCommunityRecipes(),
         criteriaFlow
-    ) { allRecipes, criteria ->
+    ) { allRecipes, community, criteria ->
+        Triple(allRecipes, community, criteria)
+    }
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        catalogAndCommunityFlow,
+        shoppingListRepository.observeUncheckedCount(),
+        authRepository.currentUser
+    ) { (allRecipes, community, criteria), shoppingCount, user ->
+        val filtered = RecipeFilter.apply(allRecipes, criteria)
+        val cheapest = allRecipes
+            .sortedBy { it.cost.marketTotals.cheapestSingleCheckoutTotalTl }
+            .take(8)
+        val forYou = allRecipes
+            .sortedWith(
+                compareByDescending<RecipeWithCost> { it.isFavorite }
+                    .thenByDescending { it.recipe.proteinGrams }
+                    .thenBy { it.recipe.prepMinutes }
+            )
+            .take(8)
+
         HomeUiState(
-            recipes = RecipeFilter.apply(allRecipes, criteria),
+            recipes = filtered,
+            forYouRecipes = forYou,
+            cheapestRecipes = cheapest,
+            communityRecipes = community.take(6),
             totalCatalogCount = allRecipes.size,
+            shoppingCount = shoppingCount,
+            userInitials = user?.initials,
+            userDisplayName = user?.displayName,
             criteria = criteria,
             isLoading = false
         )
@@ -87,11 +124,19 @@ class HomeViewModel(
     }
 
     companion object {
-        fun factory(repository: RecipeRepository): ViewModelProvider.Factory =
+        fun factory(
+            repository: RecipeRepository,
+            shoppingListRepository: ShoppingListRepository,
+            authRepository: AuthRepository
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    HomeViewModel(repository) as T
+                    HomeViewModel(
+                        repository = repository,
+                        shoppingListRepository = shoppingListRepository,
+                        authRepository = authRepository
+                    ) as T
             }
     }
 }

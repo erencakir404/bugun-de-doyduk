@@ -1,13 +1,16 @@
 package com.erencakir.bugundedoyduk.ui.navigation
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -16,15 +19,19 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -38,11 +45,12 @@ import androidx.navigation.navArgument
 import com.erencakir.bugundedoyduk.AppContainer
 import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
-import com.erencakir.bugundedoyduk.ui.community.CommunityScreen
-import com.erencakir.bugundedoyduk.ui.community.CommunityViewModel
 import com.erencakir.bugundedoyduk.ui.detail.DetailScreen
 import com.erencakir.bugundedoyduk.ui.detail.DetailViewModel
 import com.erencakir.bugundedoyduk.ui.detail.GuidedCookingSheet
+import com.erencakir.bugundedoyduk.ui.discover.DiscoverScreen
+import com.erencakir.bugundedoyduk.ui.discover.DiscoverTab
+import com.erencakir.bugundedoyduk.ui.discover.DiscoverViewModel
 import com.erencakir.bugundedoyduk.ui.favorites.FavoritesScreen
 import com.erencakir.bugundedoyduk.ui.favorites.FavoritesViewModel
 import com.erencakir.bugundedoyduk.ui.home.HomeScreen
@@ -56,7 +64,7 @@ import com.erencakir.bugundedoyduk.ui.splash.SplashScreen
 object Routes {
     const val SPLASH = "splash"
     const val HOME = "home"
-    const val COMMUNITY = "community"
+    const val DISCOVER = "discover"
     const val SHARE = "share"
     const val FAVORITES = "favorites"
     const val PROFILE = "profile"
@@ -67,13 +75,14 @@ object Routes {
 data class BottomNavItem(
     val route: String,
     val labelRes: Int,
-    val icon: ImageVector
+    val icon: ImageVector,
+    val isPrimaryAction: Boolean = false
 )
 
 val bottomNavItems = listOf(
-    BottomNavItem(Routes.HOME, R.string.nav_recipes, Icons.AutoMirrored.Rounded.MenuBook),
-    BottomNavItem(Routes.COMMUNITY, R.string.nav_community, Icons.Rounded.Groups),
-    BottomNavItem(Routes.SHARE, R.string.nav_share, Icons.Rounded.AddCircle),
+    BottomNavItem(Routes.HOME, R.string.nav_recipes, Icons.Rounded.Home),
+    BottomNavItem(Routes.DISCOVER, R.string.nav_community, Icons.Rounded.Explore),
+    BottomNavItem(Routes.SHARE, R.string.nav_share, Icons.Rounded.Add, isPrimaryAction = true),
     BottomNavItem(Routes.FAVORITES, R.string.nav_favorites, Icons.Rounded.Favorite),
     BottomNavItem(Routes.PROFILE, R.string.nav_profile, Icons.Rounded.Person)
 )
@@ -85,6 +94,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = bottomNavItems.any { it.route == currentRoute }
     var quickGuideItem by remember { mutableStateOf<RecipeWithCost?>(null) }
+    var requestedDiscoverTab by remember { mutableStateOf<DiscoverTab?>(null) }
 
     fun navigateToTab(route: String) {
         navController.navigate(route) {
@@ -94,6 +104,11 @@ fun BugundeDoydukRoot(container: AppContainer) {
             launchSingleTop = true
             restoreState = true
         }
+    }
+
+    fun openDiscover(tab: DiscoverTab) {
+        requestedDiscoverTab = tab
+        navigateToTab(Routes.DISCOVER)
     }
 
     Scaffold(
@@ -107,7 +122,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         tonalElevation = 0.dp
                     ) {
                         val currentDestination = backStackEntry?.destination
@@ -117,21 +132,52 @@ fun BugundeDoydukRoot(container: AppContainer) {
                                 selected = selected,
                                 onClick = { navigateToTab(item.route) },
                                 icon = {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = stringResource(item.labelRes)
-                                    )
+                                    if (item.isPrimaryAction) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.secondary
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
+                                            modifier = Modifier.size(38.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = item.icon,
+                                                    contentDescription = stringResource(item.labelRes),
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(22.dp)
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Icon(
+                                            imageVector = item.icon,
+                                            contentDescription = stringResource(item.labelRes)
+                                        )
+                                    }
                                 },
                                 label = {
                                     Text(
                                         text = stringResource(item.labelRes),
-                                        style = MaterialTheme.typography.labelSmall
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected || item.isPrimaryAction) {
+                                            FontWeight.Bold
+                                        } else {
+                                            FontWeight.Medium
+                                        },
+                                        maxLines = 1
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = MaterialTheme.colorScheme.primary,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    indicatorColor = if (item.isPrimaryAction) {
+                                        Color.Transparent
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    },
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -157,24 +203,37 @@ fun BugundeDoydukRoot(container: AppContainer) {
                 )
             }
             composable(Routes.HOME) {
-                val homeVm: HomeViewModel = viewModel(factory = HomeViewModel.factory(container.recipeRepository))
+                val homeVm: HomeViewModel = viewModel(
+                    factory = HomeViewModel.factory(
+                        repository = container.recipeRepository,
+                        shoppingListRepository = container.shoppingListRepository,
+                        authRepository = container.authRepository
+                    )
+                )
                 HomeScreen(
                     viewModel = homeVm,
                     onRecipeClick = { id -> navController.navigate(Routes.detailRoute(id)) },
-                    onQuickGuideClick = { item -> quickGuideItem = item }
+                    onQuickGuideClick = { item -> quickGuideItem = item },
+                    onOpenShoppingList = { openDiscover(DiscoverTab.SHOPPING) },
+                    onOpenDiscover = { openDiscover(DiscoverTab.PANTRY) },
+                    onOpenProfile = { navigateToTab(Routes.PROFILE) }
                 )
             }
-            composable(Routes.COMMUNITY) {
-                val communityVm: CommunityViewModel = viewModel(
-                    factory = CommunityViewModel.factory(
-                        container.recipeRepository,
-                        container.connectivityObserver
+            composable(Routes.DISCOVER) {
+                val discoverVm: DiscoverViewModel = viewModel(
+                    factory = DiscoverViewModel.factory(
+                        recipeRepository = container.recipeRepository,
+                        shoppingListRepository = container.shoppingListRepository,
+                        connectivityObserver = container.connectivityObserver
                     )
                 )
-                CommunityScreen(
-                    viewModel = communityVm,
+                DiscoverScreen(
+                    viewModel = discoverVm,
+                    requestedTab = requestedDiscoverTab,
+                    onRequestedTabConsumed = { requestedDiscoverTab = null },
                     onRecipeClick = { id -> navController.navigate(Routes.detailRoute(id)) },
-                    onQuickGuideClick = { item -> quickGuideItem = item }
+                    onQuickGuideClick = { item -> quickGuideItem = item },
+                    onShareClick = { navigateToTab(Routes.SHARE) }
                 )
             }
             composable(Routes.SHARE) {
@@ -188,7 +247,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
                 ShareScreen(
                     viewModel = shareVm,
                     voiceGuideManager = container.voiceGuideManager,
-                    onSharedSuccessfully = { navigateToTab(Routes.COMMUNITY) },
+                    onSharedSuccessfully = { openDiscover(DiscoverTab.COMMUNITY) },
                     onNavigateToProfile = { navigateToTab(Routes.PROFILE) }
                 )
             }
@@ -209,13 +268,16 @@ fun BugundeDoydukRoot(container: AppContainer) {
                         recipeRepository = container.recipeRepository,
                         commentRepository = container.commentRepository,
                         ai33VoiceClient = container.ai33VoiceClient,
-                        voiceGuideManager = container.voiceGuideManager
+                        voiceGuideManager = container.voiceGuideManager,
+                        themePreferenceManager = container.themePreferenceManager,
+                        shoppingListRepository = container.shoppingListRepository
                     )
                 )
                 ProfileScreen(
                     viewModel = profileVm,
                     onRecipeClick = { id -> navController.navigate(Routes.detailRoute(id)) },
-                    onQuickGuideClick = { item -> quickGuideItem = item }
+                    onQuickGuideClick = { item -> quickGuideItem = item },
+                    onOpenShoppingList = { openDiscover(DiscoverTab.SHOPPING) }
                 )
             }
             composable(
@@ -228,7 +290,8 @@ fun BugundeDoydukRoot(container: AppContainer) {
                         recipeId = recipeId,
                         repository = container.recipeRepository,
                         commentRepository = container.commentRepository,
-                        authRepository = container.authRepository
+                        authRepository = container.authRepository,
+                        shoppingListRepository = container.shoppingListRepository
                     )
                 )
                 DetailScreen(

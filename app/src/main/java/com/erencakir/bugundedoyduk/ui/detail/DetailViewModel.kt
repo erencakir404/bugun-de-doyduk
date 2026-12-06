@@ -7,15 +7,20 @@ import com.erencakir.bugundedoyduk.data.auth.AuthRepository
 import com.erencakir.bugundedoyduk.data.model.MarketOption
 import com.erencakir.bugundedoyduk.data.model.RecipeComment
 import com.erencakir.bugundedoyduk.data.model.UserProfile
+import com.erencakir.bugundedoyduk.data.price.PriceAutoSyncState
 import com.erencakir.bugundedoyduk.data.price.PriceSyncResult
 import com.erencakir.bugundedoyduk.data.repository.CommentRepository
 import com.erencakir.bugundedoyduk.data.repository.CommentSubmitResult
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
+import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
+import com.erencakir.bugundedoyduk.domain.CostCalculator
+import com.erencakir.bugundedoyduk.domain.RecipeTools
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -23,15 +28,33 @@ class DetailViewModel(
     private val recipeId: String,
     private val repository: RecipeRepository,
     private val commentRepository: CommentRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val shoppingListRepository: ShoppingListRepository
 ) : ViewModel() {
 
-    val recipeState: StateFlow<RecipeWithCost?> = repository.observeRecipeDetail(recipeId)
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = null
-        )
+    private val _selectedPortions = MutableStateFlow<Int?>(null)
+
+    val recipeState: StateFlow<RecipeWithCost?> = combine(
+        repository.observeRecipeDetail(recipeId),
+        repository.observePrices(),
+        _selectedPortions
+    ) { baseDetail, prices, customPortions ->
+        if (baseDetail == null) return@combine null
+        val target = customPortions ?: baseDetail.recipe.portions
+        if (target == baseDetail.recipe.portions) {
+            baseDetail
+        } else {
+            val scaled = RecipeTools.scaleRecipeForPortions(baseDetail.recipe, target)
+            baseDetail.copy(
+                recipe = scaled,
+                cost = CostCalculator.calculate(scaled, prices)
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null
+    )
 
     val comments: StateFlow<List<RecipeComment>> = commentRepository.observeComments(recipeId)
         .stateIn(
@@ -41,6 +64,7 @@ class DetailViewModel(
         )
 
     val currentUser: StateFlow<UserProfile?> = authRepository.currentUser
+    val priceSyncState: StateFlow<PriceAutoSyncState> = repository.priceSyncState
 
     private val _selectedMarket = MutableStateFlow(MarketOption.EN_UCUZ)
     val selectedMarket: StateFlow<MarketOption> = _selectedMarket.asStateFlow()
@@ -50,6 +74,9 @@ class DetailViewModel(
 
     private val _priceSyncMessage = MutableStateFlow<String?>(null)
     val priceSyncMessage: StateFlow<String?> = _priceSyncMessage.asStateFlow()
+
+    private val _shoppingFeedback = MutableStateFlow<String?>(null)
+    val shoppingFeedback: StateFlow<String?> = _shoppingFeedback.asStateFlow()
 
     private val _isSubmittingComment = MutableStateFlow(false)
     val isSubmittingComment: StateFlow<Boolean> = _isSubmittingComment.asStateFlow()
@@ -67,10 +94,23 @@ class DetailViewModel(
         _selectedMarket.value = market
     }
 
+    fun onAdjustPortions(delta: Int) {
+        val current = recipeState.value?.recipe?.portions ?: 1
+        _selectedPortions.value = (current + delta).coerceIn(1, 12)
+    }
+
     fun onToggleFavorite() {
         val current = recipeState.value ?: return
         viewModelScope.launch {
             repository.toggleFavorite(recipeId, current.isFavorite)
+        }
+    }
+
+    fun onAddToShoppingList() {
+        val current = recipeState.value?.recipe ?: return
+        viewModelScope.launch {
+            val count = shoppingListRepository.addRecipeIngredients(current)
+            _shoppingFeedback.value = "$count malzeme (${current.portions} porsiyon) Alışveriş Listene eklendi!"
         }
     }
 
@@ -129,12 +169,19 @@ class DetailViewModel(
             recipeId: String,
             repository: RecipeRepository,
             commentRepository: CommentRepository,
-            authRepository: AuthRepository
+            authRepository: AuthRepository,
+            shoppingListRepository: ShoppingListRepository
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    DetailViewModel(recipeId, repository, commentRepository, authRepository) as T
+                    DetailViewModel(
+                        recipeId = recipeId,
+                        repository = repository,
+                        commentRepository = commentRepository,
+                        authRepository = authRepository,
+                        shoppingListRepository = shoppingListRepository
+                    ) as T
             }
     }
 }

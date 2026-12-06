@@ -103,6 +103,17 @@ data class RecipeCommentEntity(
     val createdAt: Long
 )
 
+@Entity(tableName = "shopping_list_items")
+data class ShoppingListItemEntity(
+    @PrimaryKey val normalizedKey: String,
+    val name: String,
+    val amount: Double,
+    val unit: String,
+    val isChecked: Boolean = false,
+    val sourceRecipeTitle: String = "",
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
 private val localJson = Json { ignoreUnknownKeys = true }
 
 fun RecipeEntity.toDomain(): Recipe {

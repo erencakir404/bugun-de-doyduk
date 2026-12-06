@@ -3,6 +3,7 @@ package com.erencakir.bugundedoyduk.data.voice
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.erencakir.bugundedoyduk.domain.RecipeNarrator
@@ -11,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,14 +31,25 @@ class VoiceGuideManager(
     private var ttsReady = false
     private var pendingSpeakText: String? = null
     private var pendingOnComplete: (() -> Unit)? = null
+    private var lastSpokenText: String? = null
     private var mediaPlayer: MediaPlayer? = null
     private var activeJob: Job? = null
+    private var progressJob: Job? = null
 
     private val _isSpeaking = MutableStateFlow(false)
     val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
 
+    private val _isPaused = MutableStateFlow(false)
+    val isPaused: StateFlow<Boolean> = _isPaused.asStateFlow()
+
     private val _isLoadingAudio = MutableStateFlow(false)
     val isLoadingAudio: StateFlow<Boolean> = _isLoadingAudio.asStateFlow()
+
+    private val _positionMs = MutableStateFlow(0)
+    val positionMs: StateFlow<Int> = _positionMs.asStateFlow()
+
+    private val _durationMs = MutableStateFlow(0)
+    val durationMs: StateFlow<Int> = _durationMs.asStateFlow()
 
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
@@ -50,10 +63,12 @@ class VoiceGuideManager(
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         _isSpeaking.value = true
+                        _isPaused.value = false
                     }
 
                     override fun onDone(utteranceId: String?) {
                         _isSpeaking.value = false
+                        _isPaused.value = false
                         val cb = pendingOnComplete
                         pendingOnComplete = null
                         if (cb != null) {
@@ -64,6 +79,7 @@ class VoiceGuideManager(
                     @Deprecated("Deprecated in Android API")
                     override fun onError(utteranceId: String?) {
                         _isSpeaking.value = false
+                        _isPaused.value = false
                     }
                 })
                 val queued = pendingSpeakText
@@ -77,10 +93,21 @@ class VoiceGuideManager(
         }
     }
 
-    fun speak(text: String, forceAi33: Boolean = false, onComplete: (() -> Unit)? = null) {
+    fun speak(
+        text: String,
+        forceAi33: Boolean = false,
+        speedOverride: Float? = null,
+        onComplete: (() -> Unit)? = null
+    ) {
         stop()
         val fluentText = RecipeNarrator.prepareForNaturalTurkishSpeech(text)
-        val settings = ai33Client.settings.value
+        lastSpokenText = fluentText
+        val baseSettings = ai33Client.settings.value
+        val settings = if (speedOverride != null) {
+            baseSettings.copy(ai33Speed = speedOverride.coerceIn(0.5f, 1.5f), ttsRate = speedOverride.coerceIn(0.6f, 1.5f))
+        } else {
+            baseSettings
+        }
         val shouldUseAi33 = (forceAi33 || settings.useAi33) && settings.isAi33Configured
 
         if (shouldUseAi33) {
@@ -91,7 +118,7 @@ class VoiceGuideManager(
                     is Ai33AudioResult.Success -> {
                         _isLoadingAudio.value = false
                         _statusMessage.value = if (result.fromCache) {
-                            "AI33 seçili ses (önbellekten)"
+                            "AI33 seçili ses • önbellekten"
                         } else {
                             "AI33 seçili ses oynatılıyor"
                         }
@@ -100,13 +127,46 @@ class VoiceGuideManager(
                     is Ai33AudioResult.Error -> {
                         _isLoadingAudio.value = false
                         _statusMessage.value = "${result.message} • Cihaz sesine geçildi."
-                        speakWithDeviceTts(fluentText, onComplete)
+                        speakWithDeviceTts(fluentText, onComplete, settings.ttsRate)
                     }
                 }
             }
         } else {
             _statusMessage.value = null
-            speakWithDeviceTts(fluentText, onComplete)
+            speakWithDeviceTts(fluentText, onComplete, settings.ttsRate)
+        }
+    }
+
+    fun togglePauseResume(onReplayNeeded: () -> Unit) {
+        val player = mediaPlayer
+        if (player != null) {
+            if (player.isPlaying) {
+                runCatching { player.pause() }
+                _isSpeaking.value = false
+                _isPaused.value = true
+            } else {
+                runCatching { player.start() }
+                _isSpeaking.value = true
+                _isPaused.value = false
+                startProgressTicker()
+            }
+        } else if (_isSpeaking.value) {
+            stop()
+        } else {
+            onReplayNeeded()
+        }
+    }
+
+    fun seekBy(deltaMs: Int) {
+        val player = mediaPlayer
+        if (player != null) {
+            val dur = runCatching { player.duration }.getOrDefault(0)
+            val cur = runCatching { player.currentPosition }.getOrDefault(0)
+            val next = (cur + deltaMs).coerceIn(0, dur.coerceAtLeast(0))
+            runCatching { player.seekTo(next) }
+            _positionMs.value = next
+        } else if (deltaMs < 0 && lastSpokenText != null) {
+            speak(lastSpokenText!!)
         }
     }
 
@@ -125,6 +185,7 @@ class VoiceGuideManager(
         try {
             releasePlayer()
             val player = MediaPlayer().apply {
+                setWakeMode(appContext, PowerManager.PARTIAL_WAKE_LOCK)
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -132,17 +193,25 @@ class VoiceGuideManager(
                         .build()
                 )
                 setDataSource(file.absolutePath)
-                setOnPreparedListener {
+                setOnPreparedListener { mp ->
+                    _durationMs.value = mp.duration.coerceAtLeast(0)
+                    _positionMs.value = 0
                     _isSpeaking.value = true
-                    it.start()
+                    _isPaused.value = false
+                    mp.start()
+                    startProgressTicker()
                 }
                 setOnCompletionListener {
                     _isSpeaking.value = false
+                    _isPaused.value = false
+                    _positionMs.value = _durationMs.value
+                    stopProgressTicker()
                     releasePlayer()
                     onComplete?.invoke()
                 }
                 setOnErrorListener { _, _, _ ->
                     _isSpeaking.value = false
+                    _isPaused.value = false
                     _statusMessage.value = "Ses dosyası oynatılamadı."
                     releasePlayer()
                     true
@@ -156,7 +225,23 @@ class VoiceGuideManager(
         }
     }
 
-    private fun speakWithDeviceTts(text: String, onComplete: (() -> Unit)?) {
+    private fun startProgressTicker() {
+        stopProgressTicker()
+        progressJob = scope.launch {
+            while (mediaPlayer != null && _isSpeaking.value) {
+                val mp = mediaPlayer ?: break
+                _positionMs.value = runCatching { mp.currentPosition }.getOrDefault(0)
+                delay(250L)
+            }
+        }
+    }
+
+    private fun stopProgressTicker() {
+        progressJob?.cancel()
+        progressJob = null
+    }
+
+    private fun speakWithDeviceTts(text: String, onComplete: (() -> Unit)?, rateOverride: Float? = null) {
         ensureTtsInitialized()
         pendingOnComplete = onComplete
         if (!ttsReady) {
@@ -164,32 +249,36 @@ class VoiceGuideManager(
             return
         }
         val settings = ai33Client.settings.value
-        tts?.setSpeechRate(settings.ttsRate)
+        tts?.setSpeechRate(rateOverride ?: settings.ttsRate)
         tts?.setPitch(settings.ttsPitch)
         tts?.language = TurkishText.LOCALE
         val utteranceId = UUID.randomUUID().toString()
+        _durationMs.value = 0
+        _positionMs.value = 0
         _isSpeaking.value = true
+        _isPaused.value = false
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
     }
 
     fun stop() {
         activeJob?.cancel()
         activeJob = null
+        stopProgressTicker()
         pendingSpeakText = null
         pendingOnComplete = null
         _isLoadingAudio.value = false
         _isSpeaking.value = false
+        _isPaused.value = false
+        _positionMs.value = 0
+        _durationMs.value = 0
         runCatching { tts?.stop() }
         releasePlayer()
     }
 
     private fun releasePlayer() {
-        runCatching {
-            mediaPlayer?.stop()
-        }
-        runCatching {
-            mediaPlayer?.release()
-        }
+        stopProgressTicker()
+        runCatching { mediaPlayer?.stop() }
+        runCatching { mediaPlayer?.release() }
         mediaPlayer = null
     }
 }

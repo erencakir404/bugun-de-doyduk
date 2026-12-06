@@ -46,6 +46,8 @@ class RecipeRepository(
     suspend fun refreshMarketPrices(): PriceSyncResult =
         priceSource.refreshFromRemote(force = true)
 
+    fun observePrices() = priceSource.observePrices()
+
     fun observeCatalogRecipes(): Flow<List<RecipeWithCost>> =
         observeRecipesBySource(RecipeSource.SEED)
 
