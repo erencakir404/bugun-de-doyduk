@@ -25,9 +25,9 @@ flowchart TD
     REPO --> PRICE
 ```
 
-## 1.1 Kişisel Kısıtın Mimariye Etkisi (Eller Serbest Sesli Komut)
+## 1.1 Kişisel Kısıtın Mimariye Etkisi (4. Hafta — Eller Serbest Sesli Komut)
 
-Eğitmen tarafından verilen *"yemek yaparken telefona dokunamama — sesle adım ilerletme, tekrarlama ve malzemeleri okutma"* kısıtı mimariyi iki temel noktada şekillendirmiştir:
+Eğitmen tarafından 4. haftada atanan *"yemek yaparken telefona dokunamama — sesle adım ilerletme, tekrarlama ve malzemeleri okutma"* kısıtı mimariyi üç temel noktada şekillendirmiştir:
 
 1. **Çift Yönlü Yankı Korumalı Ses Döngüsü:** Yalnızca çıktı veren TTS (`VoiceGuideManager`) yerine, `GuidedCookingSheet` içinde `isSpeaking || isLoadingAudio` durumunu gözlemleyen sürekli bir `HandsFreeVoiceListener` (`android.speech.SpeechRecognizer`) eklendi. Uygulama konuşurken mikrofon duraklatılır; okuma bittiğinde 500 ms sonra otomatik dinlemeye dönülür.
 2. **Test Edilebilir Saf Kotlin Komut Ayrıştırıcı:** Konuşma tanıma çıktıları doğrudan UI içinde `if/else` ile işlenmek yerine `domain/VoiceCommandParser.kt` sınıfına ayrıldı. Böylece Türkçe büyük/küçük harf, şapka/nokta ve ek varyasyonları (`"sonraki adım"`, `"tekrarla"`, `"malzemeleri oku"`, `"zamanlayıcıyı başlat"`) ile Android N-best aday önceliklendirmesi JVM birim testleriyle (`VoiceCommandParserUnitTest`) bağımsız olarak doğrulanabilir hâle getirildi.

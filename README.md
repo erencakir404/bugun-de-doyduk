@@ -6,7 +6,7 @@ KYK yurtlarında kalan üniversite öğrencileri için bütçe dostu, yurt kural
 
 Türkiye'deki KYK yurtlarında ikamet eden üniversite öğrencileri, sınırlı aylık bütçeleri ve yurt yemekhanesinin her öğün/saat erişilebilir olmaması nedeniyle sık sık aç kalmakta veya yetersiz beslenmektedir. Yurt odalarında ocak, tost makinesi, elektrikli ızgara ve rezistanslı cihazların yasak olması mevcut yemek tarifi uygulamalarındaki tariflerin çoğunu uygulanamaz hâle getirmektedir. Bugün de Doyduk, öğrencilerin yalnızca yurt şartlarına uygun ekipmanlarla (`Pişirmesiz`, `Kettle` veya `Ortak Mutfak Mikrodalgası`) düşük maliyetli ve besleyici (sporcular dâhil) öğünler hazırlayabilmesini, elleri doluyken bile tarifi **sesli komutlarla** yönetebilmesini ve tarif paylaşabilmesini amaçlar.
 
-## Kişisel Kısıt — Eller Serbest Sesli Komut (Hands-Free)
+## Kişisel Kısıt (4. Hafta) — Eller Serbest Sesli Komut (Hands-Free)
 
 > **Kısıt:** *"Yemek yaparken telefona dokunamıyorsun. Tarif rehberini sesinle yönet: 'sonraki adım' → sonraki adıma geçer, 'tekrarla' → adımı tekrar okur, 'malzemeleri oku' → listeyi sesli söyler. Uygulama artık sadece okumayacak, seni de dinleyecek."*
 

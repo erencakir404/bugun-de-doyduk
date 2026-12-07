@@ -4,12 +4,6 @@
 
 Türkiye'deki KYK yurtlarında kalan üniversite öğrencileri, kısıtlı bütçeleri ve yurt yemekhanesinin kısıtlı saatleri nedeniyle sık sık aç kalmakta veya dengesiz beslenmektedir. Yurt odalarında ocak, tost makinesi ve rezistanslı pişirme cihazlarının yasak olması, mevcut tarif uygulamalarındaki yemeklerin çoğunu yurt ortamında uygulanamaz hâle getirmektedir. Bugün de Doyduk, öğrencilerin yalnızca yurt kurallarına uygun ekipmanlarla (pişirmesiz, kettle veya ortak mutfak mikrodalgası) düşük maliyetli, besleyici öğünler hazırlamasını ve tarif paylaşmasını sağlar.
 
-## Kişisel Kısıt (Eğitmen Ataması — Eller Serbest Sesli Komut)
-
-> **Kısıt:** *"Yemek yaparken telefona dokunamıyorsun. Tarif rehberini sesinle yönet: 'sonraki adım' → sonraki adıma geçer, 'tekrarla' → adımı tekrar okur, 'malzemeleri oku' → listeyi sesli söyler. Uygulama artık sadece okumayacak, seni de dinleyecek."*
-
-Bu kısıt özellikle KYK odasında kısıtlı masa alanında yemek hazırlarken elleri ıslak, yağlı veya konserve/kase tutan tüm öğrenci personaları (Emir, Selin ve Mert) için doğrudan gerçek bir kullanım ihtiyacına karşılık verir. Tarif rehberi açıkken ekran kapanmadan (`keepScreenOn`) uygulamanın kullanıcıyı sürekli dinlemesi, kendi sesini dinlememesi için okuma sırasında mikrofonu duraklatması ve `"sonraki adım"`, `"tekrarla"`, `"malzemeleri oku"` gibi doğal Türkçe komutları algılaması kapsamın çekirdek parçası olarak planlanmış ve `v0.7.0` sürümünde çalışan hâle getirilmiştir.
-
 ## Hedef Kullanıcı Grubu
 
 - KYK yurtlarında ikamet eden, bütçesi kısıtlı lisans/önlisans öğrencileri
