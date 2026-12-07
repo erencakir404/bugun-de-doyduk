@@ -4,16 +4,19 @@
 
 ```mermaid
 flowchart TD
-    UI["UI Katmanı (Jetpack Compose + Material 3)<br/>Açılış • Tarifler • Detay • Topluluk • Paylaş • Favoriler • Profil"]
-    VM["ViewModel Katmanı (StateFlow / UiState)<br/>HomeViewModel • DetailViewModel • CommunityViewModel • ShareViewModel • FavoritesViewModel"]
-    DOMAIN["Alan Mantığı (Saf Kotlin – Birim Testli)<br/>CostCalculator • RecipeFilter • RecipeValidator"]
+    UI["UI Katmanı (Jetpack Compose + Material 3)<br/>Ana Sayfa • Keşfet • Detay • Sesli Stüdyo • Paylaş • Favoriler • Alışveriş • Profil"]
+    VM["ViewModel Katmanı (StateFlow / UiState)<br/>HomeViewModel • DiscoverViewModel • DetailViewModel • ShareViewModel • FavoritesViewModel"]
+    DOMAIN["Alan Mantığı (Saf Kotlin – 28 Birim Testi)<br/>CostCalculator • RecipeFilter • RecipeValidator • RecipeNarrator • VoiceCommandParser"]
+    VOICE["Eller Serbest Ses Katmanı (Kişisel Kısıt)<br/>HandsFreeVoiceListener (SpeechRecognizer) • VoiceGuideManager (AI33 + Android TTS)"]
     REPO["Repository Katmanı<br/>RecipeRepository (Tek Doğruluk Kaynağı)"]
-    LOCAL["Yerel Veritabanı (Room / SQLite)<br/>RecipeEntity • FavoriteEntity • IngredientPriceEntity"]
+    LOCAL["Yerel Veritabanı (Room v6 / SQLite)<br/>RecipeEntity • FavoriteEntity • IngredientPriceEntity • ShoppingItemEntity • UserProfileEntity"]
     REMOTE["Uzak Veri Kaynağı (CommunityRecipeDataSource)<br/>FirestoreCommunityDataSource (Auth + Firestore)<br/>DisabledCommunityDataSource (Fallback)"]
-    PRICE["Fiyat Kaynağı Arayüzü (PriceSource)<br/>LocalPriceSource (Aralık 2026 tahmini)<br/>Gelecekte: RemoteJsonPriceSource"]
+    PRICE["Fiyat Kaynağı Arayüzü (PriceSource)<br/>LocalPriceSource (7 Süpermarket + Uzak JSON Yenileme)"]
     NET["Ağ İzleyici<br/>ConnectivityObserver (ConnectivityManager)"]
 
     UI --> VM
+    UI --> VOICE
+    VOICE --> DOMAIN
     VM --> DOMAIN
     VM --> REPO
     VM --> NET
@@ -21,6 +24,14 @@ flowchart TD
     REPO --> REMOTE
     REPO --> PRICE
 ```
+
+## 1.1 Kişisel Kısıtın Mimariye Etkisi (Eller Serbest Sesli Komut)
+
+Eğitmen tarafından verilen *"yemek yaparken telefona dokunamama — sesle adım ilerletme, tekrarlama ve malzemeleri okutma"* kısıtı mimariyi iki temel noktada şekillendirmiştir:
+
+1. **Çift Yönlü Yankı Korumalı Ses Döngüsü:** Yalnızca çıktı veren TTS (`VoiceGuideManager`) yerine, `GuidedCookingSheet` içinde `isSpeaking || isLoadingAudio` durumunu gözlemleyen sürekli bir `HandsFreeVoiceListener` (`android.speech.SpeechRecognizer`) eklendi. Uygulama konuşurken mikrofon duraklatılır; okuma bittiğinde 500 ms sonra otomatik dinlemeye dönülür.
+2. **Test Edilebilir Saf Kotlin Komut Ayrıştırıcı:** Konuşma tanıma çıktıları doğrudan UI içinde `if/else` ile işlenmek yerine `domain/VoiceCommandParser.kt` sınıfına ayrıldı. Böylece Türkçe büyük/küçük harf, şapka/nokta ve ek varyasyonları (`"sonraki adım"`, `"tekrarla"`, `"malzemeleri oku"`, `"zamanlayıcıyı başlat"`) ile Android N-best aday önceliklendirmesi JVM birim testleriyle (`VoiceCommandParserUnitTest`) bağımsız olarak doğrulanabilir hâle getirildi.
+3. **Ekran Uyanıklığı ve İzin Görünürlüğü:** `AndroidManifest.xml` içine `RECORD_AUDIO`, `WAKE_LOCK` ve Android 11+ `<queries>` (`RecognitionService` / `TTS_SERVICE`) bildirimleri; `GuidedCookingSheet` içine ise `keepScreenOn = true` yaşam döngüsü koruması eklendi.
 
 ## 2. Üç Mimari Karşılaştırması ve Seçim Gerekçesi
 

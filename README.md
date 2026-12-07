@@ -1,36 +1,50 @@
-# Bugün de Doyduk
+# Bugün de Doyduk (`v0.7.0`, Build 6)
 
-KYK yurtlarında kalan üniversite öğrencileri için bütçe dostu, yurt kurallarına uygun (yasaklı pişirme cihazı gerektirmeyen) yemek tarifleri ve öğrenci tarif paylaşım uygulaması.
+KYK yurtlarında kalan üniversite öğrencileri için bütçe dostu, yurt kurallarına uygun (yasaklı pişirme cihazı gerektirmeyen), 7 süpermarket fiyat karşılaştırmalı ve **eller serbest sesli komutlu** yemek tarifi uygulaması.
 
 ## Problem Tanımı
 
-Türkiye'deki KYK yurtlarında ikamet eden üniversite öğrencileri, sınırlı aylık bütçeleri ve yurt yemekhanesinin her öğün/saat erişilebilir olmaması nedeniyle sık sık aç kalmakta veya yetersiz beslenmektedir. Yurt odalarında ocak, tost makinesi, elektrikli ızgara ve rezistanslı cihazların yasak olması mevcut yemek tarifi uygulamalarındaki tariflerin çoğunu uygulanamaz hâle getirmektedir. Bugün de Doyduk, öğrencilerin yalnızca yurt şartlarına uygun ekipmanlarla (`Pişirmesiz`, `Kettle` veya `Ortak Mutfak Mikrodalgası`) düşük maliyetli ve besleyici (sporcular dâhil) öğünler hazırlayabilmesini ve tarif paylaşabilmesini amaçlar.
+Türkiye'deki KYK yurtlarında ikamet eden üniversite öğrencileri, sınırlı aylık bütçeleri ve yurt yemekhanesinin her öğün/saat erişilebilir olmaması nedeniyle sık sık aç kalmakta veya yetersiz beslenmektedir. Yurt odalarında ocak, tost makinesi, elektrikli ızgara ve rezistanslı cihazların yasak olması mevcut yemek tarifi uygulamalarındaki tariflerin çoğunu uygulanamaz hâle getirmektedir. Bugün de Doyduk, öğrencilerin yalnızca yurt şartlarına uygun ekipmanlarla (`Pişirmesiz`, `Kettle` veya `Ortak Mutfak Mikrodalgası`) düşük maliyetli ve besleyici (sporcular dâhil) öğünler hazırlayabilmesini, elleri doluyken bile tarifi **sesli komutlarla** yönetebilmesini ve tarif paylaşabilmesini amaçlar.
+
+## Kişisel Kısıt — Eller Serbest Sesli Komut (Hands-Free)
+
+> **Kısıt:** *"Yemek yaparken telefona dokunamıyorsun. Tarif rehberini sesinle yönet: 'sonraki adım' → sonraki adıma geçer, 'tekrarla' → adımı tekrar okur, 'malzemeleri oku' → listeyi sesli söyler. Uygulama artık sadece okumayacak, seni de dinleyecek."*
+
+Uygulama içinde **Adım Adım Yazılı & Sesli Tarif Stüdyosu (`GuidedCookingSheet`)** bu kısıta göre uçtan uca tasarlanmıştır:
+
+- **Sürekli Dinleme ve Yankı Koruması (`HandsFreeVoiceListener`):** Android `SpeechRecognizer` motorunu ana iş parçacığında sürekli çalıştırır. Uygulama sesli okuma yaparken (`isSpeaking || isLoadingAudio`) mikrofonu otomatik askıya alır, kendi sesini komut sanmaz; okuma bittiğinde **500 ms** sonra otomatik yeniden dinlemeye geçer. Sessizlikte kendini kesintisiz yeniler ve ağ hatasında çevrimdışı tanımaya (`EXTRA_PREFER_OFFLINE`) düşer.
+- **Doğal Türkçe Komut Ayrıştırıcı (`VoiceCommandParser`):** Türkçe karakter ve ek toleranslı (`TurkishText.foldForSearch`), Android N-best aday destekli saf Kotlin ayrıştırıcı:
+  - `"sonraki adım"` / `"sonraki"` / `"devam et"` / `"geç"` → Sonraki adıma geçer ve sesli okur.
+  - `"tekrarla"` / `"tekrar oku"` / `"bir daha"` / `"anlamadım"` → Mevcut adımı baştan okur.
+  - `"malzemeleri oku"` / `"malzemeler"` / `"neler lazım"` → Mevcut adım sırasını kaybetmeden tüm malzemeleri ölçüsüyle (`RecipeNarrator.buildIngredientsAnnouncement`) sesli okur, ardından tekrar dinlemeye döner.
+  - Ek komutlar: `"önceki adım"`, `"durdur"` / `"bekle"`, `"oynat"`, `"zamanlayıcıyı başlat"`, `"dinlemeyi kapat"`.
+- **Dokunmasız Stüdyo Deneyimi:** Rehber açıkken ekran kilitlenmez (`keepScreenOn = true`), mikrofon izni verilmişse dinleme otomatik başlar; canlı `● DİNLİYOR` / `OKUYOR` durumu, ses düzeyine göre nabız atan mikrofon halkası ve anlık `Duyulan: "..."` önizlemesi gösterilir.
 
 ## Özellikler
 
-- **Yurt Dostu 20 Başlangıç Tarifi (Offline Hazır):** İlk açılışta yerel Room veritabanına yüklenen, ocak/tost makinesi/elektrikli ızgara gerektirmeyen 20 ekonomik KYK tarifi.
-- **Arama ve Çoklu Filtreleme:** Başlık, açıklama ve malzeme içinde Türkçe karakter duyarlı arama; `Pişirmesiz`, `Kettle`, `Mikrodalga`, `Sporcu (20g+ protein)` ve `≤ 50 ₺` filtre çipleri.
-- **Tahmini Maliyet Hesaplama (`PriceSource` + `CostCalculator`):** 42 temel market ürünü için Aralık 2026 tahmini fiyatlarıyla toplam ve porsiyon başına maliyet dökümü. Değiştirilebilir `PriceSource` arayüzü sayesinde ileride resmi veya harici JSON fiyat kaynağı üst katmanlar değişmeden bağlanabilir.
-- **Favoriler (Room):** Beğenilen tarifleri internetsiz erişim için cihazda saklama.
-- **Öğrenci Topluluğu ve Tarif Paylaşımı (Firebase + Room Önbellek):** Anonim kimlik doğrulama ve Firestore üzerinden yeni yurt tarifleri paylaşma, yasaklı cihaz/şema doğrulaması (`RecipeValidator` + `firestore.rules`), internet yokken kayıtlı topluluk tariflerini gösterme.
-- **Yurt Kuralları ve Fiyat Bilgilendirmesi:** Profil ekranında yasak cihazlar uyarısı ("Yurt kuralları yurda göre değişebilir") ve tahmini fiyat açıklaması.
+- **Yurt Dostu 42 Başlangıç Tarifi (Offline Hazır):** İlk açılışta yerel Room (v6) veritabanına yüklenen, ocak/tost makinesi/elektrikli ızgara gerektirmeyen 42 ekonomik KYK tarifi (yemek, kahvaltı, kek & tatlı, atıştırmalık) ve çevrimdışı yüksek çözünürlüklü yemek görselleri.
+- **Eller Serbest Sesli Tarif Stüdyosu (AI33 + Android TTS + SpeechRecognizer):** Doğal sesle adım adım okuma, karaoke kelime vurgusu, otomatik zamanlayıcı tespiti ve dokunmasız Türkçe sesli komut yönetimi.
+- **7 Süpermarket Karşılaştırması ve Kalori Hesabı (`PriceSource` + `CostCalculator`):** BİM, ŞOK, A101, Migros, Metro, Tarım Kredi ve Mugi için kasa tutarı + tarif payı karşılaştırması, kesin kalori dökümü ve WorkManager/uzak JSON destekli fiyat yenileme.
+- **Keşfet, Elimdeki Malzemeler ve Alışveriş Listesi:** Elindeki malzemelerle en yüksek uyumlu tarifleri bulma, bütçe kademeleri (`≤ 50 ₺` – `1.000 ₺`), ekipman/sporcu (`20g+ protein`) filtreleri ve porsiyona göre alışveriş listesi.
+- **Favoriler, Açık/Koyu Tema ve Öğrenci Topluluğu (Firebase + Room Önbellek):** Yerel Room önbelleği sayesinde internetsiz erişim, yasaklı cihaz/şema doğrulaması (`RecipeValidator` + `firestore.rules`) ve 28/28 geçen birim testi.
 
 ## Teknik Mimari
 
-- **Dil & Arayüz:** Kotlin, Jetpack Compose, Material 3, Navigation Compose
+- **Dil & Arayüz:** Kotlin, Jetpack Compose, Material 3, Navigation Compose, paketli `Plus Jakarta Sans` tipografisi
 - **Mimari:** MVVM (`ViewModel` + `StateFlow`), Repository, Manuel DI (`AppContainer`)
-- **Veri Katmanı:** Room (SQLite) + Firebase Auth (Anonim) & Cloud Firestore + `PriceSource` arayüzü
+- **Alan & Ses Katmanı (Birim Testli):** `CostCalculator`, `RecipeFilter`, `RecipeValidator`, `RecipeTools`, `RecipeNarrator`, `VoiceCommandParser` (28 birim testi) + `HandsFreeVoiceListener` & `VoiceGuideManager`
+- **Veri Katmanı:** Room v6 (SQLite, yıkıcı olmayan migrasyonlar) + Firebase Auth & Cloud Firestore + `PriceSource` + WorkManager
 - **Ağ İzleme:** `ConnectivityManager.NetworkCallback` tabanlı `ConnectivityObserver`
 - Ayrıntılı diyagram, 3 mimari karşılaştırması ve veri modeli: [docs/mimari.md](docs/mimari.md)
 
 ## Kurulum ve Çalıştırma
 
 ### 1. Temel Kurulum (Firebase Olmadan Offline Çalıştırma)
-Uygulama `google-services.json` olmadan da tamamen çalışır (temel 20 tarif, maliyet hesabı, filtreler ve favoriler internetsiz aktiftir; topluluk ekranı yapılandırma beklendiğini bildirir).
+Uygulama `google-services.json` olmadan da tamamen çalışır (42 tarif, 7 süpermarket maliyet hesabı, eller serbest sesli tarif stüdyosu, filtreler, alışveriş listesi ve favoriler internetsiz aktiftir).
 
-1. Android Studio ile `Bu Günde Doyduk` klasörünü açın (Gradle 9.9.3 wrapper ve JDK 17+ / Android Studio JBR kullanılır).
+1. Android Studio ile `Bu Günde Doyduk` klasörünü açın (Gradle wrapper ve JDK 17+ / Android Studio JBR kullanılır).
 2. `local.properties` dosyasının Android SDK yolunu gösterdiğinden emin olun (Android Studio otomatik oluşturur).
-3. Debug derleme ve birim testleri:
+3. Debug derleme ve birim testleri (28 test):
    ```powershell
    $env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"
    .\gradlew.bat testDebugUnitTest assembleDebug
