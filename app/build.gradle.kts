@@ -20,7 +20,7 @@ val keystoreProps = Properties().apply {
 val ai33PropsFile = rootProject.file("ai33.properties")
 val ai33Props = Properties().apply {
     if (ai33PropsFile.exists()) {
-        ai33PropsFile.inputStream().use { load(it) }
+        ai33PropsFile.reader(Charsets.UTF_8).use { load(it) }
     }
 }
 fun escapeBuildConfig(raw: String): String =

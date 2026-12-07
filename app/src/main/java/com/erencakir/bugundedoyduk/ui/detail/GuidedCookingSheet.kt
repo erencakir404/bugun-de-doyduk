@@ -401,10 +401,14 @@ fun GuidedCookingSheet(
     }
 
     val isHandsFreeWaitingOrListening = handsFreeEnabled && !(isSpeaking || isLoadingAudio)
+    val activeVoiceShortLabel = if (voiceSettings.useAi33 && voiceSettings.isAi33Configured) {
+        "AI33: ${voiceSettings.voiceName.ifBlank { "Fish" }}"
+    } else {
+        "Cihaz TTS"
+    }
     val voiceChipLabel = when {
         isHandsFreeWaitingOrListening -> "● Dinliyor..."
-        handsFreeEnabled && (isSpeaking || isLoadingAudio) -> "Okuyor..."
-        else -> "Türkçe Rehber"
+        else -> activeVoiceShortLabel
     }
 
     val displayElapsedClock = if (durationMs > 0) {

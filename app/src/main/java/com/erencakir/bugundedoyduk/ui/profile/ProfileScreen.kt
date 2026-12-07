@@ -400,12 +400,16 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Sesli Rehber Ayarları",
+                        text = "AI33 Fish Audio & Sesli Rehber",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Okuma hızı: ${String.format(TurkishText.LOCALE, "%.2f×", voiceSettings.ai33Speed)} • Adım adım Türkçe anlatım",
+                        text = if (voiceSettings.useAi33 && voiceSettings.isAi33Configured) {
+                            "AI33: ${voiceSettings.voiceName.ifBlank { "Fish Audio" }} • ${String.format(TurkishText.LOCALE, "%.2f×", voiceSettings.ai33Speed)}"
+                        } else {
+                            "Cihaz Türkçe TTS • ${String.format(TurkishText.LOCALE, "%.2f×", voiceSettings.ttsRate)}"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1170,8 +1174,32 @@ private fun VoiceGuideSettingsSheet(
     val voiceFeedback by viewModel.voiceFeedback.collectAsStateWithLifecycle()
     val isSpeaking by viewModel.isVoiceSpeaking.collectAsStateWithLifecycle()
     val isLoading by viewModel.isVoiceLoading.collectAsStateWithLifecycle()
+    val voiceBusy by viewModel.voiceBusy.collectAsStateWithLifecycle()
+    val remoteVoices by viewModel.remoteVoices.collectAsStateWithLifecycle()
+    val ai33Credits by viewModel.ai33Credits.collectAsStateWithLifecycle()
 
+    var useAi33 by remember(saved.useAi33) { mutableStateOf(saved.useAi33) }
+    var voiceId by remember(saved.voiceId) { mutableStateOf(saved.voiceId) }
+    var voiceName by remember(saved.voiceName) { mutableStateOf(saved.voiceName) }
+    var apiKey by remember(saved.apiKey) { mutableStateOf(saved.apiKey) }
+    var baseUrl by remember(saved.baseUrl) { mutableStateOf(saved.baseUrl) }
     var speechSpeed by remember(saved.ai33Speed) { mutableFloatStateOf(saved.ai33Speed) }
+    var searchQuery by rememberSaveable { mutableStateOf("tr") }
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshAi33Credits(saved.baseUrl, saved.apiKey)
+    }
+
+    fun currentDraftSettings() = saved.copy(
+        baseUrl = baseUrl,
+        apiKey = apiKey,
+        voiceId = voiceId,
+        voiceName = voiceName,
+        useAi33 = useAi33,
+        ai33Speed = speechSpeed,
+        ttsRate = speechSpeed
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1181,21 +1209,236 @@ private fun VoiceGuideSettingsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "AI33 Fish Audio Stüdyosu",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "AI33.pro Fish Audio V3 seslerini seç, canlı ara veya konuşma hızını ayarla.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                ai33Credits?.let { cr ->
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            text = "$cr kredi",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            // AI33 Fish Audio Aç/Kapa Anahtarı
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "AI33 Fish Audio Kullan",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (useAi33) {
+                                "Aktif ses: ${voiceName.ifBlank { "Fish Audio" }}"
+                            } else {
+                                "Kapalı • Çevrimdışı Cihaz Türkçe TTS kullanılır"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = useAi33,
+                        onCheckedChange = { checked ->
+                            useAi33 = checked
+                            viewModel.saveVoiceSettings(currentDraftSettings().copy(useAi33 = checked))
+                        }
+                    )
+                }
+            }
+
+            // Hazır Doğrulanmış Fish Audio Sesleri
             Text(
-                text = "Sesli Rehber Ayarları",
-                style = MaterialTheme.typography.titleLarge,
+                text = "Hazır Fish Audio Sesleri",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Text(
-                text = "Adım adım Türkçe sesli rehberin okuma hızını kendi mutfak ritmine göre ayarlayabilirsin.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                viewModel.curatedFishVoices.forEach { voice ->
+                    val selected = useAi33 && voiceId.equals(voice.voiceId, ignoreCase = true)
+                    Surface(
+                        onClick = {
+                            useAi33 = true
+                            voiceId = voice.voiceId
+                            voiceName = voice.name
+                            viewModel.selectFishVoice(voice)
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                        border = BorderStroke(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = voice.name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                )
+                                if (voice.description.isNotBlank()) {
+                                    Text(
+                                        text = voice.description,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    )
+                                }
+                            }
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = "Seçili",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
+            // AI33'ten Canlı Fish Audio Seslerini Ara
+            Text(
+                text = "AI33 Fish Katalogundan Ara",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = { Text("Fish ses ara (örn. tr, youtube)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedButton(
+                    onClick = { viewModel.fetchFishVoices(searchQuery, baseUrl, apiKey) },
+                    enabled = !voiceBusy,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    if (voiceBusy) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("Yükle")
+                    }
+                }
+            }
+
+            if (remoteVoices.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    remoteVoices.take(8).forEach { rv ->
+                        val selected = useAi33 && voiceId.equals(rv.voiceId, ignoreCase = true)
+                        Surface(
+                            onClick = {
+                                useAi33 = true
+                                voiceId = rv.voiceId
+                                voiceName = "${rv.name} (Fish)"
+                                viewModel.selectFishVoice(rv.copy(name = "${rv.name} (Fish)"))
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = rv.name,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = rv.voiceId,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = "Seçili",
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Konuşma Hızı
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1219,6 +1462,7 @@ private fun VoiceGuideSettingsSheet(
                 )
             }
 
+            // Test Et / Kaydet
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1226,7 +1470,7 @@ private fun VoiceGuideSettingsSheet(
                 OutlinedButton(
                     onClick = {
                         if (isSpeaking) viewModel.stopVoicePlayback()
-                        else viewModel.testGuideVoice(speechSpeed)
+                        else viewModel.testGuideVoice(currentDraftSettings())
                     },
                     enabled = !isLoading,
                     shape = CircleShape,
@@ -1248,12 +1492,54 @@ private fun VoiceGuideSettingsSheet(
                 }
 
                 Button(
-                    onClick = { viewModel.saveVoiceSpeed(speechSpeed) },
+                    onClick = { viewModel.saveVoiceSettings(currentDraftSettings()) },
                     shape = CircleShape,
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Kaydet")
                 }
+            }
+
+            // Gelişmiş: Özel API Anahtarı / Voice ID & Önbellek Temizle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { showAdvanced = !showAdvanced }) {
+                    Text(if (showAdvanced) "Gelişmişi Gizle" else "API Anahtarı / Özel Voice ID")
+                }
+                TextButton(onClick = viewModel::clearVoiceCache) {
+                    Text("Önbelleği Temizle")
+                }
+            }
+
+            if (showAdvanced) {
+                OutlinedTextField(
+                    value = voiceId,
+                    onValueChange = { voiceId = it },
+                    label = { Text("AI33 Voice ID (örn. fishaudio_...)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = voiceName,
+                    onValueChange = { voiceName = it },
+                    label = { Text("Ses Görünen Adı") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = apiKey,
+                    onValueChange = { apiKey = it },
+                    label = { Text("AI33 API Anahtarı (xi-api-key)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             voiceFeedback?.let { msg ->
@@ -1264,7 +1550,7 @@ private fun VoiceGuideSettingsSheet(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
         }
     }
 }

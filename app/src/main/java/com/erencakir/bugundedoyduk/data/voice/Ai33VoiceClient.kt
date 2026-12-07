@@ -92,26 +92,45 @@ class Ai33VoiceClient(context: Context) {
     private val _settings = MutableStateFlow(loadSettings())
     val settings: StateFlow<VoiceSettings> = _settings.asStateFlow()
 
+    private fun resolveCuratedName(voiceId: String, fallbackName: String): String {
+        val curated = CURATED_FISH_VOICES.firstOrNull { it.voiceId.equals(voiceId, ignoreCase = true) }
+        if (curated != null && (fallbackName.isBlank() || fallbackName.contains("Türkçe Rehber", ignoreCase = true) || fallbackName.contains("Ã"))) {
+            return curated.name
+        }
+        return fallbackName.ifBlank { curated?.name ?: "Fish Audio" }
+    }
+
     private fun loadSettings(): VoiceSettings {
         val defaultBase = BuildConfig.DEFAULT_AI33_BASE_URL.ifBlank { VoiceSettings.DEFAULT_BASE_URL }
         val defaultKey = BuildConfig.DEFAULT_AI33_API_KEY
         val defaultVoiceId = BuildConfig.DEFAULT_AI33_VOICE_ID
-        val defaultVoiceName = BuildConfig.DEFAULT_AI33_VOICE_NAME.ifBlank { "Türkçe Rehber" }
+            .ifBlank { CURATED_FISH_VOICES.first().voiceId }
+        val defaultVoiceName = resolveCuratedName(defaultVoiceId, BuildConfig.DEFAULT_AI33_VOICE_NAME)
         val defaultSpeed = BuildConfig.DEFAULT_AI33_SPEED.toFloatOrNull()?.coerceIn(0.5f, 1.5f)
             ?: VoiceSettings.DEFAULT_SPEED
         val hasBuiltInVoice = defaultKey.isNotBlank() && defaultVoiceId.isNotBlank()
 
-        // Tek sabit ses (yerleşik Türkçe rehber sesi) her zaman kullanılır; yalnızca konuşma hızı kullanıcıya aittir.
+        val savedBase = prefs.getString(KEY_BASE_URL, null)?.takeIf { it.isNotBlank() } ?: defaultBase
+        val savedKey = prefs.getString(KEY_API_KEY, null)?.takeIf { it.isNotBlank() } ?: defaultKey
+        val savedVoiceId = prefs.getString(KEY_VOICE_ID, null)?.takeIf { it.isNotBlank() } ?: defaultVoiceId
+        val savedVoiceNameRaw = prefs.getString(KEY_VOICE_NAME, null).orEmpty()
+        val savedVoiceName = resolveCuratedName(savedVoiceId, savedVoiceNameRaw.ifBlank { defaultVoiceName })
+        val savedUseAi33 = if (prefs.contains(KEY_USE_AI33)) {
+            prefs.getBoolean(KEY_USE_AI33, hasBuiltInVoice)
+        } else {
+            savedKey.isNotBlank() && savedVoiceId.isNotBlank()
+        }
         val savedSpeed = prefs.getFloat(KEY_AI33_SPEED, defaultSpeed).coerceIn(0.5f, 1.5f)
 
         return VoiceSettings(
-            baseUrl = defaultBase,
-            apiKey = defaultKey,
-            voiceId = defaultVoiceId,
-            voiceName = defaultVoiceName,
-            modelId = VoiceSettings.DEFAULT_MODEL_ID,
+            baseUrl = savedBase,
+            apiKey = savedKey,
+            voiceId = savedVoiceId,
+            voiceName = savedVoiceName,
+            modelId = prefs.getString(KEY_MODEL_ID, VoiceSettings.DEFAULT_MODEL_ID)
+                ?.ifBlank { VoiceSettings.DEFAULT_MODEL_ID } ?: VoiceSettings.DEFAULT_MODEL_ID,
             ai33Speed = savedSpeed,
-            useAi33 = hasBuiltInVoice,
+            useAi33 = savedUseAi33,
             ttsRate = prefs.getFloat(KEY_TTS_RATE, savedSpeed).coerceIn(0.6f, 1.5f),
             ttsPitch = prefs.getFloat(KEY_TTS_PITCH, 1.0f).coerceIn(0.7f, 1.4f),
             recordedSamplePath = prefs.getString(KEY_SAMPLE_PATH, "").orEmpty()
@@ -122,22 +141,32 @@ class Ai33VoiceClient(context: Context) {
         val defaultBase = BuildConfig.DEFAULT_AI33_BASE_URL.ifBlank { VoiceSettings.DEFAULT_BASE_URL }
         val defaultKey = BuildConfig.DEFAULT_AI33_API_KEY
         val defaultVoiceId = BuildConfig.DEFAULT_AI33_VOICE_ID
-        val defaultVoiceName = BuildConfig.DEFAULT_AI33_VOICE_NAME.ifBlank { "Türkçe Rehber" }
-        val hasBuiltInVoice = defaultKey.isNotBlank() && defaultVoiceId.isNotBlank()
+            .ifBlank { CURATED_FISH_VOICES.first().voiceId }
+
+        val resolvedBase = updated.baseUrl.trim().trimEnd('/').ifBlank { defaultBase }
+        val resolvedKey = updated.apiKey.trim().ifBlank { defaultKey }
+        val resolvedVoiceId = updated.voiceId.trim().ifBlank { defaultVoiceId }
+        val resolvedVoiceName = resolveCuratedName(resolvedVoiceId, updated.voiceName.trim())
 
         val cleaned = updated.copy(
-            baseUrl = defaultBase,
-            apiKey = defaultKey,
-            voiceId = defaultVoiceId,
-            voiceName = defaultVoiceName,
-            modelId = VoiceSettings.DEFAULT_MODEL_ID,
+            baseUrl = resolvedBase,
+            apiKey = resolvedKey,
+            voiceId = resolvedVoiceId,
+            voiceName = resolvedVoiceName,
+            modelId = updated.modelId.trim().ifBlank { VoiceSettings.DEFAULT_MODEL_ID },
             ai33Speed = updated.ai33Speed.coerceIn(0.5f, 1.5f),
-            useAi33 = hasBuiltInVoice,
+            useAi33 = updated.useAi33,
             ttsRate = updated.ttsRate.coerceIn(0.6f, 1.5f),
             ttsPitch = updated.ttsPitch.coerceIn(0.7f, 1.4f)
         )
         prefs.edit()
             .putInt(KEY_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION)
+            .putString(KEY_BASE_URL, cleaned.baseUrl)
+            .putString(KEY_API_KEY, cleaned.apiKey)
+            .putString(KEY_VOICE_ID, cleaned.voiceId)
+            .putString(KEY_VOICE_NAME, cleaned.voiceName)
+            .putString(KEY_MODEL_ID, cleaned.modelId)
+            .putBoolean(KEY_USE_AI33, cleaned.useAi33)
             .putFloat(KEY_AI33_SPEED, cleaned.ai33Speed)
             .putFloat(KEY_TTS_RATE, cleaned.ttsRate)
             .putFloat(KEY_TTS_PITCH, cleaned.ttsPitch)
@@ -347,7 +376,8 @@ class Ai33VoiceClient(context: Context) {
         val contentType = conn.contentType.orEmpty().lowercase()
 
         if (code !in 200..299) {
-            return Ai33AudioResult.Error("Sesli rehber şu an yanıt veremedi.")
+            val errBody = readBody(conn, false)
+            return Ai33AudioResult.Error("AI33 HTTP $code: ${extractError(errBody)}")
         }
 
         if (contentType.contains("audio") || contentType.contains("octet-stream")) {
@@ -470,7 +500,10 @@ class Ai33VoiceClient(context: Context) {
                             return downloadAudioFile(audioUrl, targetFile)
                         }
                         if (status == "error" || status == "failed") {
-                            return Ai33AudioResult.Error("Ses hazırlanamadı.")
+                            val errMsg = obj.optString("error_message").ifBlank { obj.optString("message") }
+                            return Ai33AudioResult.Error(
+                                if (errMsg.isNotBlank()) "AI33 hatası: $errMsg" else "AI33 ses hazırlanamadı."
+                            )
                         }
                     }
                 }
