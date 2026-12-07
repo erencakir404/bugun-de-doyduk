@@ -111,29 +111,28 @@ class VoiceGuideManager(
         val shouldUseAi33 = (forceAi33 || settings.useAi33) && settings.isAi33Configured
 
         if (shouldUseAi33) {
-            val voiceLabel = settings.voiceName.ifBlank { "Fish Audio" }
             activeJob = scope.launch {
                 _isLoadingAudio.value = true
-                _statusMessage.value = "AI33 ($voiceLabel) hazırlanıyor…"
+                _statusMessage.value = "Ses hazırlanıyor…"
                 when (val result = ai33Client.synthesizeSpeech(fluentText, settings)) {
                     is Ai33AudioResult.Success -> {
                         _isLoadingAudio.value = false
                         _statusMessage.value = if (result.fromCache) {
-                            "AI33: $voiceLabel • önbellekten"
+                            "Ses hazır"
                         } else {
-                            "AI33: $voiceLabel oynatılıyor"
+                            "Ses oynatılıyor"
                         }
                         playAudioFile(result.file, onComplete)
                     }
                     is Ai33AudioResult.Error -> {
                         _isLoadingAudio.value = false
-                        _statusMessage.value = "${result.message} • Cihaz sesine geçildi."
+                        _statusMessage.value = "Çevrimdışı ses kullanılıyor"
                         speakWithDeviceTts(fluentText, onComplete, settings.ttsRate)
                     }
                 }
             }
         } else {
-            _statusMessage.value = "Cihaz Türkçe ses motoru kullanılıyor"
+            _statusMessage.value = null
             speakWithDeviceTts(fluentText, onComplete, settings.ttsRate)
         }
     }

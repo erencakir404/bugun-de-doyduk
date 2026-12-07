@@ -92,45 +92,38 @@ class Ai33VoiceClient(context: Context) {
     private val _settings = MutableStateFlow(loadSettings())
     val settings: StateFlow<VoiceSettings> = _settings.asStateFlow()
 
-    private fun resolveCuratedName(voiceId: String, fallbackName: String): String {
-        val curated = CURATED_FISH_VOICES.firstOrNull { it.voiceId.equals(voiceId, ignoreCase = true) }
-        if (curated != null && (fallbackName.isBlank() || fallbackName.contains("Türkçe Rehber", ignoreCase = true) || fallbackName.contains("Ã"))) {
-            return curated.name
-        }
-        return fallbackName.ifBlank { curated?.name ?: "Fish Audio" }
-    }
-
     private fun loadSettings(): VoiceSettings {
         val defaultBase = BuildConfig.DEFAULT_AI33_BASE_URL.ifBlank { VoiceSettings.DEFAULT_BASE_URL }
         val defaultKey = BuildConfig.DEFAULT_AI33_API_KEY
         val defaultVoiceId = BuildConfig.DEFAULT_AI33_VOICE_ID
-            .ifBlank { CURATED_FISH_VOICES.first().voiceId }
-        val defaultVoiceName = resolveCuratedName(defaultVoiceId, BuildConfig.DEFAULT_AI33_VOICE_NAME)
+            .ifBlank { DEFAULT_FISH_VOICE_ID }
         val defaultSpeed = BuildConfig.DEFAULT_AI33_SPEED.toFloatOrNull()?.coerceIn(0.5f, 1.5f)
             ?: VoiceSettings.DEFAULT_SPEED
         val hasBuiltInVoice = defaultKey.isNotBlank() && defaultVoiceId.isNotBlank()
 
-        val savedBase = prefs.getString(KEY_BASE_URL, null)?.takeIf { it.isNotBlank() } ?: defaultBase
-        val savedKey = prefs.getString(KEY_API_KEY, null)?.takeIf { it.isNotBlank() } ?: defaultKey
-        val savedVoiceId = prefs.getString(KEY_VOICE_ID, null)?.takeIf { it.isNotBlank() } ?: defaultVoiceId
-        val savedVoiceNameRaw = prefs.getString(KEY_VOICE_NAME, null).orEmpty()
-        val savedVoiceName = resolveCuratedName(savedVoiceId, savedVoiceNameRaw.ifBlank { defaultVoiceName })
-        val savedUseAi33 = if (prefs.contains(KEY_USE_AI33)) {
-            prefs.getBoolean(KEY_USE_AI33, hasBuiltInVoice)
-        } else {
-            savedKey.isNotBlank() && savedVoiceId.isNotBlank()
+        // Eski çoklu ses seçimlerini ve eski ses önbelleğini temizleyip tek sabit sese kilitle
+        if (prefs.getInt(KEY_SCHEMA_VERSION, 0) < CURRENT_SCHEMA_VERSION) {
+            clearAudioCache()
+            prefs.edit()
+                .putInt(KEY_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION)
+                .remove(KEY_VOICE_ID)
+                .remove(KEY_VOICE_NAME)
+                .remove(KEY_USE_AI33)
+                .remove(KEY_API_KEY)
+                .remove(KEY_BASE_URL)
+                .apply()
         }
+
         val savedSpeed = prefs.getFloat(KEY_AI33_SPEED, defaultSpeed).coerceIn(0.5f, 1.5f)
 
         return VoiceSettings(
-            baseUrl = savedBase,
-            apiKey = savedKey,
-            voiceId = savedVoiceId,
-            voiceName = savedVoiceName,
-            modelId = prefs.getString(KEY_MODEL_ID, VoiceSettings.DEFAULT_MODEL_ID)
-                ?.ifBlank { VoiceSettings.DEFAULT_MODEL_ID } ?: VoiceSettings.DEFAULT_MODEL_ID,
+            baseUrl = defaultBase,
+            apiKey = defaultKey,
+            voiceId = defaultVoiceId,
+            voiceName = "Ses",
+            modelId = VoiceSettings.DEFAULT_MODEL_ID,
             ai33Speed = savedSpeed,
-            useAi33 = savedUseAi33,
+            useAi33 = hasBuiltInVoice,
             ttsRate = prefs.getFloat(KEY_TTS_RATE, savedSpeed).coerceIn(0.6f, 1.5f),
             ttsPitch = prefs.getFloat(KEY_TTS_PITCH, 1.0f).coerceIn(0.7f, 1.4f),
             recordedSamplePath = prefs.getString(KEY_SAMPLE_PATH, "").orEmpty()
@@ -141,32 +134,22 @@ class Ai33VoiceClient(context: Context) {
         val defaultBase = BuildConfig.DEFAULT_AI33_BASE_URL.ifBlank { VoiceSettings.DEFAULT_BASE_URL }
         val defaultKey = BuildConfig.DEFAULT_AI33_API_KEY
         val defaultVoiceId = BuildConfig.DEFAULT_AI33_VOICE_ID
-            .ifBlank { CURATED_FISH_VOICES.first().voiceId }
-
-        val resolvedBase = updated.baseUrl.trim().trimEnd('/').ifBlank { defaultBase }
-        val resolvedKey = updated.apiKey.trim().ifBlank { defaultKey }
-        val resolvedVoiceId = updated.voiceId.trim().ifBlank { defaultVoiceId }
-        val resolvedVoiceName = resolveCuratedName(resolvedVoiceId, updated.voiceName.trim())
+            .ifBlank { DEFAULT_FISH_VOICE_ID }
+        val hasBuiltInVoice = defaultKey.isNotBlank() && defaultVoiceId.isNotBlank()
 
         val cleaned = updated.copy(
-            baseUrl = resolvedBase,
-            apiKey = resolvedKey,
-            voiceId = resolvedVoiceId,
-            voiceName = resolvedVoiceName,
-            modelId = updated.modelId.trim().ifBlank { VoiceSettings.DEFAULT_MODEL_ID },
+            baseUrl = defaultBase,
+            apiKey = defaultKey,
+            voiceId = defaultVoiceId,
+            voiceName = "Ses",
+            modelId = VoiceSettings.DEFAULT_MODEL_ID,
             ai33Speed = updated.ai33Speed.coerceIn(0.5f, 1.5f),
-            useAi33 = updated.useAi33,
+            useAi33 = hasBuiltInVoice,
             ttsRate = updated.ttsRate.coerceIn(0.6f, 1.5f),
             ttsPitch = updated.ttsPitch.coerceIn(0.7f, 1.4f)
         )
         prefs.edit()
             .putInt(KEY_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION)
-            .putString(KEY_BASE_URL, cleaned.baseUrl)
-            .putString(KEY_API_KEY, cleaned.apiKey)
-            .putString(KEY_VOICE_ID, cleaned.voiceId)
-            .putString(KEY_VOICE_NAME, cleaned.voiceName)
-            .putString(KEY_MODEL_ID, cleaned.modelId)
-            .putBoolean(KEY_USE_AI33, cleaned.useAi33)
             .putFloat(KEY_AI33_SPEED, cleaned.ai33Speed)
             .putFloat(KEY_TTS_RATE, cleaned.ttsRate)
             .putFloat(KEY_TTS_PITCH, cleaned.ttsPitch)
@@ -621,7 +604,8 @@ class Ai33VoiceClient(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "bugunde_doyduk_voice"
-        private const val CURRENT_SCHEMA_VERSION = 2
+        private const val CURRENT_SCHEMA_VERSION = 3
+        private const val DEFAULT_FISH_VOICE_ID = "fishaudio_a205cf310c7245aa894b092c067aadb2"
         private const val KEY_SCHEMA_VERSION = "ai33_schema_version"
         private const val KEY_BASE_URL = "ai33_base_url"
         private const val KEY_API_KEY = "ai33_api_key"
@@ -635,53 +619,5 @@ class Ai33VoiceClient(context: Context) {
         private const val KEY_SAMPLE_PATH = "voice_sample_path"
         private const val MOBILE_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
-
-        /**
-         * AI33.pro Fish Audio V3 üzerinden doğrulanmış Türkçe ve popüler Fish sesleri.
-         */
-        val CURATED_FISH_VOICES: List<RemoteVoiceItem> = listOf(
-            RemoteVoiceItem(
-                voiceId = "fishaudio_778d117554c9470bb7c664a781fe13a5",
-                name = "Kerem (Fish TR)",
-                category = "tr",
-                description = "Doğal, akıcı ve net Türkçe erkek anlatıcı"
-            ),
-            RemoteVoiceItem(
-                voiceId = "fishaudio_979c28ed51854fb6ad98df0070861d09",
-                name = "Elif (Fish TR)",
-                category = "tr",
-                description = "Doğal ve profesyonel Türkçe kadın anlatıcı"
-            ),
-            RemoteVoiceItem(
-                voiceId = "fishaudio_8f0984f38785468eb3a4bd00cba60692",
-                name = "Ece (Fish TR)",
-                category = "tr",
-                description = "Sıcak, samimi genç Türkçe kadın sesi"
-            ),
-            RemoteVoiceItem(
-                voiceId = "fishaudio_37053d4f74c94ac5ba554c136ab48549",
-                name = "Oğuz (Fish TR)",
-                category = "tr",
-                description = "Canlı ve samimi gündelik Türkçe erkek sesi"
-            ),
-            RemoteVoiceItem(
-                voiceId = "fishaudio_c006808fee7148e5b7f8586f0a341ddf",
-                name = "Aylin (Fish TR)",
-                category = "tr",
-                description = "Yumuşak, net ve öğretici Türkçe anlatıcı"
-            ),
-            RemoteVoiceItem(
-                voiceId = "fishaudio_9900961ae5e8444d91643b318df2f06a",
-                name = "Murat (Fish TR)",
-                category = "tr",
-                description = "Sıcak ve akıcı sohbet tonunda Türkçe erkek sesi"
-            ),
-            RemoteVoiceItem(
-                voiceId = "fishaudio_a205cf310c7245aa894b092c067aadb2",
-                name = "Youtube (Fish)",
-                category = "en",
-                description = "Önceki net ve dengeli YouTube Fish sesi"
-            )
-        )
     }
 }

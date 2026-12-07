@@ -15,8 +15,6 @@ import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
 import com.erencakir.bugundedoyduk.ui.theme.ThemeMode
 import com.erencakir.bugundedoyduk.ui.theme.ThemePreferenceManager
 import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
-import com.erencakir.bugundedoyduk.data.voice.Ai33VoicesResult
-import com.erencakir.bugundedoyduk.data.voice.RemoteVoiceItem
 import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
 import com.erencakir.bugundedoyduk.data.voice.VoiceSettings
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
@@ -89,17 +87,6 @@ class ProfileViewModel(
 
     private val _voiceFeedback = MutableStateFlow<String?>(null)
     val voiceFeedback: StateFlow<String?> = _voiceFeedback.asStateFlow()
-
-    private val _voiceBusy = MutableStateFlow(false)
-    val voiceBusy: StateFlow<Boolean> = _voiceBusy.asStateFlow()
-
-    private val _remoteVoices = MutableStateFlow<List<RemoteVoiceItem>>(emptyList())
-    val remoteVoices: StateFlow<List<RemoteVoiceItem>> = _remoteVoices.asStateFlow()
-
-    private val _ai33Credits = MutableStateFlow<Int?>(null)
-    val ai33Credits: StateFlow<Int?> = _ai33Credits.asStateFlow()
-
-    val curatedFishVoices: List<RemoteVoiceItem> = Ai33VoiceClient.CURATED_FISH_VOICES
 
     fun clearAuthFeedback() {
         _authError.value = null
@@ -234,81 +221,16 @@ class ProfileViewModel(
         ai33VoiceClient.saveSettings(
             current.copy(ai33Speed = speed, ttsRate = speed)
         )
-        _voiceFeedback.value = "Sesli rehber hızı kaydedildi."
+        _voiceFeedback.value = "Ses ayarı kaydedildi."
     }
 
-    fun saveVoiceSettings(updated: VoiceSettings) {
-        ai33VoiceClient.saveSettings(updated)
-        _voiceFeedback.value = if (updated.useAi33 && updated.isAi33Configured) {
-            "AI33 Fish sesi kaydedildi: ${updated.voiceName}"
-        } else {
-            "Ses ayarları kaydedildi (Cihaz Türkçe TTS)."
-        }
-    }
-
-    fun selectFishVoice(voice: RemoteVoiceItem) {
+    fun testGuideVoice(speed: Float) {
         val current = ai33VoiceClient.settings.value
-        ai33VoiceClient.saveSettings(
-            current.copy(
-                voiceId = voice.voiceId,
-                voiceName = voice.name,
-                useAi33 = true
-            )
-        )
-        _voiceFeedback.value = "Seçildi: ${voice.name} (AI33 Fish Audio)"
-    }
-
-    fun refreshAi33Credits(
-        baseUrl: String = ai33VoiceClient.settings.value.baseUrl,
-        apiKey: String = ai33VoiceClient.settings.value.apiKey
-    ) {
-        viewModelScope.launch {
-            _ai33Credits.value = ai33VoiceClient.fetchCredits(baseUrl, apiKey)
-        }
-    }
-
-    fun fetchFishVoices(
-        searchQuery: String,
-        baseUrl: String = ai33VoiceClient.settings.value.baseUrl,
-        apiKey: String = ai33VoiceClient.settings.value.apiKey
-    ) {
-        if (!_voiceBusy.compareAndSet(false, true)) return
-        _voiceFeedback.value = "AI33 Fish Audio sesleri yükleniyor…"
-        viewModelScope.launch {
-            try {
-                when (val res = ai33VoiceClient.fetchVoices(
-                    baseUrlOverride = baseUrl,
-                    apiKeyOverride = apiKey,
-                    provider = "fishaudio",
-                    searchQuery = searchQuery
-                )) {
-                    is Ai33VoicesResult.Success -> {
-                        _remoteVoices.value = res.voices
-                        _voiceFeedback.value = "${res.voices.size} AI33 Fish sesi bulundu. Dokunarak seçebilirsin."
-                    }
-                    is Ai33VoicesResult.Error -> {
-                        _voiceFeedback.value = res.message
-                    }
-                }
-            } finally {
-                _voiceBusy.value = false
-            }
-        }
-    }
-
-    fun testGuideVoice(settingsToTest: VoiceSettings) {
-        ai33VoiceClient.saveSettings(settingsToTest)
+        val updated = current.copy(ai33Speed = speed, ttsRate = speed)
+        ai33VoiceClient.saveSettings(updated)
         val demoText = "Merhaba. Bugün de Doyduk mutfağına hoş geldin. İki yüz gram yoğurt, bir adet muz ve bir tutam tarçın ile tarifimizi adım adım birlikte hazırlayacağız."
-        voiceGuideManager.speak(
-            text = demoText,
-            forceAi33 = settingsToTest.useAi33 && settingsToTest.isAi33Configured,
-            speedOverride = settingsToTest.ai33Speed
-        )
-        _voiceFeedback.value = if (settingsToTest.useAi33 && settingsToTest.isAi33Configured) {
-            "AI33 (${settingsToTest.voiceName}) test ediliyor…"
-        } else {
-            "Cihaz Türkçe rehber sesi test ediliyor…"
-        }
+        voiceGuideManager.speak(demoText, speedOverride = speed)
+        _voiceFeedback.value = "Ses test ediliyor…"
     }
 
     fun clearVoiceCache() {
