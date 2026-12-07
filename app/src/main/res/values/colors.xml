@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_bg">#000000</color>
-    <color name="ic_launcher_bg">#000000</color>
+    <color name="splash_bg">#020E6B</color>
+    <color name="ic_launcher_bg">#020E6B</color>
     <color name="brand_terracotta">#FF6B4A</color>
 </resources>

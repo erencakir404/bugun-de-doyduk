@@ -18,9 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Person
@@ -41,9 +42,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
+import com.erencakir.bugundedoyduk.ui.theme.StudioEnd
+import com.erencakir.bugundedoyduk.ui.theme.tabular
 
 @Composable
 fun RecipeCard(
@@ -58,15 +60,10 @@ fun RecipeCard(
     val recipe = item.recipe
     val visual = recipe.equipment.visual()
     val bestCheckoutMarket = item.cost.marketTotals.cheapestCheckoutMarket
-    val checkoutPriceText = String.format(
-        TurkishText.LOCALE,
-        "%.2f ₺",
-        item.cost.marketTotals.cheapestSingleCheckoutTotalTl
-    )
-    val portionPriceText = String.format(
-        TurkishText.LOCALE,
-        "%.2f ₺",
-        item.cost.perPortionCostFor(bestCheckoutMarket, recipe.portions)
+    val checkoutPriceText = TurkishText.formatTl(item.cost.marketTotals.cheapestSingleCheckoutTotalTl)
+    val portionPriceText = TurkishText.formatTl(
+        item.cost.perPortionCostFor(bestCheckoutMarket, recipe.portions),
+        approx = true
     )
     val isAthlete = recipe.isSporcu || recipe.proteinGrams >= 20
     val photoRes = RecipePhotoMapper.drawableFor(recipe)
@@ -74,19 +71,19 @@ fun RecipeCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 1.dp,
+        shadowElevation = 0.dp,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column {
-            // Yemek fotoğrafı üst şeridi
+            // Hero recipe photo strip
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(148.dp)
+                    .height(156.dp)
             ) {
                 Image(
                     painter = painterResource(id = photoRes),
@@ -94,25 +91,24 @@ fun RecipeCard(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
-                // Alt ve üst kontrast geçişi
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.28f),
+                                    StudioEnd.copy(alpha = 0.30f),
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = 0.45f)
+                                    StudioEnd.copy(alpha = 0.50f)
                                 )
                             )
                         )
                 )
 
-                // Sol üst: Ekipman rozeti
+                // Top-left: Equipment pill
                 Surface(
                     shape = CircleShape,
-                    color = Color(0xFF17271F).copy(alpha = 0.80f),
+                    color = StudioEnd.copy(alpha = 0.88f),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(10.dp)
@@ -126,39 +122,37 @@ fun RecipeCard(
                             imageVector = visual.icon,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = visual.shortLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
                             color = Color.White
                         )
                     }
                 }
 
-                // Sağ üst: Yuvarlak (i) sesli tarif + Favori kalp
+                // Top-right: Circular (i) guide + Favorite toggle
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (onQuickGuideClick != null) {
                         Surface(
                             onClick = onQuickGuideClick,
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.94f),
-                            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.85f)),
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Rounded.Info,
-                                    contentDescription = "Adım adım yazılı ve sesli tarif",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
+                                    contentDescription = "Adım adım sesli rehber",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -170,29 +164,45 @@ fun RecipeCard(
                         color = if (item.isFavorite) {
                             MaterialTheme.colorScheme.secondary
                         } else {
-                            Color.White.copy(alpha = 0.90f)
+                            Color.White.copy(alpha = 0.94f)
                         },
                         modifier = Modifier.size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (item.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                imageVector = if (item.isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                                 contentDescription = if (item.isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
-                                tint = if (item.isFavorite) Color.White else Color(0xFF252A26),
+                                tint = if (item.isFavorite) MaterialTheme.colorScheme.onSecondary else Color(0xFF1A241E),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                     }
                 }
 
-                // Sol alt: Yüksek protein veya özel rozet
-                val bottomLeftBadge = badgeText ?: if (isAthlete) "${recipe.proteinGrams}g Protein" else null
-                if (bottomLeftBadge != null) {
+                // Bottom-left: Time & kcal or custom badge
+                val bottomLeftLabel = badgeText ?: "${recipe.prepMinutes} dk • ${item.cost.perPortionKcal} kcal"
+                Surface(
+                    shape = CircleShape,
+                    color = StudioEnd.copy(alpha = 0.90f),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = bottomLeftLabel,
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+
+                // Bottom-right: Protein highlight pill for high-protein recipes
+                if (isAthlete && badgeText == null) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.93f),
+                        color = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier
-                            .align(Alignment.BottomStart)
+                            .align(Alignment.BottomEnd)
                             .padding(10.dp)
                     ) {
                         Row(
@@ -200,55 +210,27 @@ fun RecipeCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            if (badgeText == null) {
-                                Icon(
-                                    imageVector = Icons.Rounded.FitnessCenter,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.FitnessCenter,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondary,
+                                modifier = Modifier.size(12.dp)
+                            )
                             Text(
-                                text = bottomLeftBadge,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                text = "${recipe.proteinGrams} g",
+                                style = MaterialTheme.typography.labelSmall.tabular(),
+                                color = MaterialTheme.colorScheme.onSecondary
                             )
                         }
                     }
                 }
-
-                // Sağ alt: Süre etiketi
-                Surface(
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.60f),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Schedule,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = "${recipe.prepMinutes} dk",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White
-                        )
-                    }
-                }
             }
 
-            // Kart gövdesi
-            Column(modifier = Modifier.padding(14.dp)) {
+            // Card Body
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     text = recipe.title,
                     style = MaterialTheme.typography.titleMedium,
@@ -258,8 +240,6 @@ fun RecipeCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(5.dp))
-
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -267,14 +247,21 @@ fun RecipeCard(
                     Text(
                         text = recipe.category.label,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text("•", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(
+                        imageVector = Icons.Rounded.Schedule,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "•",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = "${recipe.prepMinutes} dk",
+                        style = MaterialTheme.typography.labelMedium.tabular(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Text("•", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Icon(
                         imageVector = Icons.Rounded.LocalFireDepartment,
                         contentDescription = null,
@@ -282,24 +269,13 @@ fun RecipeCard(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "${item.cost.perPortionKcal} kcal",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "•",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
                         text = "${recipe.proteinGrams}g protein",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.tabular(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 if (showAuthor && recipe.authorName.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(5.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -308,19 +284,17 @@ fun RecipeCard(
                             imageVector = Icons.Rounded.Person,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = "Paylaşan: ${recipe.authorName}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
                     }
                 }
 
                 if (recipe.description.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(7.dp))
                     Text(
                         text = recipe.description,
                         style = MaterialTheme.typography.bodySmall,
@@ -330,63 +304,55 @@ fun RecipeCard(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(11.dp))
                 HorizontalDivider(
                     thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                    color = MaterialTheme.colorScheme.outlineVariant
                 )
-                Spacer(modifier = Modifier.height(10.dp))
 
-                // İki net ayrı fiyat etiketi: Kasa Tutarı (Turuncu) vs Porsiyon Maliyeti (Adaçayı)
+                // Footer: Per-person cost + Checkout pill + Voice Guide badge
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(
-                                text = checkoutPriceText,
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontSize = 15.sp,
-                                    lineHeight = 18.sp
-                                ),
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            Text(
-                                text = "• ${bestCheckoutMarket.label} ★",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "$portionPriceText / kişi",
+                            style = MaterialTheme.typography.labelLarge.tabular(),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Kasa: $checkoutPriceText • ${bestCheckoutMarket.label} ★",
+                            style = MaterialTheme.typography.labelSmall.tabular(),
+                            color = MaterialTheme.colorScheme.secondary
+                        )
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Text(
-                            text = "Porsiyon $portionPriceText",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
-                        )
+                    if (onQuickGuideClick != null) {
+                        Surface(
+                            onClick = onQuickGuideClick,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Headphones,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = "Sesli Rehber",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -404,33 +370,27 @@ fun CompactPhotoRecipeCard(
 ) {
     val recipe = item.recipe
     val bestCheckoutMarket = item.cost.marketTotals.cheapestCheckoutMarket
-    val checkoutPriceText = String.format(
-        TurkishText.LOCALE,
-        "%.2f ₺",
-        item.cost.marketTotals.cheapestSingleCheckoutTotalTl
-    )
-    val portionPriceText = String.format(
-        TurkishText.LOCALE,
-        "%.2f ₺",
-        item.cost.perPortionCostFor(bestCheckoutMarket, recipe.portions)
+    val portionPriceText = TurkishText.formatTl(
+        item.cost.perPortionCostFor(bestCheckoutMarket, recipe.portions),
+        approx = true
     )
     val photoRes = RecipePhotoMapper.drawableFor(recipe)
 
     Surface(
         modifier = modifier
-            .width(226.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .width(280.dp)
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 1.dp,
+        shadowElevation = 0.dp,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(118.dp)
+                    .height(156.dp)
             ) {
                 Image(
                     painter = painterResource(id = photoRes),
@@ -444,48 +404,33 @@ fun CompactPhotoRecipeCard(
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.20f),
+                                    StudioEnd.copy(alpha = 0.25f),
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = 0.45f)
+                                    StudioEnd.copy(alpha = 0.50f)
                                 )
                             )
                         )
                 )
 
-                Surface(
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.62f),
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = "${recipe.prepMinutes} dk • ${item.cost.perPortionKcal} kcal",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-
+                // Top-right: Circular (i) + Favorite
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
                         onClick = onQuickGuideClick,
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.94f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.85f)),
-                        modifier = Modifier.size(30.dp)
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(32.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.Info,
-                                contentDescription = "Sesli tarif",
-                                tint = Color.White,
-                                modifier = Modifier.size(17.dp)
+                                contentDescription = "Tarif bilgisi ve sesli rehber",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
@@ -493,33 +438,58 @@ fun CompactPhotoRecipeCard(
                     Surface(
                         onClick = onToggleFavorite,
                         shape = CircleShape,
-                        color = if (item.isFavorite) MaterialTheme.colorScheme.secondary else Color.White.copy(alpha = 0.90f),
-                        modifier = Modifier.size(30.dp)
+                        color = if (item.isFavorite) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            Color.White.copy(alpha = 0.94f)
+                        },
+                        modifier = Modifier.size(32.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (item.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                contentDescription = "Favori",
-                                tint = if (item.isFavorite) Color.White else Color(0xFF252A26),
+                                imageVector = if (item.isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                                contentDescription = if (item.isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
+                                tint = if (item.isFavorite) MaterialTheme.colorScheme.onSecondary else Color(0xFF1A241E),
                                 modifier = Modifier.size(16.dp)
                             )
                         }
                     }
                 }
+
+                // Bottom-left: Duration + kcal pill
+                Surface(
+                    shape = CircleShape,
+                    color = StudioEnd.copy(alpha = 0.90f),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = "${recipe.prepMinutes} dk • ${item.cost.perPortionKcal} kcal",
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
             }
 
             Column(
                 modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = recipe.title,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     minLines = 2,
                     overflow = TextOverflow.Ellipsis
+                )
+
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
                 )
 
                 Row(
@@ -528,22 +498,38 @@ fun CompactPhotoRecipeCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "$checkoutPriceText • ${bestCheckoutMarket.label}",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.secondary,
+                        text = "$portionPriceText / kişi",
+                        style = MaterialTheme.typography.labelMedium.tabular(),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
 
-                Text(
-                    text = "Porsiyon $portionPriceText • ${recipe.proteinGrams}g prot.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                    Surface(
+                        onClick = onQuickGuideClick,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Headphones,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Sesli Rehber",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
             }
         }
     }

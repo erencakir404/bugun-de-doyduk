@@ -51,6 +51,24 @@ object RecipeNarrator {
         return "$amt ${item.unit} ${item.name}"
     }
 
+    /**
+     * "Malzemeleri oku" sesli komutu için tarifin tüm malzemelerini gram, adet ve su bardağı
+     * ölçüleriyle akıcı Türkçe metin olarak üretir.
+     */
+    fun buildIngredientsAnnouncement(recipe: Recipe): String {
+        if (recipe.ingredients.isEmpty()) {
+            return "Bu tarif için kayıtlı malzeme listesi bulunmuyor."
+        }
+        val spokenMeasures = joinTurkishList(
+            recipe.ingredients.map { formatNaturalMeasure(it, forSpeech = true) }
+        )
+        val cleanTitle = prepareForNaturalTurkishSpeech(recipe.title)
+        return prepareForNaturalTurkishSpeech(
+            "${numberToTurkishWords(recipe.portions)} kişilik $cleanTitle tarifinin malzemeleri şunlar: " +
+                "$spokenMeasures. Hazır olduğunda sonraki adım veya tekrarla diyebilirsin."
+        )
+    }
+
     fun buildGuidedSteps(recipe: Recipe, perPortionKcal: Int = recipe.kcal): List<GuidedStep> {
         val result = mutableListOf<GuidedStep>()
 
@@ -86,7 +104,10 @@ object RecipeNarrator {
 
         // Adım 2..N+1: Her yapım aşaması ilgili gramaj/ölçü ile zenginleştirilir
         val rawSteps = recipe.steps.ifEmpty { listOf("Hazırlanan tüm malzemeleri birleştirip servis edin.") }
-        rawSteps.forEachIndexed { idx, step ->
+        rawSteps.forEachIndexed { idx, rawStep ->
+            val hasCustomTitle = rawStep.contains(" :: ")
+            val customTitle = if (hasCustomTitle) rawStep.substringBefore(" :: ").trim() else null
+            val step = if (hasCustomTitle) rawStep.substringAfter(" :: ").trim() else rawStep
             val matched = findIngredientsForStep(step, recipe.ingredients)
             val measurePrefix = if (matched.isNotEmpty()) {
                 val listText = joinTurkishList(matched.map { formatNaturalMeasure(it, forSpeech = false) })
@@ -109,7 +130,7 @@ object RecipeNarrator {
             result.add(
                 GuidedStep(
                     stepNumber = stepNum,
-                    title = "Yapım Aşaması ${idx + 1}",
+                    title = customTitle?.takeIf { it.isNotBlank() } ?: "Yapım Aşaması ${idx + 1}",
                     writtenText = "$measurePrefix$step",
                     spokenText = spokenStep,
                     relevantIngredients = matched,
@@ -238,6 +259,20 @@ object RecipeNarrator {
             parts.add(ones[n])
         }
         return parts.joinToString(" ")
+    }
+
+    /**
+     * Splits a step description into single-sentence karaoke chunks on sentence punctuation (., !, ?)
+     * without breaking numeric decimals like 1.5.
+     */
+    fun splitIntoKaraokeSentences(text: String): List<String> {
+        val cleaned = text.trim()
+        if (cleaned.isBlank()) return emptyList()
+        val parts = cleaned
+            .split(Regex("(?<=[.!?])\\s+"))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        return if (parts.isEmpty()) listOf(cleaned) else parts
     }
 
     private fun ordinalStepPrefix(index: Int): String = when (index) {

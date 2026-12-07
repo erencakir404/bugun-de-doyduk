@@ -1,12 +1,25 @@
 package com.erencakir.bugundedoyduk.ui.navigation
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
@@ -15,9 +28,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,10 +38,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -75,16 +87,17 @@ object Routes {
 data class BottomNavItem(
     val route: String,
     val labelRes: Int,
-    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
     val isPrimaryAction: Boolean = false
 )
 
 val bottomNavItems = listOf(
-    BottomNavItem(Routes.HOME, R.string.nav_recipes, Icons.Rounded.Home),
-    BottomNavItem(Routes.DISCOVER, R.string.nav_community, Icons.Rounded.Explore),
-    BottomNavItem(Routes.SHARE, R.string.nav_share, Icons.Rounded.Add, isPrimaryAction = true),
-    BottomNavItem(Routes.FAVORITES, R.string.nav_favorites, Icons.Rounded.Favorite),
-    BottomNavItem(Routes.PROFILE, R.string.nav_profile, Icons.Rounded.Person)
+    BottomNavItem(Routes.HOME, R.string.nav_recipes, Icons.Rounded.Home, Icons.Outlined.Home),
+    BottomNavItem(Routes.DISCOVER, R.string.nav_community, Icons.Rounded.Explore, Icons.Outlined.Explore),
+    BottomNavItem(Routes.SHARE, R.string.nav_share, Icons.Rounded.Add, Icons.Rounded.Add, isPrimaryAction = true),
+    BottomNavItem(Routes.FAVORITES, R.string.nav_favorites, Icons.Rounded.Favorite, Icons.Outlined.FavoriteBorder),
+    BottomNavItem(Routes.PROFILE, R.string.nav_profile, Icons.Rounded.Person, Icons.Outlined.PersonOutline)
 )
 
 @Composable
@@ -116,75 +129,13 @@ fun BugundeDoydukRoot(container: AppContainer) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
-                Column {
-                    HorizontalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        tonalElevation = 0.dp
-                    ) {
-                        val currentDestination = backStackEntry?.destination
-                        bottomNavItems.forEach { item ->
-                            val selected = currentDestination?.hierarchy?.any { it.route == item.route } == true
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateToTab(item.route) },
-                                icon = {
-                                    if (item.isPrimaryAction) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = if (selected) {
-                                                MaterialTheme.colorScheme.secondary
-                                            } else {
-                                                MaterialTheme.colorScheme.primary
-                                            },
-                                            modifier = Modifier.size(38.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = item.icon,
-                                                    contentDescription = stringResource(item.labelRes),
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(22.dp)
-                                                )
-                                            }
-                                        }
-                                    } else {
-                                        Icon(
-                                            imageVector = item.icon,
-                                            contentDescription = stringResource(item.labelRes)
-                                        )
-                                    }
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(item.labelRes),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (selected || item.isPrimaryAction) {
-                                            FontWeight.Bold
-                                        } else {
-                                            FontWeight.Medium
-                                        },
-                                        maxLines = 1
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = if (item.isPrimaryAction) {
-                                        Color.Transparent
-                                    } else {
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    },
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
-                        }
-                    }
-                }
+                StitchBottomNavigationBar(
+                    currentRoute = currentRoute,
+                    isSelected = { item ->
+                        backStackEntry?.destination?.hierarchy?.any { it.route == item.route } == true
+                    },
+                    onSelect = { item -> navigateToTab(item.route) }
+                )
             }
         }
     ) { innerPadding ->
@@ -216,6 +167,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
                     onQuickGuideClick = { item -> quickGuideItem = item },
                     onOpenShoppingList = { openDiscover(DiscoverTab.SHOPPING) },
                     onOpenDiscover = { openDiscover(DiscoverTab.PANTRY) },
+                    onOpenCommunity = { openDiscover(DiscoverTab.COMMUNITY) },
                     onOpenProfile = { navigateToTab(Routes.PROFILE) }
                 )
             }
@@ -247,6 +199,8 @@ fun BugundeDoydukRoot(container: AppContainer) {
                 ShareScreen(
                     viewModel = shareVm,
                     voiceGuideManager = container.voiceGuideManager,
+                    ai33VoiceClient = container.ai33VoiceClient,
+                    onBack = { navigateToTab(Routes.HOME) },
                     onSharedSuccessfully = { openDiscover(DiscoverTab.COMMUNITY) },
                     onNavigateToProfile = { navigateToTab(Routes.PROFILE) }
                 )
@@ -313,5 +267,127 @@ fun BugundeDoydukRoot(container: AppContainer) {
             ai33VoiceClient = container.ai33VoiceClient,
             onDismiss = { quickGuideItem = null }
         )
+    }
+}
+
+@Composable
+private fun StitchBottomNavigationBar(
+    currentRoute: String?,
+    isSelected: (BottomNavItem) -> Boolean,
+    onSelect: (BottomNavItem) -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                bottomNavItems.forEach { item ->
+                    val selected = currentRoute != null && isSelected(item)
+                    val label = stringResource(item.labelRes)
+                    val contentColor by animateColorAsState(
+                        targetValue = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = tween(durationMillis = 120),
+                        label = "nav_color_${item.route}"
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onSelect(item) }
+                            )
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (item.isPrimaryAction) {
+                            val fabColor by animateColorAsState(
+                                targetValue = if (selected) {
+                                    MaterialTheme.colorScheme.secondary
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                                animationSpec = tween(durationMillis = 120),
+                                label = "nav_fab_color"
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = fabColor,
+                                shadowElevation = 2.dp,
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = item.selectedIcon,
+                                        contentDescription = label,
+                                        tint = if (selected) {
+                                            MaterialTheme.colorScheme.onSecondary
+                                        } else {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        },
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            val pillBg by animateColorAsState(
+                                targetValue = if (selected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    Color.Transparent
+                                },
+                                animationSpec = tween(durationMillis = 120),
+                                label = "nav_pill_${item.route}"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(pillBg)
+                                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                    contentDescription = label,
+                                    tint = contentColor,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (item.isPrimaryAction && !selected) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                contentColor
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
     }
 }

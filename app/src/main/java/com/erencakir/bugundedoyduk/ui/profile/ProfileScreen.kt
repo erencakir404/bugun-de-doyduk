@@ -1,9 +1,5 @@
 package com.erencakir.bugundedoyduk.ui.profile
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,14 +25,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LocalOffer
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Stop
@@ -61,7 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,7 +69,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -83,13 +76,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.BuildConfig
 import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.data.model.UserProfile
-import com.erencakir.bugundedoyduk.data.voice.VoiceRecorderHelper
-import com.erencakir.bugundedoyduk.data.voice.VoiceSettings
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.ui.components.RecipeCard
@@ -100,7 +90,7 @@ import java.util.Date
 private val avatarPalette = listOf(
     Color(0xFFE05336),
     Color(0xFF1F8A5B),
-    Color(0xFF2563EB),
+    Color(0xFF0122D7),
     Color(0xFF9333EA),
     Color(0xFFD97706),
     Color(0xFF0891B2)
@@ -139,6 +129,14 @@ fun ProfileScreen(
 
     var showEditProfileSheet by remember { mutableStateOf(false) }
     var showVoiceStudioSheet by remember { mutableStateOf(false) }
+    var showAuthSheet by remember { mutableStateOf(false) }
+    var authInitialTab by remember { mutableStateOf(AuthTab.REGISTER) }
+
+    LaunchedEffect(currentUser) {
+        if (currentUser != null) {
+            showAuthSheet = false
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -169,12 +167,12 @@ fun ProfileScreen(
                 Column {
                     Text(
                         text = "Hesap & Profil",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "${stringResource(R.string.app_name)} • v${BuildConfig.VERSION_NAME}",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -218,18 +216,20 @@ fun ProfileScreen(
             }
         }
 
-        // Giriş / Profil alanı
+        // Giriş / Profil alanı (Giriş yapılmadıysa kompakt kart → tüm ayarlar ilk ekranda görünür!)
         val user = currentUser
         if (user == null) {
-            EmailAuthCard(
-                isBusy = authBusy,
-                otpPreviewCode = otpPreviewCode,
-                otpSentEmail = otpSentEmail,
-                isCloudAvailable = viewModel.isCloudAuthAvailable,
-                onLogin = viewModel::signIn,
-                onRegister = viewModel::register,
-                onRequestOtp = viewModel::requestOtp,
-                onVerifyOtp = viewModel::verifyOtp
+            CompactAuthBannerCard(
+                onOpenRegisterOrLogin = {
+                    authInitialTab = AuthTab.REGISTER
+                    viewModel.clearAuthFeedback()
+                    showAuthSheet = true
+                },
+                onOpenOtp = {
+                    authInitialTab = AuthTab.OTP
+                    viewModel.clearAuthFeedback()
+                    showAuthSheet = true
+                }
             )
         } else {
             UserProfileCard(
@@ -243,7 +243,7 @@ fun ProfileScreen(
 
         // Görünüm & Tema Seçici (Açık varsayılan + Koyu tema seçeneği)
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
@@ -307,7 +307,7 @@ fun ProfileScreen(
                                     text = mode.label,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (active) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
+                                    color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
                         }
@@ -319,7 +319,7 @@ fun ProfileScreen(
         // Alışveriş Listem kısayolu
         Surface(
             onClick = onOpenShoppingList,
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
@@ -370,19 +370,12 @@ fun ProfileScreen(
             }
         }
 
-        // AI33.pro Ses & Klonlama Stüdyosu Kartı
+        // Sesli Rehber Ayarları Kartı
         Surface(
             onClick = { showVoiceStudioSheet = true },
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(
-                1.dp,
-                if (voiceSettings.useAi33 && voiceSettings.isAi33Configured) {
-                    MaterialTheme.colorScheme.secondary
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant
-                }
-            )
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Row(
                 modifier = Modifier
@@ -394,29 +387,25 @@ fun ProfileScreen(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                        .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = Icons.Rounded.GraphicEq,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "AI33.pro Ses & Klonlama Stüdyosu",
+                        text = "Sesli Rehber Ayarları",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = if (voiceSettings.useAi33 && voiceSettings.isAi33Configured) {
-                            "Aktif ses: ${voiceSettings.voiceName.ifBlank { voiceSettings.voiceId.take(12) }} (Adım adım rehberde kullanılıyor)"
-                        } else {
-                            "AI33 hesabındaki seçili sesini bağla, kendi sesini klonla veya Türkçe sesli rehberi ayarla"
-                        },
+                        text = "Okuma hızı: ${String.format(TurkishText.LOCALE, "%.2f×", voiceSettings.ai33Speed)} • Adım adım Türkçe anlatım",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -450,7 +439,7 @@ fun ProfileScreen(
 
         // 7 Süpermarket bilgisi ve otomatik fiyat güncelleme kartı
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
@@ -553,6 +542,63 @@ fun ProfileScreen(
         Spacer(modifier = Modifier.height(10.dp))
     }
 
+    if (showAuthSheet && currentUser == null) {
+        val authSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showAuthSheet = false },
+            sheetState = authSheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                authError?.let { err ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.errorContainer
+                    ) {
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+                authMessage?.let { msg ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.tertiaryContainer
+                    ) {
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+                EmailAuthCard(
+                    initialTab = authInitialTab,
+                    isBusy = authBusy,
+                    otpPreviewCode = otpPreviewCode,
+                    otpSentEmail = otpSentEmail,
+                    isCloudAvailable = viewModel.isCloudAuthAvailable,
+                    onLogin = viewModel::signIn,
+                    onRegister = viewModel::register,
+                    onRequestOtp = viewModel::requestOtp,
+                    onVerifyOtp = viewModel::verifyOtp
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
+    }
+
     if (showEditProfileSheet && currentUser != null) {
         EditProfileSheet(
             user = currentUser!!,
@@ -565,7 +611,7 @@ fun ProfileScreen(
     }
 
     if (showVoiceStudioSheet) {
-        Ai33VoiceStudioSheet(
+        VoiceGuideSettingsSheet(
             viewModel = viewModel,
             onDismiss = {
                 viewModel.stopVoicePlayback()
@@ -576,7 +622,81 @@ fun ProfileScreen(
 }
 
 @Composable
+private fun CompactAuthBannerCard(
+    onOpenRegisterOrLogin: () -> Unit,
+    onOpenOtp: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PersonAdd,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "E-posta ile Katıl",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Telefon gerekmez — tarif paylaş, yorum yap ve profilini oluştur.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onOpenRegisterOrLogin,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1.15f)
+                        .height(46.dp)
+                ) {
+                    Text("Giriş / Kayıt Ol", fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                    onClick = onOpenOtp,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                ) {
+                    Text("6 Haneli Kod", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun EmailAuthCard(
+    initialTab: AuthTab = AuthTab.REGISTER,
     isBusy: Boolean,
     otpPreviewCode: String?,
     otpSentEmail: String?,
@@ -586,7 +706,7 @@ private fun EmailAuthCard(
     onRequestOtp: (String) -> Unit,
     onVerifyOtp: (String, String, String) -> Unit
 ) {
-    var selectedTab by rememberSaveable { mutableStateOf(AuthTab.REGISTER) }
+    var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
@@ -1041,63 +1161,17 @@ private fun EditProfileSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Ai33VoiceStudioSheet(
+private fun VoiceGuideSettingsSheet(
     viewModel: ProfileViewModel,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val saved by viewModel.voiceSettings.collectAsStateWithLifecycle()
-    val remoteVoices by viewModel.remoteVoices.collectAsStateWithLifecycle()
-    val voiceBusy by viewModel.voiceBusy.collectAsStateWithLifecycle()
     val voiceFeedback by viewModel.voiceFeedback.collectAsStateWithLifecycle()
     val isSpeaking by viewModel.isVoiceSpeaking.collectAsStateWithLifecycle()
     val isLoading by viewModel.isVoiceLoading.collectAsStateWithLifecycle()
 
-    var baseUrl by remember(saved.baseUrl) { mutableStateOf(saved.baseUrl) }
-    var apiKey by remember(saved.apiKey) { mutableStateOf(saved.apiKey) }
-    var showApiKey by remember { mutableStateOf(false) }
-    var voiceId by remember(saved.voiceId) { mutableStateOf(saved.voiceId) }
-    var voiceName by remember(saved.voiceName) { mutableStateOf(saved.voiceName) }
-    var modelId by remember(saved.modelId) { mutableStateOf(saved.modelId) }
-    var ai33Speed by remember(saved.ai33Speed) { mutableFloatStateOf(saved.ai33Speed) }
-    var useAi33 by remember(saved.useAi33) { mutableStateOf(saved.useAi33) }
-    var cloneName by remember { mutableStateOf("Benim Şef Sesim") }
-
-    val recorder = remember { VoiceRecorderHelper(context) }
-    var isRecording by remember { mutableStateOf(false) }
-    var recordError by remember { mutableStateOf<String?>(null) }
-
-    val micPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            recorder.startRecording("voice_samples", "sample")
-                .onSuccess {
-                    isRecording = true
-                    recordError = null
-                }
-                .onFailure { recordError = "Mikrofon kaydı başlatılamadı." }
-        } else {
-            recordError = "Ses örneği kaydetmek için mikrofon izni gerekli."
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            if (recorder.isRecording) recorder.cancelRecording()
-        }
-    }
-
-    fun currentDraftSettings() = saved.copy(
-        baseUrl = baseUrl,
-        apiKey = apiKey,
-        voiceId = voiceId,
-        voiceName = voiceName,
-        modelId = modelId,
-        ai33Speed = ai33Speed,
-        useAi33 = useAi33
-    )
+    var speechSpeed by remember(saved.ai33Speed) { mutableFloatStateOf(saved.ai33Speed) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1107,111 +1181,40 @@ private fun Ai33VoiceStudioSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 20.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "AI33.pro Ses & Klonlama Stüdyosu",
-                style = MaterialTheme.typography.titleLarge
+                text = "Sesli Rehber Ayarları",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "AI33 hesabındaki API anahtarını ve seçili Voice ID'ni girerek tariflerin adım adım o sesle okunmasını sağla; istersen kendi ses örneğini kaydedip klonla.",
+                text = "Adım adım Türkçe sesli rehberin okuma hızını kendi mutfak ritmine göre ayarlayabilirsin.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Rehberde AI33 seçili sesini kullan",
-                    style = MaterialTheme.typography.titleSmall
-                )
-                Switch(checked = useAi33, onCheckedChange = { useAi33 = it })
-            }
-
-            OutlinedTextField(
-                value = apiKey,
-                onValueChange = { apiKey = it },
-                label = { Text("AI33 API Anahtarı (xi-api-key)") },
-                placeholder = { Text("sk_...") },
-                singleLine = true,
-                visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { showApiKey = !showApiKey }) {
-                        Icon(
-                            imageVector = if (showApiKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = null
-                        )
-                    }
-                },
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = voiceId,
-                    onValueChange = { voiceId = it },
-                    label = { Text("Seçili Voice ID") },
-                    placeholder = { Text("Örn. pNInz6obpg...") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1.2f)
-                )
-                OutlinedTextField(
-                    value = voiceName,
-                    onValueChange = { voiceName = it },
-                    label = { Text("Ses Etiketi") },
-                    placeholder = { Text("Örn. Benim Sesim") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = baseUrl,
-                    onValueChange = { baseUrl = it },
-                    label = { Text("API Adresi") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1.2f)
-                )
-                OutlinedTextField(
-                    value = modelId,
-                    onValueChange = { modelId = it },
-                    label = { Text("Model") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Konuşma Hızı (Tane Tane Akış)",
+                        text = "Konuşma Hızı",
                         style = MaterialTheme.typography.labelLarge
                     )
                     Text(
-                        text = String.format(TurkishText.LOCALE, "%.2f×", ai33Speed),
+                        text = String.format(TurkishText.LOCALE, "%.2f×", speechSpeed),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
                 Slider(
-                    value = ai33Speed,
-                    onValueChange = { ai33Speed = it },
+                    value = speechSpeed,
+                    onValueChange = { speechSpeed = it },
                     valueRange = 0.75f..1.30f
                 )
             }
@@ -1221,178 +1224,44 @@ private fun Ai33VoiceStudioSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = { viewModel.fetchAi33Voices(baseUrl, apiKey) },
-                    enabled = !voiceBusy,
-                    shape = RoundedCornerShape(12.dp),
+                    onClick = {
+                        if (isSpeaking) viewModel.stopVoicePlayback()
+                        else viewModel.testGuideVoice(speechSpeed)
+                    },
+                    enabled = !isLoading,
+                    shape = CircleShape,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Seslerimi Getir")
+                    Icon(
+                        imageVector = if (isSpeaking) Icons.Rounded.Stop else Icons.Rounded.GraphicEq,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        when {
+                            isLoading -> "Hazırlanıyor…"
+                            isSpeaking -> "Durdur"
+                            else -> "Test Et"
+                        }
+                    )
                 }
+
                 Button(
-                    onClick = { viewModel.saveVoiceSettings(currentDraftSettings()) },
-                    shape = RoundedCornerShape(12.dp),
+                    onClick = { viewModel.saveVoiceSpeed(speechSpeed) },
+                    shape = CircleShape,
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Kaydet")
                 }
             }
 
-            if (remoteVoices.isNotEmpty()) {
+            voiceFeedback?.let { msg ->
                 Text(
-                    text = "AI33 Hesabındaki Sesler (${remoteVoices.size})",
-                    style = MaterialTheme.typography.labelLarge,
+                    text = msg,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    remoteVoices.take(8).forEach { v ->
-                        val picked = v.voiceId == voiceId
-                        Surface(
-                            onClick = {
-                                voiceId = v.voiceId
-                                voiceName = v.name
-                                useAi33 = true
-                                viewModel.saveVoiceSettings(
-                                    currentDraftSettings().copy(
-                                        voiceId = v.voiceId,
-                                        voiceName = v.name,
-                                        useAi33 = true
-                                    )
-                                )
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (picked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(1.dp, if (picked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(text = v.name, style = MaterialTheme.typography.labelLarge)
-                                    Text(
-                                        text = v.voiceId,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                if (picked) {
-                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            OutlinedButton(
-                onClick = {
-                    if (isSpeaking) viewModel.stopVoicePlayback()
-                    else viewModel.testSelectedVoice(currentDraftSettings())
-                },
-                enabled = !isLoading,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = if (isSpeaking) Icons.Rounded.Stop else Icons.Rounded.GraphicEq,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    when {
-                        isLoading -> "AI33 Sesi Hazırlanıyor…"
-                        isSpeaking -> "Test Sesini Durdur"
-                        else -> "Seçili Sesi Test Et"
-                    }
-                )
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // Kendi Ses Örneğini Kaydet & Klonla
-            Text(
-                text = "Kendi Sesini Kaydet & Klonla",
-                style = MaterialTheme.typography.titleMedium
-            )
-            OutlinedTextField(
-                value = cloneName,
-                onValueChange = { cloneName = it },
-                label = { Text("Klonlanacak Ses Adı") },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = {
-                        if (isRecording) {
-                            val file = recorder.stopRecording()
-                            isRecording = false
-                            if (file != null) {
-                                viewModel.onSampleRecorded(file.absolutePath)
-                            } else {
-                                recordError = "Kayıt çok kısa oldu, en az birkaç saniye konuşun."
-                            }
-                        } else {
-                            val granted = ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.RECORD_AUDIO
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (granted) {
-                                recorder.startRecording("voice_samples", "sample")
-                                    .onSuccess {
-                                        isRecording = true
-                                        recordError = null
-                                    }
-                                    .onFailure { recordError = "Mikrofon açılamadı." }
-                            } else {
-                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = if (isRecording) Icons.Rounded.Stop else Icons.Rounded.Mic,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isRecording) "Kaydı Bitir" else "Örnek Kaydet")
-                }
-
-                OutlinedButton(
-                    onClick = viewModel::playRecordedSample,
-                    enabled = saved.recordedSamplePath.isNotBlank() && !isRecording,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Dinle")
-                }
-            }
-
-            OutlinedButton(
-                onClick = { viewModel.cloneRecordedVoice(cloneName, currentDraftSettings()) },
-                enabled = saved.recordedSamplePath.isNotBlank() && !voiceBusy && !isRecording,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(if (voiceBusy) "Klonlanıyor…" else "Kaydı AI33'e Gönder & Klonla")
-            }
-
-            recordError?.let { err ->
-                Text(text = err, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
-            }
-            voiceFeedback?.let { msg ->
-                Text(text = msg, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
             }
 
             Spacer(modifier = Modifier.height(12.dp))

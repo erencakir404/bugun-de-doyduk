@@ -18,10 +18,9 @@ class BugundeDoydukApp : Application() {
         super.onCreate()
         container = AppContainer(this)
 
-        // Arka planda 6 saatte bir (internet bağlıyken) otomatik 7 market fiyat güncellemesi
-        PriceSyncWorker.schedule(this)
-
         appScope.launch {
+            // Arka planda 6 saatte bir (internet bağlıyken) otomatik 7 market fiyat güncellemesi
+            PriceSyncWorker.schedule(this@BugundeDoydukApp)
             container.recipeRepository.ensureSeeded()
             // Açılışta gelen fiyat güncellemelerini otomatik kontrol et (ETag destekli)
             container.recipeRepository.autoSyncMarketPricesIfStale()

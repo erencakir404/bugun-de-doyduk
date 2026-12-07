@@ -113,20 +113,20 @@ class VoiceGuideManager(
         if (shouldUseAi33) {
             activeJob = scope.launch {
                 _isLoadingAudio.value = true
-                _statusMessage.value = "AI33 seçili ses hazırlanıyor…"
+                _statusMessage.value = "Sesli rehber hazırlanıyor…"
                 when (val result = ai33Client.synthesizeSpeech(fluentText, settings)) {
                     is Ai33AudioResult.Success -> {
                         _isLoadingAudio.value = false
                         _statusMessage.value = if (result.fromCache) {
-                            "AI33 seçili ses • önbellekten"
+                            "Sesli rehber hazır"
                         } else {
-                            "AI33 seçili ses oynatılıyor"
+                            "Sesli rehber oynatılıyor"
                         }
                         playAudioFile(result.file, onComplete)
                     }
                     is Ai33AudioResult.Error -> {
                         _isLoadingAudio.value = false
-                        _statusMessage.value = "${result.message} • Cihaz sesine geçildi."
+                        _statusMessage.value = "Çevrimdışı sesli rehber kullanılıyor"
                         speakWithDeviceTts(fluentText, onComplete, settings.ttsRate)
                     }
                 }

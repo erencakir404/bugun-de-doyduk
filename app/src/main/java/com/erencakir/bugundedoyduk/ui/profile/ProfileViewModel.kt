@@ -14,10 +14,7 @@ import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
 import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
 import com.erencakir.bugundedoyduk.ui.theme.ThemeMode
 import com.erencakir.bugundedoyduk.ui.theme.ThemePreferenceManager
-import com.erencakir.bugundedoyduk.data.voice.Ai33CloneResult
 import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
-import com.erencakir.bugundedoyduk.data.voice.Ai33VoicesResult
-import com.erencakir.bugundedoyduk.data.voice.RemoteVoiceItem
 import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
 import com.erencakir.bugundedoyduk.data.voice.VoiceSettings
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
@@ -30,7 +27,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProfileViewModel(
@@ -88,12 +84,6 @@ class ProfileViewModel(
 
     private val _priceSyncMessage = MutableStateFlow<String?>(null)
     val priceSyncMessage: StateFlow<String?> = _priceSyncMessage.asStateFlow()
-
-    private val _remoteVoices = MutableStateFlow<List<RemoteVoiceItem>>(emptyList())
-    val remoteVoices: StateFlow<List<RemoteVoiceItem>> = _remoteVoices.asStateFlow()
-
-    private val _voiceBusy = MutableStateFlow(false)
-    val voiceBusy: StateFlow<Boolean> = _voiceBusy.asStateFlow()
 
     private val _voiceFeedback = MutableStateFlow<String?>(null)
     val voiceFeedback: StateFlow<String?> = _voiceFeedback.asStateFlow()
@@ -226,87 +216,25 @@ class ProfileViewModel(
         }
     }
 
-    fun saveVoiceSettings(updated: VoiceSettings) {
+    fun saveVoiceSpeed(speed: Float) {
+        val current = ai33VoiceClient.settings.value
+        ai33VoiceClient.saveSettings(
+            current.copy(ai33Speed = speed, ttsRate = speed)
+        )
+        _voiceFeedback.value = "Sesli rehber hızı kaydedildi."
+    }
+
+    fun testGuideVoice(speed: Float) {
+        val current = ai33VoiceClient.settings.value
+        val updated = current.copy(ai33Speed = speed, ttsRate = speed)
         ai33VoiceClient.saveSettings(updated)
-        _voiceFeedback.value = if (updated.useAi33 && updated.isAi33Configured) {
-            "AI33 ses ayarları kaydedildi ve aktif edildi."
-        } else {
-            "Ses ayarları kaydedildi."
-        }
-    }
-
-    fun fetchAi33Voices(baseUrl: String, apiKey: String) {
-        if (!_voiceBusy.compareAndSet(false, true)) return
-        _voiceFeedback.value = null
-        viewModelScope.launch {
-            try {
-                when (val res = ai33VoiceClient.fetchVoices(baseUrl, apiKey)) {
-                    is Ai33VoicesResult.Success -> {
-                        _remoteVoices.value = res.voices
-                        _voiceFeedback.value = "${res.voices.size} ses bulundu! Aşağıdan seçili sesini dokunarak seçebilirsin."
-                    }
-                    is Ai33VoicesResult.Error -> {
-                        _voiceFeedback.value = res.message
-                    }
-                }
-            } finally {
-                _voiceBusy.value = false
-            }
-        }
-    }
-
-    fun testSelectedVoice(settingsToTest: VoiceSettings) {
-        ai33VoiceClient.saveSettings(settingsToTest)
         val demoText = "Merhaba. Bugün de Doyduk mutfağına hoş geldin. İki yüz gram yoğurt, bir adet muz ve bir tutam tarçın ile tarifimizi adım adım birlikte hazırlayacağız."
-        voiceGuideManager.speak(demoText, forceAi33 = settingsToTest.useAi33 && settingsToTest.isAi33Configured)
-        _voiceFeedback.value = if (settingsToTest.useAi33 && settingsToTest.isAi33Configured) {
-            "AI33 seçili ses test ediliyor…"
-        } else {
-            "Cihaz Türkçe rehber sesi test ediliyor…"
-        }
+        voiceGuideManager.speak(demoText, speedOverride = speed)
+        _voiceFeedback.value = "Sesli rehber test ediliyor…"
     }
 
     fun stopVoicePlayback() {
         voiceGuideManager.stop()
-    }
-
-    fun onSampleRecorded(path: String) {
-        ai33VoiceClient.updateRecordedSample(path)
-        _voiceFeedback.value = "Kendi ses örneğin kaydedildi. Dinleyebilir veya AI33 hesabında klonlayabilirsin."
-    }
-
-    fun playRecordedSample() {
-        val path = ai33VoiceClient.settings.value.recordedSamplePath
-        if (path.isBlank()) {
-            _voiceFeedback.value = "Önce ses örneği kaydedin."
-        } else {
-            voiceGuideManager.playLocalFile(path)
-        }
-    }
-
-    fun cloneRecordedVoice(voiceName: String, currentSettings: VoiceSettings) {
-        val path = currentSettings.recordedSamplePath
-        if (path.isBlank()) {
-            _voiceFeedback.value = "Klonlamak için önce kendi ses örneğini kaydetmelisin."
-            return
-        }
-        if (!_voiceBusy.compareAndSet(false, true)) return
-        _voiceFeedback.value = "Ses örneği AI33'e gönderiliyor ve klonlanıyor…"
-        viewModelScope.launch {
-            try {
-                ai33VoiceClient.saveSettings(currentSettings)
-                when (val res = ai33VoiceClient.cloneVoiceFromSample(voiceName, File(path), currentSettings)) {
-                    is Ai33CloneResult.Success -> {
-                        _voiceFeedback.value = "Klonlandı! \"${res.voiceName}\" (ID: ${res.voiceId}) aktif ses olarak seçildi."
-                    }
-                    is Ai33CloneResult.Error -> {
-                        _voiceFeedback.value = res.message
-                    }
-                }
-            } finally {
-                _voiceBusy.value = false
-            }
-        }
     }
 
     companion object {

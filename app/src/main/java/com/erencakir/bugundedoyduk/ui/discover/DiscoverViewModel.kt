@@ -3,7 +3,10 @@ package com.erencakir.bugundedoyduk.ui.discover
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.data.model.MarketOption
+import com.erencakir.bugundedoyduk.data.network.ConnectivityObserver
+import com.erencakir.bugundedoyduk.data.remote.CommunityResult
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
 import com.erencakir.bugundedoyduk.data.repository.ShoppingBasketSummary
 import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
@@ -11,8 +14,6 @@ import com.erencakir.bugundedoyduk.domain.PantryMatchResult
 import com.erencakir.bugundedoyduk.domain.RecipeTools
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
-import com.erencakir.bugundedoyduk.data.network.ConnectivityObserver
-import com.erencakir.bugundedoyduk.data.remote.CommunityResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,12 +28,21 @@ enum class DiscoverTab(val label: String) {
     SHOPPING("Alışveriş Listem")
 }
 
+enum class CommunityFilter(val label: String) {
+    POPULAR("Popüler"),
+    CHEAPEST("En Ekonomik"),
+    KETTLE_MICROWAVE("Kettle & Mikrodalga"),
+    UNDER_10_MIN("10 dk Altı")
+}
+
 data class DiscoverUiState(
     val availableIngredients: List<String> = emptyList(),
     val selectedIngredients: Set<String> = emptySet(),
     val ingredientSearch: String = "",
     val pantryMatches: List<PantryMatchResult> = emptyList(),
+    val pantryFeedback: String? = null,
     val communityRecipes: List<RecipeWithCost> = emptyList(),
+    val communityFilter: CommunityFilter = CommunityFilter.POPULAR,
     val isOnline: Boolean = true,
     val isRefreshingCommunity: Boolean = false,
     val communityNotice: String? = null,
@@ -49,6 +59,8 @@ class DiscoverViewModel(
 
     private val selectedIngredientsFlow = MutableStateFlow<Set<String>>(emptySet())
     private val ingredientSearchFlow = MutableStateFlow("")
+    private val pantryFeedbackFlow = MutableStateFlow<String?>(null)
+    private val communityFilterFlow = MutableStateFlow(CommunityFilter.POPULAR)
     private val refreshingFlow = MutableStateFlow(false)
     private val communityNoticeFlow = MutableStateFlow<String?>(null)
     private val selectedBasketMarketFlow = MutableStateFlow(MarketOption.EN_UCUZ)
@@ -56,9 +68,9 @@ class DiscoverViewModel(
     private val pantryFlow = combine(
         recipeRepository.observeCatalogRecipes(),
         selectedIngredientsFlow,
-        ingredientSearchFlow
-    ) { catalog, selected, search ->
-        // Malzemeleri tariflerde geçme sıklığına göre sırala (en kullanışlı yurt malzemeleri başta)
+        ingredientSearchFlow,
+        pantryFeedbackFlow
+    ) { catalog, selected, search, feedback ->
         val freq = LinkedHashMap<String, Pair<String, Int>>()
         catalog.forEach { entry ->
             entry.recipe.ingredients.forEach { ing ->
@@ -80,31 +92,47 @@ class DiscoverViewModel(
             sortedAll.filter { TurkishText.foldForSearch(it).contains(queryNorm) }
         }
         val matches = RecipeTools.matchRecipesByPantry(catalog, selected)
-        Triple(filteredIngredients, selected, matches)
+        PantryMeta(filteredIngredients, selected, search, matches, feedback)
     }
 
     private val communityFlow = combine(
         recipeRepository.observeCommunityRecipes(),
+        communityFilterFlow,
         connectivityObserver.isOnline,
         refreshingFlow,
         communityNoticeFlow
-    ) { community, isOnline, refreshing, notice ->
-        CommunityMeta(community, isOnline, refreshing, notice)
+    ) { community, filter, isOnline, refreshing, notice ->
+        val filtered = when (filter) {
+            CommunityFilter.POPULAR -> community.sortedWith(
+                compareByDescending<RecipeWithCost> { it.isFavorite }
+                    .thenByDescending { it.recipe.createdAt }
+            )
+            CommunityFilter.CHEAPEST -> community.sortedBy {
+                it.cost.perPortionCostFor(it.cost.marketTotals.cheapestCheckoutMarket, it.recipe.portions)
+            }
+            CommunityFilter.KETTLE_MICROWAVE -> community.filter {
+                it.recipe.equipment == EquipmentType.KETTLE ||
+                    it.recipe.equipment == EquipmentType.MIKRODALGA_ORTAK_MUTFAK
+            }
+            CommunityFilter.UNDER_10_MIN -> community.filter { it.recipe.prepMinutes <= 10 }
+        }
+        CommunityMeta(filtered, filter, isOnline, refreshing, notice)
     }
 
     val uiState: StateFlow<DiscoverUiState> = combine(
         pantryFlow,
-        ingredientSearchFlow,
         communityFlow,
         shoppingListRepository.observeBasket(),
         selectedBasketMarketFlow
-    ) { (ingredients, selected, matches), search, communityMeta, basket, selectedMarket ->
+    ) { pantry, communityMeta, basket, selectedMarket ->
         DiscoverUiState(
-            availableIngredients = ingredients,
-            selectedIngredients = selected,
-            ingredientSearch = search,
-            pantryMatches = matches,
+            availableIngredients = pantry.ingredients,
+            selectedIngredients = pantry.selected,
+            ingredientSearch = pantry.search,
+            pantryMatches = pantry.matches,
+            pantryFeedback = pantry.feedback,
             communityRecipes = communityMeta.recipes,
+            communityFilter = communityMeta.filter,
             isOnline = communityMeta.isOnline,
             isRefreshingCommunity = communityMeta.refreshing,
             communityNotice = communityMeta.notice,
@@ -127,13 +155,33 @@ class DiscoverViewModel(
     }
 
     fun onToggleIngredient(name: String) {
+        pantryFeedbackFlow.value = null
         selectedIngredientsFlow.update { current ->
             if (name in current) current - name else current + name
         }
     }
 
     fun onClearIngredients() {
+        pantryFeedbackFlow.value = null
         selectedIngredientsFlow.value = emptySet()
+    }
+
+    fun onAddMissingToShopping(match: PantryMatchResult) {
+        viewModelScope.launch {
+            val count = shoppingListRepository.addMissingIngredients(
+                recipe = match.item.recipe,
+                missingNames = match.missingIngredients.toSet()
+            )
+            pantryFeedbackFlow.value = "$count eksik malzeme Alışveriş Listene eklendi."
+        }
+    }
+
+    fun clearPantryFeedback() {
+        pantryFeedbackFlow.value = null
+    }
+
+    fun onSelectCommunityFilter(filter: CommunityFilter) {
+        communityFilterFlow.value = filter
     }
 
     fun refreshCommunity() {
@@ -180,8 +228,17 @@ class DiscoverViewModel(
         }
     }
 
+    private data class PantryMeta(
+        val ingredients: List<String>,
+        val selected: Set<String>,
+        val search: String,
+        val matches: List<PantryMatchResult>,
+        val feedback: String?
+    )
+
     private data class CommunityMeta(
         val recipes: List<RecipeWithCost>,
+        val filter: CommunityFilter,
         val isOnline: Boolean,
         val refreshing: Boolean,
         val notice: String?

@@ -82,9 +82,19 @@ class ShoppingListRepository(
     }
 
     suspend fun addRecipeIngredients(recipe: Recipe): Int {
+        return addIngredientsSubset(recipe, recipe.ingredients)
+    }
+
+    suspend fun addMissingIngredients(recipe: Recipe, missingNames: Set<String>): Int {
+        val normalizedMissing = missingNames.map { TurkishText.foldForSearch(it) }.toSet()
+        val subset = recipe.ingredients.filter { TurkishText.foldForSearch(it.name) in normalizedMissing }
+        return addIngredientsSubset(recipe, subset.ifEmpty { recipe.ingredients })
+    }
+
+    private suspend fun addIngredientsSubset(recipe: Recipe, items: List<IngredientItem>): Int {
         val now = System.currentTimeMillis()
         var addedCount = 0
-        recipe.ingredients.forEach { ing ->
+        items.forEach { ing ->
             val key = "${TurkishText.normalize(ing.name)}::${TurkishText.normalize(ing.unit)}"
             val existing = dao.findByKey(key)
             val newAmount = if (existing != null) {

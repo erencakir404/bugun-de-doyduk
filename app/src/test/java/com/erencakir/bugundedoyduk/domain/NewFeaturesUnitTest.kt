@@ -103,4 +103,28 @@ class NewFeaturesUnitTest {
         assertTrue(speech.contains("iki yüz mililitre"))
         assertFalse(speech.any { it.isDigit() })
     }
+
+    @Test
+    fun stitchFormattersKaraokeSplitterAndDraftGeneratorWork() {
+        assertEquals("48,20 ₺", TurkishText.formatTl(48.2))
+        assertEquals("1.335,00 ₺", TurkishText.formatTl(1335.0))
+        assertEquals("~121,79 ₺", TurkishText.formatTl(121.79, approx = true))
+
+        val sentences = RecipeNarrator.splitIntoKaraokeSentences(
+            "60 g beyaz peyniri ezin. Üzerine 1 tutam nane ekleyin. 300 ml ayranla karıştırın."
+        )
+        assertEquals(3, sentences.size)
+        assertEquals("60 g beyaz peyniri ezin.", sentences[0])
+
+        val draft = RecipeDraftGenerator.generateFromPrompt("6 kişilik ton balıklı, peynirli ayran soslu yurt dürümü")
+        assertEquals(6, draft.portions)
+        assertEquals(4, draft.sections.size)
+        assertEquals(EquipmentType.PISIRMESIZ, draft.equipment)
+
+        val customDraft = RecipeDraftGenerator.generateFromPrompt("3 kişilik kettle yulaf ve muzlu kahvaltı")
+        assertEquals(3, customDraft.portions)
+        assertEquals(EquipmentType.KETTLE, customDraft.equipment)
+        assertEquals(RecipeCategory.KAHVALTI, customDraft.category)
+        assertTrue(customDraft.sections.flatMap { it.ingredients }.isNotEmpty())
+    }
 }

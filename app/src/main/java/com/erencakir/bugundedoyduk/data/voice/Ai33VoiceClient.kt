@@ -55,7 +55,8 @@ data class VoiceSettings(
 data class RemoteVoiceItem(
     val voiceId: String,
     val name: String,
-    val category: String = ""
+    val category: String = "",
+    val description: String = ""
 )
 
 sealed interface Ai33VoicesResult {
@@ -95,68 +96,81 @@ class Ai33VoiceClient(context: Context) {
         val defaultBase = BuildConfig.DEFAULT_AI33_BASE_URL.ifBlank { VoiceSettings.DEFAULT_BASE_URL }
         val defaultKey = BuildConfig.DEFAULT_AI33_API_KEY
         val defaultVoiceId = BuildConfig.DEFAULT_AI33_VOICE_ID
-        val defaultVoiceName = BuildConfig.DEFAULT_AI33_VOICE_NAME
+        val defaultVoiceName = BuildConfig.DEFAULT_AI33_VOICE_NAME.ifBlank { "Türkçe Rehber" }
         val defaultSpeed = BuildConfig.DEFAULT_AI33_SPEED.toFloatOrNull()?.coerceIn(0.5f, 1.5f)
             ?: VoiceSettings.DEFAULT_SPEED
         val hasBuiltInVoice = defaultKey.isNotBlank() && defaultVoiceId.isNotBlank()
 
-        val savedKey = prefs.getString(KEY_API_KEY, null)
-        val savedVoiceId = prefs.getString(KEY_VOICE_ID, null)
-        val hasSavedCustom = !savedKey.isNullOrBlank() && !savedVoiceId.isNullOrBlank()
-
-        val resolvedKey = savedKey?.takeIf { hasSavedCustom } ?: defaultKey
-        val resolvedVoiceId = savedVoiceId?.takeIf { hasSavedCustom } ?: defaultVoiceId
-        val resolvedVoiceName = if (hasSavedCustom) {
-            prefs.getString(KEY_VOICE_NAME, "").orEmpty()
-        } else {
-            defaultVoiceName
-        }
-        val resolvedUseAi33 = if (prefs.contains(KEY_USE_AI33)) {
-            prefs.getBoolean(KEY_USE_AI33, hasBuiltInVoice)
-        } else {
-            hasBuiltInVoice
-        }
+        // Tek sabit ses (yerleşik Türkçe rehber sesi) her zaman kullanılır; yalnızca konuşma hızı kullanıcıya aittir.
+        val savedSpeed = prefs.getFloat(KEY_AI33_SPEED, defaultSpeed).coerceIn(0.5f, 1.5f)
 
         return VoiceSettings(
-            baseUrl = prefs.getString(KEY_BASE_URL, defaultBase)
-                ?.ifBlank { defaultBase } ?: defaultBase,
-            apiKey = resolvedKey,
-            voiceId = resolvedVoiceId,
-            voiceName = resolvedVoiceName,
-            modelId = prefs.getString(KEY_MODEL_ID, VoiceSettings.DEFAULT_MODEL_ID)
-                ?.ifBlank { VoiceSettings.DEFAULT_MODEL_ID } ?: VoiceSettings.DEFAULT_MODEL_ID,
-            ai33Speed = prefs.getFloat(KEY_AI33_SPEED, defaultSpeed).coerceIn(0.5f, 1.5f),
-            useAi33 = resolvedUseAi33,
-            ttsRate = prefs.getFloat(KEY_TTS_RATE, 1.0f).coerceIn(0.6f, 1.5f),
+            baseUrl = defaultBase,
+            apiKey = defaultKey,
+            voiceId = defaultVoiceId,
+            voiceName = defaultVoiceName,
+            modelId = VoiceSettings.DEFAULT_MODEL_ID,
+            ai33Speed = savedSpeed,
+            useAi33 = hasBuiltInVoice,
+            ttsRate = prefs.getFloat(KEY_TTS_RATE, savedSpeed).coerceIn(0.6f, 1.5f),
             ttsPitch = prefs.getFloat(KEY_TTS_PITCH, 1.0f).coerceIn(0.7f, 1.4f),
             recordedSamplePath = prefs.getString(KEY_SAMPLE_PATH, "").orEmpty()
         )
     }
 
     fun saveSettings(updated: VoiceSettings) {
+        val defaultBase = BuildConfig.DEFAULT_AI33_BASE_URL.ifBlank { VoiceSettings.DEFAULT_BASE_URL }
+        val defaultKey = BuildConfig.DEFAULT_AI33_API_KEY
+        val defaultVoiceId = BuildConfig.DEFAULT_AI33_VOICE_ID
+        val defaultVoiceName = BuildConfig.DEFAULT_AI33_VOICE_NAME.ifBlank { "Türkçe Rehber" }
+        val hasBuiltInVoice = defaultKey.isNotBlank() && defaultVoiceId.isNotBlank()
+
         val cleaned = updated.copy(
-            baseUrl = updated.baseUrl.trim().trimEnd('/').ifBlank { VoiceSettings.DEFAULT_BASE_URL },
-            apiKey = updated.apiKey.trim(),
-            voiceId = updated.voiceId.trim(),
-            voiceName = updated.voiceName.trim(),
-            modelId = updated.modelId.trim().ifBlank { VoiceSettings.DEFAULT_MODEL_ID },
+            baseUrl = defaultBase,
+            apiKey = defaultKey,
+            voiceId = defaultVoiceId,
+            voiceName = defaultVoiceName,
+            modelId = VoiceSettings.DEFAULT_MODEL_ID,
             ai33Speed = updated.ai33Speed.coerceIn(0.5f, 1.5f),
+            useAi33 = hasBuiltInVoice,
             ttsRate = updated.ttsRate.coerceIn(0.6f, 1.5f),
             ttsPitch = updated.ttsPitch.coerceIn(0.7f, 1.4f)
         )
         prefs.edit()
-            .putString(KEY_BASE_URL, cleaned.baseUrl)
-            .putString(KEY_API_KEY, cleaned.apiKey)
-            .putString(KEY_VOICE_ID, cleaned.voiceId)
-            .putString(KEY_VOICE_NAME, cleaned.voiceName)
-            .putString(KEY_MODEL_ID, cleaned.modelId)
+            .putInt(KEY_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION)
             .putFloat(KEY_AI33_SPEED, cleaned.ai33Speed)
-            .putBoolean(KEY_USE_AI33, cleaned.useAi33)
             .putFloat(KEY_TTS_RATE, cleaned.ttsRate)
             .putFloat(KEY_TTS_PITCH, cleaned.ttsPitch)
             .putString(KEY_SAMPLE_PATH, cleaned.recordedSamplePath)
             .apply()
         _settings.value = cleaned
+    }
+
+    suspend fun fetchCredits(
+        baseUrlOverride: String = _settings.value.baseUrl,
+        apiKeyOverride: String = _settings.value.apiKey
+    ): Int? = withContext(Dispatchers.IO) {
+        val base = baseUrlOverride.trim().trimEnd('/')
+        val key = apiKeyOverride.trim()
+        if (base.isBlank() || key.isBlank()) return@withContext null
+        runCatching {
+            val conn = (URL("$base/v1/credits").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8_000
+                readTimeout = 8_000
+                setRequestProperty("xi-api-key", key)
+                setRequestProperty("User-Agent", MOBILE_USER_AGENT)
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                if (conn.responseCode in 200..299) {
+                    val obj = JSONObject(readBody(conn, true))
+                    if (obj.has("credits")) obj.optInt("credits", -1).takeIf { it >= 0 } else null
+                } else null
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull()
     }
 
     fun updateRecordedSample(path: String) {
@@ -170,15 +184,21 @@ class Ai33VoiceClient(context: Context) {
     suspend fun fetchVoices(
         baseUrlOverride: String = _settings.value.baseUrl,
         apiKeyOverride: String = _settings.value.apiKey,
-        provider: String = "fishaudio"
+        provider: String = "fishaudio",
+        searchQuery: String = "tr"
     ): Ai33VoicesResult = withContext(Dispatchers.IO) {
         val base = baseUrlOverride.trim().trimEnd('/')
         val key = apiKeyOverride.trim()
         if (base.isBlank() || key.isBlank()) {
             return@withContext Ai33VoicesResult.Error("Ses listesini almak için önce AI33 API anahtarınızı girin.")
         }
+        val encodedSearch = java.net.URLEncoder.encode(searchQuery.trim(), "UTF-8")
         val endpoint = if (base.contains("ai33.pro", ignoreCase = true)) {
-            "$base/v3/voices?provider=$provider&page_size=30"
+            if (encodedSearch.isNotBlank()) {
+                "$base/v3/voices?provider=$provider&search=$encodedSearch&page_size=30"
+            } else {
+                "$base/v3/voices?provider=$provider&page_size=30"
+            }
         } else {
             "$base/v1/voices"
         }
@@ -197,7 +217,16 @@ class Ai33VoiceClient(context: Context) {
                 if (code !in 200..299) {
                     return@withContext Ai33VoicesResult.Error("AI33 ses listesi alınamadı (HTTP $code): ${extractError(body)}")
                 }
-                val voices = parseVoicesJson(body)
+                val parsed = parseVoicesJson(body)
+                val voices = parsed.sortedWith(
+                    compareByDescending<RemoteVoiceItem> { it.category.equals("tr", ignoreCase = true) }
+                        .thenByDescending {
+                            it.name.contains("türk", ignoreCase = true) ||
+                                it.name.contains("turk", ignoreCase = true) ||
+                                it.description.contains("turkish", ignoreCase = true) ||
+                                it.description.contains("türkçe", ignoreCase = true)
+                        }
+                )
                 if (voices.isEmpty()) {
                     Ai33VoicesResult.Error("Ses bulunamadı; seçili Voice ID'yi doğrudan girebilirsiniz.")
                 } else {
@@ -217,7 +246,7 @@ class Ai33VoiceClient(context: Context) {
     ): Ai33AudioResult = withContext(Dispatchers.IO) {
         val cfg = settingsOverride
         if (!cfg.isAi33Configured) {
-            return@withContext Ai33AudioResult.Error("AI33 API anahtarı ve seçili Voice ID tanımlı değil.")
+            return@withContext Ai33AudioResult.Error("Sesli rehber yapılandırması bulunamadı.")
         }
         val cleanText = text.trim()
         if (cleanText.isBlank()) {
@@ -271,7 +300,7 @@ class Ai33VoiceClient(context: Context) {
                 conn.disconnect()
             }
         } catch (e: Exception) {
-            Ai33AudioResult.Error("AI33 V3 ses isteği başarısız: ${e.localizedMessage ?: "Bağlantı hatası"}")
+            Ai33AudioResult.Error("Sesli rehber bağlantısı kurulamadı.")
         }
     }
 
@@ -318,8 +347,7 @@ class Ai33VoiceClient(context: Context) {
         val contentType = conn.contentType.orEmpty().lowercase()
 
         if (code !in 200..299) {
-            val errBody = readBody(conn, false)
-            return Ai33AudioResult.Error("AI33 ses üretemedi (HTTP $code): ${extractError(errBody)}")
+            return Ai33AudioResult.Error("Sesli rehber şu an yanıt veremedi.")
         }
 
         if (contentType.contains("audio") || contentType.contains("octet-stream")) {
@@ -330,12 +358,12 @@ class Ai33VoiceClient(context: Context) {
                 return Ai33AudioResult.Success(cachedFile, fromCache = false)
             }
             cachedFile.delete()
-            return Ai33AudioResult.Error("AI33 boş ses verisi döndürdü.")
+            return Ai33AudioResult.Error("Ses verisi alınamadı.")
         }
 
         val jsonBody = readBody(conn, true)
         val obj = runCatching { JSONObject(jsonBody) }.getOrNull()
-            ?: return Ai33AudioResult.Error("AI33 yanıtı okunamadı.")
+            ?: return Ai33AudioResult.Error("Ses yanıtı okunamadı.")
 
         val directUrl = extractAudioUrl(obj)
         if (!directUrl.isNullOrBlank()) {
@@ -347,7 +375,7 @@ class Ai33VoiceClient(context: Context) {
             return pollTaskAndDownload(cfg.baseUrl, cfg.apiKey, taskId, cachedFile)
         }
 
-        return Ai33AudioResult.Error("AI33 yanıtında ses bağlantısı bulunamadı: ${extractError(jsonBody)}")
+        return Ai33AudioResult.Error("Ses bağlantısı alınamadı.")
     }
 
     suspend fun cloneVoiceFromSample(
@@ -442,8 +470,7 @@ class Ai33VoiceClient(context: Context) {
                             return downloadAudioFile(audioUrl, targetFile)
                         }
                         if (status == "error" || status == "failed") {
-                            val errMsg = obj.optString("error_message").ifBlank { extractError(body) }
-                            return Ai33AudioResult.Error("AI33 ses üretimi başarısız: $errMsg")
+                            return Ai33AudioResult.Error("Ses hazırlanamadı.")
                         }
                     }
                 }
@@ -451,7 +478,7 @@ class Ai33VoiceClient(context: Context) {
                 conn.disconnect()
             }
         }
-        return Ai33AudioResult.Error("AI33 ses üretimi zaman aşımına uğradı. Tekrar deneyin.")
+        return Ai33AudioResult.Error("Ses hazırlama zaman aşımına uğradı.")
     }
 
     private fun downloadAudioFile(audioUrl: String, targetFile: File): Ai33AudioResult {
@@ -508,9 +535,10 @@ class Ai33VoiceClient(context: Context) {
                 val item = array.optJSONObject(i) ?: continue
                 val id = item.optString("voice_id").ifBlank { item.optString("id") }
                 val name = item.optString("name").ifBlank { id }
-                val category = item.optString("category").ifBlank { item.optString("language") }
+                val category = item.optString("language").ifBlank { item.optString("category") }
+                val description = item.optString("description")
                 if (id.isNotBlank()) {
-                    out.add(RemoteVoiceItem(voiceId = id, name = name, category = category))
+                    out.add(RemoteVoiceItem(voiceId = id, name = name, category = category, description = description))
                 }
             }
         }
@@ -560,6 +588,8 @@ class Ai33VoiceClient(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "bugunde_doyduk_voice"
+        private const val CURRENT_SCHEMA_VERSION = 2
+        private const val KEY_SCHEMA_VERSION = "ai33_schema_version"
         private const val KEY_BASE_URL = "ai33_base_url"
         private const val KEY_API_KEY = "ai33_api_key"
         private const val KEY_VOICE_ID = "ai33_voice_id"
@@ -572,5 +602,53 @@ class Ai33VoiceClient(context: Context) {
         private const val KEY_SAMPLE_PATH = "voice_sample_path"
         private const val MOBILE_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+
+        /**
+         * AI33.pro Fish Audio V3 üzerinden doğrulanmış Türkçe ve popüler Fish sesleri.
+         */
+        val CURATED_FISH_VOICES: List<RemoteVoiceItem> = listOf(
+            RemoteVoiceItem(
+                voiceId = "fishaudio_778d117554c9470bb7c664a781fe13a5",
+                name = "Kerem (Fish TR)",
+                category = "tr",
+                description = "Doğal, akıcı ve net Türkçe erkek anlatıcı"
+            ),
+            RemoteVoiceItem(
+                voiceId = "fishaudio_979c28ed51854fb6ad98df0070861d09",
+                name = "Elif (Fish TR)",
+                category = "tr",
+                description = "Doğal ve profesyonel Türkçe kadın anlatıcı"
+            ),
+            RemoteVoiceItem(
+                voiceId = "fishaudio_8f0984f38785468eb3a4bd00cba60692",
+                name = "Ece (Fish TR)",
+                category = "tr",
+                description = "Sıcak, samimi genç Türkçe kadın sesi"
+            ),
+            RemoteVoiceItem(
+                voiceId = "fishaudio_37053d4f74c94ac5ba554c136ab48549",
+                name = "Oğuz (Fish TR)",
+                category = "tr",
+                description = "Canlı ve samimi gündelik Türkçe erkek sesi"
+            ),
+            RemoteVoiceItem(
+                voiceId = "fishaudio_c006808fee7148e5b7f8586f0a341ddf",
+                name = "Aylin (Fish TR)",
+                category = "tr",
+                description = "Yumuşak, net ve öğretici Türkçe anlatıcı"
+            ),
+            RemoteVoiceItem(
+                voiceId = "fishaudio_9900961ae5e8444d91643b318df2f06a",
+                name = "Murat (Fish TR)",
+                category = "tr",
+                description = "Sıcak ve akıcı sohbet tonunda Türkçe erkek sesi"
+            ),
+            RemoteVoiceItem(
+                voiceId = "fishaudio_a205cf310c7245aa894b092c067aadb2",
+                name = "Youtube (Fish)",
+                category = "en",
+                description = "Önceki net ve dengeli YouTube Fish sesi"
+            )
+        )
     }
 }
