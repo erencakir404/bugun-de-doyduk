@@ -3,11 +3,15 @@ package com.erencakir.bugundedoyduk.data.voice
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.erencakir.bugundedoyduk.domain.RecipeNarrator
+import com.erencakir.bugundedoyduk.domain.TtsVoiceCandidate
 import com.erencakir.bugundedoyduk.domain.TurkishText
+import com.erencakir.bugundedoyduk.domain.TurkishVoiceRanker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,11 +34,14 @@ class VoiceGuideManager(
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeakText: String? = null
+    private var pendingSpeakRate: Float? = null
     private var pendingOnComplete: (() -> Unit)? = null
     private var lastSpokenText: String? = null
     private var mediaPlayer: MediaPlayer? = null
     private var activeJob: Job? = null
     private var progressJob: Job? = null
+    private var ai33CreditsExhaustedInSession = false
+    private var selectedMalePitch = 0.98f
 
     private val _isSpeaking = MutableStateFlow(false)
     val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
@@ -60,6 +67,7 @@ class VoiceGuideManager(
             if (status == TextToSpeech.SUCCESS) {
                 ttsReady = true
                 tts?.language = TurkishText.LOCALE
+                applyBestTurkishMaleVoice()
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         _isSpeaking.value = true
@@ -83,9 +91,11 @@ class VoiceGuideManager(
                     }
                 })
                 val queued = pendingSpeakText
+                val queuedRate = pendingSpeakRate
                 if (queued != null) {
                     pendingSpeakText = null
-                    speakWithDeviceTts(queued, pendingOnComplete)
+                    pendingSpeakRate = null
+                    speakWithDeviceTts(queued, pendingOnComplete, queuedRate)
                 }
             } else {
                 _statusMessage.value = "Cihaz Türkçe ses motoru başlatılamadı."
@@ -108,7 +118,9 @@ class VoiceGuideManager(
         } else {
             baseSettings
         }
-        val shouldUseAi33 = (forceAi33 || settings.useAi33) && settings.isAi33Configured
+        val shouldUseAi33 = (forceAi33 || settings.useAi33) &&
+            settings.isAi33Configured &&
+            !ai33CreditsExhaustedInSession
 
         if (shouldUseAi33) {
             activeJob = scope.launch {
@@ -126,13 +138,23 @@ class VoiceGuideManager(
                     }
                     is Ai33AudioResult.Error -> {
                         _isLoadingAudio.value = false
-                        _statusMessage.value = "Çevrimdışı ses kullanılıyor"
+                        val msgLower = result.message.lowercase()
+                        if (msgLower.contains("402") ||
+                            msgLower.contains("credit") ||
+                            msgLower.contains("kredi") ||
+                            msgLower.contains("insufficient") ||
+                            msgLower.contains("balance") ||
+                            msgLower.contains("quota")
+                        ) {
+                            ai33CreditsExhaustedInSession = true
+                        }
+                        _statusMessage.value = "Ses oynatılıyor"
                         speakWithDeviceTts(fluentText, onComplete, settings.ttsRate)
                     }
                 }
             }
         } else {
-            _statusMessage.value = null
+            _statusMessage.value = "Ses oynatılıyor"
             speakWithDeviceTts(fluentText, onComplete, settings.ttsRate)
         }
     }
@@ -243,17 +265,59 @@ class VoiceGuideManager(
         progressJob = null
     }
 
+    private fun isDeviceOnline(): Boolean {
+        val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun applyBestTurkishMaleVoice() {
+        val engine = tts ?: return
+        val availableVoices = runCatching { engine.voices?.toList().orEmpty() }.getOrDefault(emptyList())
+        if (availableVoices.isEmpty()) {
+            engine.language = TurkishText.LOCALE
+            selectedMalePitch = 0.92f
+            return
+        }
+        val candidates = availableVoices.map { v ->
+            val notInstalled = v.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true
+            TtsVoiceCandidate(
+                name = v.name,
+                localeTag = v.locale?.toLanguageTag().orEmpty(),
+                quality = v.quality,
+                isNetworkRequired = v.isNetworkConnectionRequired,
+                isNotInstalled = notInstalled
+            )
+        }
+        val selection = TurkishVoiceRanker.selectBestMaleVoice(
+            candidates = candidates,
+            isOnline = isDeviceOnline()
+        )
+        selectedMalePitch = selection.recommendedPitch
+        val matched = selection.voiceName?.let { target ->
+            availableVoices.firstOrNull { it.name == target }
+        }
+        if (matched != null) {
+            runCatching { engine.voice = matched }
+        } else {
+            engine.language = TurkishText.LOCALE
+        }
+    }
+
     private fun speakWithDeviceTts(text: String, onComplete: (() -> Unit)?, rateOverride: Float? = null) {
         ensureTtsInitialized()
         pendingOnComplete = onComplete
         if (!ttsReady) {
             pendingSpeakText = text
+            pendingSpeakRate = rateOverride
             return
         }
         val settings = ai33Client.settings.value
-        tts?.setSpeechRate(rateOverride ?: settings.ttsRate)
-        tts?.setPitch(settings.ttsPitch)
-        tts?.language = TurkishText.LOCALE
+        applyBestTurkishMaleVoice()
+        tts?.setSpeechRate((rateOverride ?: settings.ttsRate).coerceIn(0.65f, 1.45f))
+        tts?.setPitch(selectedMalePitch)
         val utteranceId = UUID.randomUUID().toString()
         _durationMs.value = 0
         _positionMs.value = 0
