@@ -118,10 +118,11 @@ object TurkishVoiceRanker {
         }.sortedByDescending { it.third }
 
         val best = scored.first()
+        // Fish Youtube erkek anlatıcı tonuna yakın sıcak, tok ve akıcı bariton perde (0.89)
         return TurkishMaleVoiceSelection(
             voiceName = best.first.name,
             isConfirmedMale = best.second,
-            recommendedPitch = if (best.second) 0.98f else 0.90f
+            recommendedPitch = if (best.second) 0.89f else 0.86f
         )
     }
 }
