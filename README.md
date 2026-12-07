@@ -69,3 +69,8 @@ Keystore oluşturma, `keystore.properties` (Git'e eklenmez) ve Google Play Conso
 - [docs/YAYIN_NOTLARI.md](docs/YAYIN_NOTLARI.md) – Keystore imzalama ve Play Console İç Test kılavuzu
 - [docs/AI_HATALARI.md](docs/AI_HATALARI.md) – AI kodunda tespit edilen 4 gerçek hata, önce/sonra kodları ve testler
 - [docs/AI_GUNLUGU.md](docs/AI_GUNLUGU.md) – 6 haftalık büyüyen AI kullanım günlüğü
+
+## Telif Hakkı, Lisans ve Güvenlik
+
+- **Lisans:** `© 2026 Eren Çakır — Tüm Hakları Saklıdır (All Rights Reserved)`. Bu proje açık kaynak **değildir**; eğitmen incelemesi ve ders değerlendirmesi dışında izinsiz kopyalama, dağıtma veya ticari kullanım yasaktır. Ayrıntılar için [LICENSE](LICENSE) ve [SECURITY.md](SECURITY.md) dosyalarına bakın.
+- **Güvenlik:** Keystore (`*.jks`, `keystore.properties`), API anahtarları (`ai33.properties`) ve yerel yapılandırmalar `.gitignore` ile depodan tamamen hariç tutulmuştur; tüm release paketleri R8 korumalı olarak imzalanır.
