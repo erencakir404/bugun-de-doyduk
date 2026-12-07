@@ -295,10 +295,12 @@ fun GuidedCookingSheet(
         onDispose { hostView.keepScreenOn = previous }
     }
 
-    // Mikrofon izni varsa eller serbest modu otomatik başlar
+    // Mikrofon izni varsa eller serbest modu otomatik başlar; yoksa ilk açılışta izin ister
     LaunchedEffect(Unit) {
         if (handsFreeListener.hasAudioPermission() && handsFreeListener.isAvailable) {
             handsFreeListener.setEnabled(true)
+        } else if (handsFreeListener.isAvailable) {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -398,7 +400,12 @@ fun GuidedCookingSheet(
         }
     }
 
-    val voiceChipLabel = "Türkçe Rehber"
+    val isHandsFreeWaitingOrListening = handsFreeEnabled && !(isSpeaking || isLoadingAudio)
+    val voiceChipLabel = when {
+        isHandsFreeWaitingOrListening -> "● Dinliyor..."
+        handsFreeEnabled && (isSpeaking || isLoadingAudio) -> "Okuyor..."
+        else -> "Türkçe Rehber"
+    }
 
     val displayElapsedClock = if (durationMs > 0) {
         StepTimerParser.formatClock(positionMs / 1000)
@@ -489,9 +496,21 @@ fun GuidedCookingSheet(
                         }
 
                         Surface(
+                            onClick = {
+                                if (handsFreeEnabled) {
+                                    handsFreeListener.setEnabled(false)
+                                } else if (handsFreeListener.hasAudioPermission()) {
+                                    handsFreeListener.setEnabled(true)
+                                } else {
+                                    audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            },
                             shape = CircleShape,
-                            color = StudioSurfaceHigh,
-                            border = BorderStroke(1.dp, StudioBorder)
+                            color = if (isHandsFreeWaitingOrListening) SuccessGreen else StudioSurfaceHigh,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isHandsFreeWaitingOrListening) Color.White.copy(alpha = 0.35f) else StudioBorder
+                            )
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -506,16 +525,17 @@ fun GuidedCookingSheet(
                                     )
                                 } else {
                                     Icon(
-                                        imageVector = Icons.Rounded.GraphicEq,
+                                        imageVector = if (isHandsFreeWaitingOrListening) Icons.Rounded.Mic else Icons.Rounded.GraphicEq,
                                         contentDescription = null,
-                                        tint = DarkPrimary,
+                                        tint = if (isHandsFreeWaitingOrListening) Color.White else DarkPrimary,
                                         modifier = Modifier.size(15.dp)
                                     )
                                 }
                                 Text(
                                     text = voiceChipLabel,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = StudioOnSurface,
+                                    fontWeight = if (isHandsFreeWaitingOrListening) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isHandsFreeWaitingOrListening) Color.White else StudioOnSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1283,24 +1303,23 @@ private fun HandsFreeCommandCard(
     onToggleHandsFree: () -> Unit,
     onQuickVoiceAction: (CookingVoiceCommand) -> Unit
 ) {
+    val activelyListening = listening || (enabled && !isSpeaking)
     val badgeBg by animateColorAsState(
         targetValue = when {
-            listening -> SuccessGreen
+            activelyListening -> SuccessGreen
             enabled && isSpeaking -> Terracotta
-            enabled -> DarkPrimary
             else -> StudioSurfaceHigh
         },
         animationSpec = tween(200),
         label = "hf_badge_bg"
     )
     val badgeLabel = when {
-        listening -> "● DİNLİYOR"
-        enabled && isSpeaking -> "OKUYOR"
-        enabled -> "HAZIR"
-        else -> "AÇ"
+        activelyListening -> "● Dinliyor..."
+        enabled && isSpeaking -> "Okuyor..."
+        else -> "Aç"
     }
     val micRingSize by animateDpAsState(
-        targetValue = if (listening) (38.dp + (rmsLevel * 8f).dp) else 38.dp,
+        targetValue = if (activelyListening) (38.dp + (rmsLevel * 8f).dp) else 38.dp,
         animationSpec = tween(90),
         label = "hf_rms_ring"
     )
@@ -1309,8 +1328,8 @@ private fun HandsFreeCommandCard(
         shape = RoundedCornerShape(20.dp),
         color = StudioSurface,
         border = BorderStroke(
-            width = if (listening) 1.5.dp else 1.dp,
-            color = if (listening) SuccessGreen else StudioBorder
+            width = if (activelyListening) 1.5.dp else 1.dp,
+            color = if (activelyListening) SuccessGreen else StudioBorder
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1337,21 +1356,21 @@ private fun HandsFreeCommandCard(
                                 .size(micRingSize)
                                 .clip(CircleShape)
                                 .background(
-                                    if (listening) SuccessGreen.copy(alpha = 0.28f)
+                                    if (activelyListening) SuccessGreen.copy(alpha = 0.28f)
                                     else StudioSurfaceHigh
                                 )
                         )
                         Surface(
                             onClick = onToggleHandsFree,
                             shape = CircleShape,
-                            color = if (listening) SuccessGreen else if (enabled) DarkPrimary else StudioSurfaceHigh,
+                            color = if (activelyListening) SuccessGreen else if (enabled) Terracotta else StudioSurfaceHigh,
                             modifier = Modifier.size(36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = if (enabled) Icons.Rounded.Mic else Icons.Rounded.MicOff,
                                     contentDescription = "Eller serbest dinleme",
-                                    tint = if (listening) Color.White else if (enabled) DarkOnPrimary else StudioOnSurfaceVariant,
+                                    tint = if (enabled) Color.White else StudioOnSurfaceVariant,
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
@@ -1365,13 +1384,13 @@ private fun HandsFreeCommandCard(
                             color = StudioOnSurface
                         )
                         Text(
-                            text = if (partialTranscript.isNotBlank() && listening) {
+                            text = if (partialTranscript.isNotBlank() && activelyListening) {
                                 "Duyulan: \"$partialTranscript\""
                             } else {
                                 statusText
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (listening) Color(0xFF9DF0BE) else StudioOnSurfaceVariant,
+                            color = if (activelyListening) Color(0xFF9DF0BE) else StudioOnSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )

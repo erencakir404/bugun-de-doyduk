@@ -18,7 +18,7 @@ Uygulama içinde **Adım Adım Yazılı & Sesli Tarif Stüdyosu (`GuidedCookingS
   - `"tekrarla"` / `"tekrar oku"` / `"bir daha"` / `"anlamadım"` → Mevcut adımı baştan okur.
   - `"malzemeleri oku"` / `"malzemeler"` / `"neler lazım"` → Mevcut adım sırasını kaybetmeden tüm malzemeleri ölçüsüyle (`RecipeNarrator.buildIngredientsAnnouncement`) sesli okur, ardından tekrar dinlemeye döner.
   - Ek komutlar: `"önceki adım"`, `"durdur"` / `"bekle"`, `"oynat"`, `"zamanlayıcıyı başlat"`, `"dinlemeyi kapat"`.
-- **Dokunmasız Stüdyo Deneyimi:** Rehber açıkken ekran kilitlenmez (`keepScreenOn = true`), mikrofon izni verilmişse dinleme otomatik başlar; canlı `● DİNLİYOR` / `OKUYOR` durumu, ses düzeyine göre nabız atan mikrofon halkası ve anlık `Duyulan: "..."` önizlemesi gösterilir.
+- **Dokunmasız Stüdyo Deneyimi:** Rehber açıkken ekran kilitlenmez (`keepScreenOn = true`), mikrofon izni verilmişse dinleme otomatik başlar; canlı `● Dinliyor...` / `Okuyor...` durumu, ses düzeyine göre nabız atan mikrofon halkası ve anlık `Duyulan: "..."` önizlemesi gösterilir.
 
 ## Özellikler
 

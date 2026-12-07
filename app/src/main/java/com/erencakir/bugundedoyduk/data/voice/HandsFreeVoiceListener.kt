@@ -94,7 +94,7 @@ class HandsFreeVoiceListener(
                 if (pausedForPlayback) {
                     _statusText.value = "Adım okunuyor • Bitince seni dinleyeceğim"
                 } else {
-                    _statusText.value = "Dinleme hazırlanıyor…"
+                    _statusText.value = "Dinliyor... \"Sonraki adım\", \"Tekrarla\", \"Malzemeleri oku\""
                     scheduleRestart(250L)
                 }
             } else {
@@ -129,7 +129,7 @@ class HandsFreeVoiceListener(
                 _partialTranscript.value = ""
                 _statusText.value = "Adım okunuyor • Bitince seni dinleyeceğim"
             } else {
-                _statusText.value = "Seni dinlemeye geçiyorum…"
+                _statusText.value = "Dinliyor... \"Sonraki adım\", \"Tekrarla\", \"Malzemeleri oku\""
                 scheduleRestart(500L)
             }
         }
@@ -237,7 +237,7 @@ class HandsFreeVoiceListener(
             consecutiveErrors = 0
             _isListening.value = true
             _errorMessage.value = null
-            _statusText.value = "Seni dinliyorum: \"Sonraki adım\", \"Tekrarla\", \"Malzemeleri oku\""
+            _statusText.value = "Dinliyor... \"Sonraki adım\", \"Tekrarla\", \"Malzemeleri oku\""
         }
 
         override fun onBeginningOfSpeech() {
@@ -271,7 +271,7 @@ class HandsFreeVoiceListener(
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
                     // Mutfakta sessizlik — normal döngü, hemen yeniden dinlemeye başla
-                    _statusText.value = "Seni dinliyorum: \"Sonraki adım\", \"Tekrarla\", \"Malzemeleri oku\""
+                    _statusText.value = "Dinliyor... \"Sonraki adım\", \"Tekrarla\", \"Malzemeleri oku\""
                     scheduleRestart(350L)
                 }
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {

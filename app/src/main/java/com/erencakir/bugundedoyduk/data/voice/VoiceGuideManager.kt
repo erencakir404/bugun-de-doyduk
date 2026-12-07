@@ -216,6 +216,8 @@ class VoiceGuideManager(
                     releasePlayer()
                     true
                 }
+                _isSpeaking.value = true
+                _isPaused.value = false
                 prepareAsync()
             }
             mediaPlayer = player
@@ -257,7 +259,10 @@ class VoiceGuideManager(
         _positionMs.value = 0
         _isSpeaking.value = true
         _isPaused.value = false
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        val speakResult = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+        if (speakResult != TextToSpeech.SUCCESS) {
+            _isSpeaking.value = false
+        }
     }
 
     fun stop() {
