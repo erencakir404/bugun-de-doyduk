@@ -353,53 +353,56 @@ fun HomeScreen(
                 }
             }
 
-            // Pill Bütçe button (sage-tint idle, terracotta active)
-            val budgetSelected = selectedBudgetTier != null
-            Surface(
-                onClick = { showBudgetSheet = true },
-                shape = CircleShape,
-                color = if (budgetSelected) {
-                    MaterialTheme.colorScheme.secondary
-                } else {
-                    MaterialTheme.colorScheme.primaryContainer
-                },
-                modifier = Modifier.height(44.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+            // Yalnızca üst hero kartı gizliyken (filtreleme/arama sırasında) tek bütçe düğmesi göster;
+            // ana görünümde hero kartındaki "Bütçeme Göre ₺" tek bütçe düğmesi olarak görev yapar.
+            if (!isBrowsingDefault) {
+                val budgetSelected = selectedBudgetTier != null
+                Surface(
+                    onClick = { showBudgetSheet = true },
+                    shape = CircleShape,
+                    color = if (budgetSelected) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                    modifier = Modifier.height(44.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Payments,
-                        contentDescription = "Bütçe filtresi",
-                        tint = if (budgetSelected) {
-                            MaterialTheme.colorScheme.onSecondary
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = selectedBudgetTier?.chipLabel ?: "Bütçe",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (budgetSelected) {
-                            MaterialTheme.colorScheme.onSecondary
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        }
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = if (budgetSelected) {
-                            MaterialTheme.colorScheme.onSecondary
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Payments,
+                            contentDescription = "Bütçe filtresi",
+                            tint = if (budgetSelected) {
+                                MaterialTheme.colorScheme.onSecondary
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = selectedBudgetTier?.chipLabel ?: "Bütçe",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (budgetSelected) {
+                                MaterialTheme.colorScheme.onSecondary
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = if (budgetSelected) {
+                                MaterialTheme.colorScheme.onSecondary
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }

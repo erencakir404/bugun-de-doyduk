@@ -1,3 +1,6 @@
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Properties
 
 plugins {
@@ -31,6 +34,8 @@ val defaultAi33VoiceId = ai33Props.getProperty("AI33_VOICE_ID", "").trim()
 val defaultAi33VoiceName = ai33Props.getProperty("AI33_VOICE_NAME", "").trim()
 val defaultAi33Speed = ai33Props.getProperty("AI33_SPEED", "1.00").trim()
 val defaultAi33UseRemote = ai33Props.getProperty("AI33_USE_REMOTE", "false").trim().equals("true", ignoreCase = true)
+val appLastUpdateDate: String = LocalDate.now(ZoneId.of("Europe/Istanbul"))
+    .format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
 val hasReleaseSigning = keystorePropsFile.exists() &&
     !keystoreProps.getProperty("storeFile").isNullOrBlank() &&
     !keystoreProps.getProperty("storePassword").isNullOrBlank() &&
@@ -54,6 +59,7 @@ android {
         buildConfigField("String", "DEFAULT_AI33_VOICE_NAME", escapeBuildConfig(defaultAi33VoiceName))
         buildConfigField("String", "DEFAULT_AI33_SPEED", escapeBuildConfig(defaultAi33Speed))
         buildConfigField("boolean", "DEFAULT_AI33_USE_REMOTE", defaultAi33UseRemote.toString())
+        buildConfigField("String", "APP_LAST_UPDATE_DATE", escapeBuildConfig(appLastUpdateDate))
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

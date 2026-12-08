@@ -1,12 +1,24 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Kullanıcı profilleri: yalnızca hesabın kendi sahibi okuyabilir ve güncelleyebilir (e-posta gizliliği)
     match /users/{uid} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 60
+        && request.resource.data.username is string
+        && request.resource.data.username.size() <= 40
+        && request.resource.data.university is string
+        && request.resource.data.university.size() <= 80
+        && request.resource.data.bio is string
+        && request.resource.data.bio.size() <= 200;
       allow delete: if false;
     }
 
+    // Topluluk tarifleri: herkes okuyabilir; kimliği doğrulanmış kullanıcı geçerli şemayla ekleyebilir
     match /recipes/{recipeId} {
       allow read: if true;
       allow create: if request.auth != null
@@ -14,27 +26,53 @@ service cloud.firestore {
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 3
         && request.resource.data.title.size() <= 120
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 400
         && request.resource.data.ingredients is list
         && request.resource.data.ingredients.size() >= 1
+        && request.resource.data.ingredients.size() <= 40
         && request.resource.data.steps is list
-        && request.resource.data.steps.size() >= 1;
+        && request.resource.data.steps.size() >= 1
+        && request.resource.data.steps.size() <= 20
+        && request.resource.data.portions is int
+        && request.resource.data.portions >= 1
+        && request.resource.data.portions <= 24
+        && request.resource.data.prepMinutes is int
+        && request.resource.data.prepMinutes >= 1
+        && request.resource.data.prepMinutes <= 240;
       allow update, delete: if request.auth != null
         && resource.data.authorUid == request.auth.uid;
     }
 
+    // Tarif yorumları: herkes okuyabilir; girişli kullanıcı geçerli puan/metinle ekleyebilir, yalnızca kendi yorumunu silebilir
     match /recipe_comments/{commentId} {
       allow read: if true;
       allow create: if request.auth != null
         && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.recipeId is string
+        && request.resource.data.recipeId.size() >= 1
+        && request.resource.data.recipeId.size() <= 120
         && request.resource.data.text is string
         && request.resource.data.text.size() >= 2
         && request.resource.data.text.size() <= 500
         && request.resource.data.rating is int
         && request.resource.data.rating >= 1
-        && request.resource.data.rating <= 5;
+        && request.resource.data.rating <= 5
+        && request.resource.data.createdAt is int;
       allow update: if false;
       allow delete: if request.auth != null
         && resource.data.authorUid == request.auth.uid;
+    }
+
+    // Canlı 7 süpermarket fiyat akışı: herkes okuyabilir, yalnızca sunucu/konsol güncelleyebilir
+    match /market_prices/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Tanımlanmamış tüm diğer koleksiyonlara erişim kapalı
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

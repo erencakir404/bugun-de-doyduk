@@ -7,4 +7,4 @@
 - **Veritabanı Güvenliği:** Cloud Firestore kuralları (`firestore.rules`) kimlik doğrulaması, şema doğrulaması ve yalnızca yazarın kendi kaydını düzenleme/silme ilkesini uygular.
 
 ## 2. Telif Hakkı ve İzinsiz Kullanım Bildirimi
-Bu proje açık kaynak değildir; tüm hakları [LICENSE](LICENSE) uyarınca Eren Çakır'a aittir. Depo, ders değerlendirmesi süresince eğitmen erişimi için herkese açık tutulmaktadır. İzinsiz kopyalama, güvenlik açığı veya telif ihlali bildirimi için GitHub üzerinden `@erencakir404` hesabıyla iletişime geçilebilir.
+Bu proje açık kaynak değildir; tüm hakları [LICENSE](LICENSE) uyarınca Eren Çakır'a aittir. Depo, ders değerlendirmesi süresince eğitmen erişimi için herkese açık tutulmaktadır. İzinsiz kopyalama, güvenlik açığı veya telif ihlali bildirimi için **ecakir04@gmail.com** adresinden veya GitHub üzerinden `@erencakir404` hesabıyla iletişime geçilebilir.

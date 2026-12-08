@@ -1,11 +1,15 @@
 package com.erencakir.bugundedoyduk.data.price
 
 import android.content.Context
+import android.util.Log
 import com.erencakir.bugundedoyduk.data.local.MarketPriceDto
 import com.erencakir.bugundedoyduk.data.local.PriceDao
 import com.erencakir.bugundedoyduk.data.local.toDomain
 import com.erencakir.bugundedoyduk.data.local.toEntity
 import com.erencakir.bugundedoyduk.data.model.IngredientPrice
+import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
+import com.erencakir.bugundedoyduk.domain.PriceSyncDiff
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,16 +18,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 data class PriceAutoSyncState(
     val autoSyncEnabled: Boolean = true,
     val isSyncing: Boolean = false,
     val lastSyncEpochMs: Long = 0L,
-    val lastStatusText: String = "Henüz kontrol edilmedi"
+    val lastPriceChangeEpochMs: Long = 0L,
+    val lastStatusText: String = "Otomatik kontrol hazır"
 )
 
 sealed interface PriceSyncResult {
@@ -33,8 +41,9 @@ sealed interface PriceSyncResult {
 
 /**
  * 7 süpermarket fiyat kaynağı arayüzü.
- * Yerel Room önbelleğinden internetsiz okur; açılışta, ağa yeniden bağlanıldığında ve
- * arka planda WorkManager ile (ETag destekli) güncel fiyat değişikliklerini otomatik çeker.
+ * Yerel Room önbelleğinden internetsiz okur; açılışta, ön plana dönüşte (15 dk aralıkla),
+ * ağa yeniden bağlanıldığında ve arka planda WorkManager ile (Firestore + ETag destekli JSON)
+ * güncel fiyat değişikliklerini sorunsuz ve otomatik senkronize eder.
  */
 interface PriceSource {
     val syncState: StateFlow<PriceAutoSyncState>
@@ -45,7 +54,7 @@ interface PriceSource {
     suspend fun refreshFromRemote(force: Boolean = true): PriceSyncResult
 
     companion object {
-        const val DEFAULT_AUTO_SYNC_INTERVAL_MS = 3 * 60 * 60 * 1000L // 3 saat
+        const val DEFAULT_AUTO_SYNC_INTERVAL_MS = 15 * 60 * 1000L // 15 dakika (ETag 304 ~0 KB)
     }
 }
 
@@ -69,6 +78,7 @@ class LocalPriceSource(
         autoSyncEnabled = prefs.getBoolean(KEY_AUTO_SYNC, true),
         isSyncing = false,
         lastSyncEpochMs = prefs.getLong(KEY_LAST_SYNC_MS, 0L),
+        lastPriceChangeEpochMs = prefs.getLong(KEY_LAST_PRICE_CHANGE_MS, 0L),
         lastStatusText = prefs.getString(KEY_LAST_STATUS, "Otomatik kontrol hazır").orEmpty()
     )
 
@@ -87,7 +97,7 @@ class LocalPriceSource(
         val state = _syncState.value
         if (!state.autoSyncEnabled) return null
         val elapsed = System.currentTimeMillis() - state.lastSyncEpochMs
-        if (state.lastSyncEpochMs > 0L && elapsed < maxAgeMs) {
+        if (maxAgeMs > 0L && state.lastSyncEpochMs > 0L && elapsed < maxAgeMs) {
             return null
         }
         return refreshFromRemote(force = false)
@@ -97,6 +107,13 @@ class LocalPriceSource(
         syncMutex.withLock {
             _syncState.value = _syncState.value.copy(isSyncing = true)
             try {
+                // 1) Firebase aktifse önce Firestore canlı fiyat belgesini (market_prices/latest) kontrol et
+                val firestoreResult = trySyncFromFirestore(force)
+                if (firestoreResult != null) {
+                    return@withLock firestoreResult
+                }
+
+                // 2) Birincil ETag destekli 7 süpermarket JSON akışı
                 val savedEtag = if (force) null else prefs.getString(KEY_LAST_ETAG, null)
                 val connection = (URL(remoteFeedUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
@@ -115,7 +132,13 @@ class LocalPriceSource(
                     if (status == HttpURLConnection.HTTP_NOT_MODIFIED) {
                         val existingCount = priceDao.count()
                         val msg = "$existingCount ürün zaten en güncel fiyatlarda"
-                        saveSyncResult(now, savedEtag, msg)
+                        saveSyncResult(
+                            timestampMs = now,
+                            priceChangeMs = null,
+                            etag = savedEtag,
+                            contentHash = null,
+                            statusText = msg
+                        )
                         return@withLock PriceSyncResult.Success(
                             updatedCount = existingCount,
                             label = msg,
@@ -130,25 +153,18 @@ class LocalPriceSource(
                     }
 
                     val body = connection.inputStream.bufferedReader().use { it.readText() }
-                    val dtos = json.decodeFromString<List<MarketPriceDto>>(body)
-                        .filter { it.name.isNotBlank() && it.bimPriceTl > 0.0 && it.sokPriceTl > 0.0 && it.a101PriceTl > 0.0 }
-
-                    if (dtos.isEmpty()) {
-                        val err = "Güncel fiyat verisi boş veya geçersiz."
-                        _syncState.value = _syncState.value.copy(isSyncing = false, lastStatusText = err)
-                        return@withLock PriceSyncResult.Error(err)
-                    }
-
-                    priceDao.insertAll(dtos.map { it.toEntity() })
                     val newEtag = connection.getHeaderField("ETag")
-                    val label = dtos.first().updatedLabel
-                    val msg = "${dtos.size} ürünün 7 süpermarket fiyatı güncellendi"
-                    saveSyncResult(now, newEtag, msg)
-                    PriceSyncResult.Success(updatedCount = dtos.size, label = label, wasUnchanged = false)
+                    applyJsonPayload(
+                        body = body,
+                        now = now,
+                        etag = newEtag,
+                        firestoreVersion = null
+                    )
                 } finally {
                     connection.disconnect()
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w(TAG, "Price sync offline/failed: ${e.message}")
                 val err = "Otomatik fiyat kontrolü çevrimdışı; yerel fiyatlar kullanılıyor."
                 _syncState.value = _syncState.value.copy(isSyncing = false, lastStatusText = err)
                 PriceSyncResult.Error("Market fiyatları güncellenemedi: internet bağlantınızı kontrol edin.")
@@ -156,27 +172,133 @@ class LocalPriceSource(
         }
     }
 
-    private fun saveSyncResult(timestampMs: Long, etag: String?, statusText: String) {
+    private suspend fun trySyncFromFirestore(force: Boolean): PriceSyncResult? {
+        if (!FirebaseBootstrap.configureIfAvailable(appContext)) return null
+        return runCatching {
+            val doc = withTimeout(FIRESTORE_PRICE_TIMEOUT_MS) {
+                FirebaseFirestore.getInstance()
+                    .collection("market_prices")
+                    .document("latest")
+                    .get()
+                    .await()
+            }
+            if (!doc.exists()) return null
+            val payload = doc.getString("pricesJson")?.takeIf { it.isNotBlank() } ?: return null
+            val remoteVersion = doc.getLong("updatedAt") ?: 0L
+            val savedVersion = prefs.getLong(KEY_LAST_FIRESTORE_VERSION, 0L)
+            val now = System.currentTimeMillis()
+            if (!force && remoteVersion > 0L && remoteVersion == savedVersion) {
+                val existingCount = priceDao.count()
+                val msg = "$existingCount ürün zaten en güncel fiyatlarda"
+                saveSyncResult(now, null, null, null, msg)
+                return PriceSyncResult.Success(existingCount, msg, wasUnchanged = true)
+            }
+            applyJsonPayload(
+                body = payload,
+                now = now,
+                etag = null,
+                firestoreVersion = remoteVersion.takeIf { it > 0L }
+            )
+        }.onFailure { err ->
+            Log.d(TAG, "Firestore live price doc not used, falling back to JSON feed: ${err.message}")
+        }.getOrNull()
+    }
+
+    private suspend fun applyJsonPayload(
+        body: String,
+        now: Long,
+        etag: String?,
+        firestoreVersion: Long?
+    ): PriceSyncResult {
+        val dtos = json.decodeFromString<List<MarketPriceDto>>(body)
+            .filter { it.name.isNotBlank() && it.bimPriceTl > 0.0 && it.sokPriceTl > 0.0 && it.a101PriceTl > 0.0 }
+
+        if (dtos.isEmpty()) {
+            val err = "Güncel fiyat verisi boş veya geçersiz."
+            _syncState.value = _syncState.value.copy(isSyncing = false, lastStatusText = err)
+            return PriceSyncResult.Error(err)
+        }
+
+        val incomingEntities = dtos.map { it.toEntity() }
+        val existingDomain = priceDao.getAll().map { it.toDomain() }
+        val incomingDomain = incomingEntities.map { it.toDomain() }
+        val changedCount = PriceSyncDiff.countChangedProducts(existingDomain, incomingDomain)
+        val contentHash = sha256Short(body)
+        val previousHash = prefs.getString(KEY_LAST_CONTENT_HASH, null)
+
+        val reallyChanged = changedCount > 0 || (previousHash != null && previousHash != contentHash)
+        if (changedCount > 0 || existingDomain.isEmpty()) {
+            priceDao.insertAll(incomingEntities)
+        }
+
+        val label = dtos.first().updatedLabel
+        val msg = when {
+            changedCount > 0 && existingDomain.isNotEmpty() ->
+                "$changedCount ürünün market fiyatı otomatik güncellendi"
+            existingDomain.isEmpty() ->
+                "${dtos.size} ürünün 7 süpermarket fiyatı yüklendi"
+            else ->
+                "${dtos.size} ürün zaten en güncel fiyatlarda"
+        }
+
+        saveSyncResult(
+            timestampMs = now,
+            priceChangeMs = if (reallyChanged || _syncState.value.lastPriceChangeEpochMs == 0L) now else null,
+            etag = etag,
+            contentHash = contentHash,
+            statusText = msg,
+            firestoreVersion = firestoreVersion
+        )
+        return PriceSyncResult.Success(
+            updatedCount = if (changedCount > 0) changedCount else dtos.size,
+            label = if (changedCount > 0) msg else label,
+            wasUnchanged = !reallyChanged
+        )
+    }
+
+    private fun saveSyncResult(
+        timestampMs: Long,
+        priceChangeMs: Long?,
+        etag: String?,
+        contentHash: String?,
+        statusText: String,
+        firestoreVersion: Long? = null
+    ) {
+        val resolvedChangeMs = priceChangeMs ?: _syncState.value.lastPriceChangeEpochMs
         prefs.edit()
             .putLong(KEY_LAST_SYNC_MS, timestampMs)
             .apply {
+                if (priceChangeMs != null) putLong(KEY_LAST_PRICE_CHANGE_MS, priceChangeMs)
                 if (!etag.isNullOrBlank()) putString(KEY_LAST_ETAG, etag)
+                if (!contentHash.isNullOrBlank()) putString(KEY_LAST_CONTENT_HASH, contentHash)
+                if (firestoreVersion != null) putLong(KEY_LAST_FIRESTORE_VERSION, firestoreVersion)
             }
             .putString(KEY_LAST_STATUS, statusText)
             .apply()
         _syncState.value = _syncState.value.copy(
             isSyncing = false,
             lastSyncEpochMs = timestampMs,
+            lastPriceChangeEpochMs = resolvedChangeMs,
             lastStatusText = statusText
         )
     }
 
+    private fun sha256Short(input: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+        return digest.take(12).joinToString("") { "%02x".format(it) }
+    }
+
     companion object {
+        private const val TAG = "PriceSync"
         private const val PREFS_NAME = "bugunde_doyduk_price_sync"
         private const val KEY_AUTO_SYNC = "auto_sync_enabled"
         private const val KEY_LAST_SYNC_MS = "last_sync_epoch_ms"
+        private const val KEY_LAST_PRICE_CHANGE_MS = "last_price_change_epoch_ms"
         private const val KEY_LAST_ETAG = "last_sync_etag"
+        private const val KEY_LAST_CONTENT_HASH = "last_content_hash"
         private const val KEY_LAST_STATUS = "last_sync_status"
+        private const val KEY_LAST_FIRESTORE_VERSION = "last_firestore_price_version"
+        private const val FIRESTORE_PRICE_TIMEOUT_MS = 4_500L
 
         const val DEFAULT_REMOTE_PRICE_URL =
             "https://raw.githubusercontent.com/erencakir404/bugun-de-doyduk/main/data/market_prices.json"

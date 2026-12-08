@@ -73,4 +73,5 @@ Keystore oluşturma, `keystore.properties` (Git'e eklenmez) ve Google Play Conso
 ## Telif Hakkı, Lisans ve Güvenlik
 
 - **Lisans:** `© 2026 Eren Çakır — Tüm Hakları Saklıdır (All Rights Reserved)`. Bu proje açık kaynak **değildir**; eğitmen incelemesi ve ders değerlendirmesi dışında izinsiz kopyalama, dağıtma veya ticari kullanım yasaktır. Ayrıntılar için [LICENSE](LICENSE) ve [SECURITY.md](SECURITY.md) dosyalarına bakın.
-- **Güvenlik:** Keystore (`*.jks`, `keystore.properties`), API anahtarları (`ai33.properties`) ve yerel yapılandırmalar `.gitignore` ile depodan tamamen hariç tutulmuştur; tüm release paketleri R8 korumalı olarak imzalanır.
+- **Güvenlik:** Keystore (`*.jks`, `keystore.properties`), API anahtarları (`ai33.properties`) ve Firebase yapılandırması (`app/google-services.json`) `.gitignore` ile depodan tamamen hariç tutulmuştur; tüm release paketleri R8 korumalı olarak imzalanır.
+- **Gizlilik Politikası & Geliştirici İletişim (Google Play):** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) • `ecakir04@gmail.com`

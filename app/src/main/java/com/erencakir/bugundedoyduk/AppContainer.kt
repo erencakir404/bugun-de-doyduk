@@ -9,6 +9,7 @@ import com.erencakir.bugundedoyduk.data.price.LocalPriceSource
 import com.erencakir.bugundedoyduk.data.price.PriceSource
 import com.erencakir.bugundedoyduk.data.remote.CommunityRecipeDataSource
 import com.erencakir.bugundedoyduk.data.remote.DisabledCommunityDataSource
+import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
 import com.erencakir.bugundedoyduk.data.remote.FirestoreCommunityDataSource
 import com.erencakir.bugundedoyduk.data.repository.CommentRepository
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
@@ -16,7 +17,6 @@ import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
 import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
 import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
 import com.erencakir.bugundedoyduk.ui.theme.ThemePreferenceManager
-import com.google.firebase.FirebaseApp
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -62,11 +62,7 @@ class AppContainer(context: Context) {
     }
 
     private val communityDataSource: CommunityRecipeDataSource by lazy {
-        val firebaseInitialized = runCatching {
-            FirebaseApp.getApps(appContext).isNotEmpty()
-        }.getOrDefault(false)
-
-        if (firebaseInitialized) {
+        if (FirebaseBootstrap.configureIfAvailable(appContext)) {
             FirestoreCommunityDataSource()
         } else {
             DisabledCommunityDataSource()

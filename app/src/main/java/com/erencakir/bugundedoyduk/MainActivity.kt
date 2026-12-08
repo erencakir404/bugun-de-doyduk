@@ -13,9 +13,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.erencakir.bugundedoyduk.ui.navigation.BugundeDoydukRoot
 import com.erencakir.bugundedoyduk.ui.theme.BugundeDoydukTheme
 import com.erencakir.bugundedoyduk.ui.theme.ThemeMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,6 +49,17 @@ class MainActivity : ComponentActivity() {
             }
             BugundeDoydukTheme(darkTheme = useDarkTheme) {
                 BugundeDoydukRoot(container = appContainer)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val appContainer = (application as BugundeDoydukApp).container
+        // Uygulama ön plana her döndüğünde (15 dk aralıkla, ETag 304 ile ~0 KB) otomatik fiyat kontrolü
+        lifecycleScope.launch(Dispatchers.IO) {
+            if (appContainer.connectivityObserver.isCurrentlyOnline()) {
+                appContainer.recipeRepository.autoSyncMarketPricesIfStale()
             }
         }
     }

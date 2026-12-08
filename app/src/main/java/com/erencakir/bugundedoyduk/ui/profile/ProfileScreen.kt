@@ -1,5 +1,7 @@
 package com.erencakir.bugundedoyduk.ui.profile
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.PersonAdd
@@ -69,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -111,6 +115,9 @@ fun ProfileScreen(
     onOpenShoppingList: () -> Unit
 ) {
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val developerEmail = stringResource(R.string.developer_email)
+    val privacyPolicyUrl = stringResource(R.string.privacy_policy_url)
     val voiceSettings by viewModel.voiceSettings.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val shoppingCount by viewModel.shoppingCount.collectAsStateWithLifecycle()
@@ -174,6 +181,11 @@ fun ProfileScreen(
                         text = "${stringResource(R.string.app_name)} • v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Son güncelleme: ${BuildConfig.APP_LAST_UPDATE_DATE}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -479,7 +491,7 @@ fun ProfileScreen(
                             )
                             Text(
                                 text = if (priceSyncState.autoSyncEnabled) {
-                                    "Açık • Açılışta, ağ gelince ve 6 saatte bir günceller"
+                                    "Açık • Açılışta, ön planda, ağ gelince ve 6 saatte bir otomatik"
                                 } else {
                                     "Kapalı • Yalnızca manuel güncelleme"
                                 },
@@ -504,6 +516,13 @@ fun ProfileScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary
                 )
+                if (priceSyncState.lastPriceChangeEpochMs > 0L) {
+                    Text(
+                        text = "Son fiyat güncellemesi: ${timeFormatter.format(Date(priceSyncState.lastPriceChangeEpochMs))} • Uygulama: ${BuildConfig.APP_LAST_UPDATE_DATE}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 OutlinedButton(
                     onClick = viewModel::refreshPrices,
@@ -538,6 +557,86 @@ fun ProfileScreen(
             body = "Uygulamadaki hiçbir tarif odada ocak, rezistanslı ısıtıcı, tost makinesi veya elektrikli ızgara gerektirmez. " +
                 stringResource(R.string.dorm_rule_disclaimer)
         )
+
+        // Geliştirici İletişim & Gizlilik Politikası (Google Play Store uyumlu)
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Email,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Geliştirici & Destek",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Eren Çakır • v${BuildConfig.VERSION_NAME} (${BuildConfig.APP_LAST_UPDATE_DATE})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Text(
+                    text = "Görüş, destek, gizlilik ve hesap/veri silme talepleri için geliştirici e-postası: $developerEmail",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                    data = Uri.parse("mailto:$developerEmail")
+                                    putExtra(Intent.EXTRA_SUBJECT, "Bugün de Doyduk Destek / Geri Bildirim")
+                                }
+                                context.startActivity(mailIntent)
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("E-posta Gönder", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(privacyPolicyUrl)))
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Gizlilik Politikası", maxLines = 1)
+                    }
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(78.dp))
     }

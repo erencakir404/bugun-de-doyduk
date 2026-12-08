@@ -5,20 +5,24 @@ import com.erencakir.bugundedoyduk.data.local.UserAccountDao
 import com.erencakir.bugundedoyduk.data.local.UserAccountEntity
 import com.erencakir.bugundedoyduk.data.local.toDomain
 import com.erencakir.bugundedoyduk.data.model.UserProfile
+import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
 import com.erencakir.bugundedoyduk.domain.AuthValidator
-import com.google.firebase.FirebaseApp
+import com.erencakir.bugundedoyduk.domain.FirebaseErrorMapper
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.util.UUID
 
 sealed interface AuthResult {
@@ -53,7 +57,7 @@ class AuthRepository(
     }
 
     val isCloudAuthAvailable: Boolean
-        get() = runCatching { FirebaseApp.getApps(appContext).isNotEmpty() }.getOrDefault(false)
+        get() = FirebaseBootstrap.configureIfAvailable(appContext)
 
     private val _currentUser = MutableStateFlow<UserProfile?>(null)
     val currentUser: StateFlow<UserProfile?> = _currentUser.asStateFlow()
@@ -73,6 +77,18 @@ class AuthRepository(
                 val cached = userAccountDao.findByUid(fbUser.uid)
                 if (cached != null) {
                     _currentUser.value = cached.toDomain(isCloudBacked = true)
+                    // Arka planda bulut profilini sessizce tazele (açılışı bekletmeden)
+                    scope.launch {
+                        runCatching {
+                            val refreshed = loadOrCreateCloudProfile(
+                                uid = fbUser.uid,
+                                email = fbUser.email.orEmpty(),
+                                fallbackName = fbUser.displayName.orEmpty(),
+                                isVerified = fbUser.isEmailVerified
+                            )
+                            _currentUser.value = refreshed
+                        }
+                    }
                     return
                 }
                 val profile = loadOrCreateCloudProfile(
@@ -109,13 +125,17 @@ class AuthRepository(
         if (isCloudAuthAvailable) {
             return@withContext try {
                 val auth = FirebaseAuth.getInstance()
-                val res = auth.createUserWithEmailAndPassword(email, password).await()
+                val res = withTimeout(AUTH_TIMEOUT_MS) {
+                    auth.createUserWithEmailAndPassword(email, password).await()
+                }
                 val fbUser = res.user ?: return@withContext AuthResult.Error("Hesap oluşturulamadı.")
                 runCatching {
-                    fbUser.updateProfile(
-                        UserProfileChangeRequest.Builder().setDisplayName(displayName).build()
-                    ).await()
-                    fbUser.sendEmailVerification().await()
+                    withTimeout(AUTH_TIMEOUT_MS) {
+                        fbUser.updateProfile(
+                            UserProfileChangeRequest.Builder().setDisplayName(displayName).build()
+                        ).await()
+                        fbUser.sendEmailVerification().await()
+                    }
                 }
                 val now = System.currentTimeMillis()
                 val entity = UserAccountEntity(
@@ -139,8 +159,11 @@ class AuthRepository(
                     profile = profile,
                     infoMessage = "Hesabın oluşturuldu! Doğrulama bağlantısı $email adresine gönderildi."
                 )
+            } catch (e: TimeoutCancellationException) {
+                AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode(null, isRegistration = true, isTimeout = true))
             } catch (e: Exception) {
-                AuthResult.Error("Kayıt başarısız: ${e.localizedMessage ?: "Bu e-posta zaten kayıtlı olabilir."}")
+                val code = (e as? FirebaseAuthException)?.errorCode
+                AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode(code, isRegistration = true))
             }
         }
 
@@ -184,7 +207,9 @@ class AuthRepository(
         if (isCloudAuthAvailable) {
             return@withContext try {
                 val auth = FirebaseAuth.getInstance()
-                val res = auth.signInWithEmailAndPassword(email, password).await()
+                val res = withTimeout(AUTH_TIMEOUT_MS) {
+                    auth.signInWithEmailAndPassword(email, password).await()
+                }
                 val fbUser = res.user ?: return@withContext AuthResult.Error("Giriş yapılamadı.")
                 val profile = loadOrCreateCloudProfile(
                     uid = fbUser.uid,
@@ -195,8 +220,11 @@ class AuthRepository(
                 saveActiveUid(fbUser.uid)
                 _currentUser.value = profile
                 AuthResult.Success(profile, "Tekrar hoş geldin ${profile.displayName}!")
+            } catch (e: TimeoutCancellationException) {
+                AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode(null, isRegistration = false, isTimeout = true))
             } catch (e: Exception) {
-                AuthResult.Error("Giriş başarısız: E-posta veya şifre hatalı.")
+                val code = (e as? FirebaseAuthException)?.errorCode
+                AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode(code, isRegistration = false))
             }
         }
 
@@ -347,7 +375,11 @@ class AuthRepository(
         isVerified: Boolean
     ): UserProfile {
         val firestore = FirebaseFirestore.getInstance()
-        val doc = runCatching { firestore.collection("users").document(uid).get().await() }.getOrNull()
+        val doc = runCatching {
+            withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                firestore.collection("users").document(uid).get().await()
+            }
+        }.getOrNull()
         val displayName = doc?.getString("displayName")?.takeIf { it.isNotBlank() }
             ?: fallbackName.ifBlank { email.substringBefore("@").replaceFirstChar { it.uppercase() } }
         val username = doc?.getString("username")?.takeIf { it.isNotBlank() }
@@ -385,11 +417,13 @@ class AuthRepository(
                 "avatarColorIndex" to entity.avatarColorIndex,
                 "createdAt" to entity.createdAt
             )
-            FirebaseFirestore.getInstance()
-                .collection("users")
-                .document(entity.uid)
-                .set(data)
-                .await()
+            withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                FirebaseFirestore.getInstance()
+                    .collection("users")
+                    .document(entity.uid)
+                    .set(data)
+                    .await()
+            }
         }
     }
 
@@ -401,6 +435,8 @@ class AuthRepository(
         private const val PREFS_NAME = "bugunde_doyduk_auth"
         private const val KEY_ACTIVE_UID = "active_uid"
         private const val OTP_TTL_MS = 5 * 60 * 1000L
+        private const val AUTH_TIMEOUT_MS = 8_000L
+        private const val CLOUD_PROFILE_TIMEOUT_MS = 6_000L
         const val AVATAR_COLOR_COUNT = 6
     }
 }

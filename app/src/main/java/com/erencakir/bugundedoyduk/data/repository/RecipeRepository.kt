@@ -40,8 +40,9 @@ class RecipeRepository(
         priceSource.setAutoSyncEnabled(enabled)
     }
 
-    suspend fun autoSyncMarketPricesIfStale(): PriceSyncResult? =
-        priceSource.autoSyncIfStale()
+    suspend fun autoSyncMarketPricesIfStale(
+        maxAgeMs: Long = PriceSource.DEFAULT_AUTO_SYNC_INTERVAL_MS
+    ): PriceSyncResult? = priceSource.autoSyncIfStale(maxAgeMs)
 
     suspend fun refreshMarketPrices(): PriceSyncResult =
         priceSource.refreshFromRemote(force = true)

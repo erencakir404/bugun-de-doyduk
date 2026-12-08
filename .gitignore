@@ -21,6 +21,7 @@ captures/
 local.properties
 keystore.properties
 ai33.properties
+app/google-services.json
 *.jks
 *.keystore
 *.p12
