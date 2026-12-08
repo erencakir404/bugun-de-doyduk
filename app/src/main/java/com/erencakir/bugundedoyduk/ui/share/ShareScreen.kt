@@ -262,7 +262,7 @@ fun ShareScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Elindeki malzemelere göre anında tarif",
+                            text = "Malzemelerine göre anında taslak",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -556,13 +556,13 @@ fun ShareScreen(
                             }
                         }
 
-                        // Seslendirmen Badge
+                        // Ses Ayarı Badge
                         Column(
                             modifier = Modifier.weight(0.9f),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "Seslendirmen",
+                                text = "Ses Ayarı",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

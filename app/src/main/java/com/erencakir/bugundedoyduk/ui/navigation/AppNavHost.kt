@@ -680,6 +680,12 @@ private fun GlobalVoiceAssistantOverlay(
             }
         }
 
+        val pillContentColor = if (listening || (enabled && speaking)) {
+            Color.White
+        } else {
+            MaterialTheme.colorScheme.onPrimary
+        }
+
         Surface(
             onClick = onToggleAssistant,
             shape = CircleShape,
@@ -694,7 +700,7 @@ private fun GlobalVoiceAssistantOverlay(
                 Icon(
                     imageVector = if (speaking) Icons.Rounded.GraphicEq else Icons.Rounded.Mic,
                     contentDescription = "Sesli Asistan",
-                    tint = Color.White,
+                    tint = pillContentColor,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
@@ -705,7 +711,7 @@ private fun GlobalVoiceAssistantOverlay(
                     },
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = pillContentColor
                 )
             }
         }

@@ -85,7 +85,6 @@ import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
 import com.erencakir.bugundedoyduk.ui.components.visual
 import com.erencakir.bugundedoyduk.ui.theme.DarkPrimary
-import com.erencakir.bugundedoyduk.ui.theme.StudioOnSurfaceVariant
 import com.erencakir.bugundedoyduk.ui.theme.StudioSurfaceHigh
 import com.erencakir.bugundedoyduk.ui.theme.tabular
 import kotlin.math.abs
@@ -1171,7 +1170,7 @@ private fun ShoppingTabContent(
                             Text(
                                 text = "${basket.entries.size} ürün tam eşleşme • Sepet toplamı ${TurkishText.formatTl(cheapestTotal)}",
                                 style = MaterialTheme.typography.bodySmall.tabular(),
-                                color = StudioOnSurfaceVariant
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.82f)
                             )
                         }
                     }

@@ -7,7 +7,7 @@
     <string name="nav_share">Paylaş</string>
     <string name="nav_favorites">Favoriler</string>
     <string name="nav_profile">Profil</string>
-    <string name="search_hint">Tarif, malzeme veya yemek…</string>
+    <string name="search_hint">Tarif veya malzeme ara…</string>
     <string name="filter_all">Hepsi</string>
     <string name="filter_no_cook">Pişirmesiz</string>
     <string name="filter_kettle">Kettle</string>

@@ -93,7 +93,6 @@ import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
 import com.erencakir.bugundedoyduk.ui.components.visual
 import com.erencakir.bugundedoyduk.ui.theme.DarkPrimary
 import com.erencakir.bugundedoyduk.ui.theme.StudioEnd
-import com.erencakir.bugundedoyduk.ui.theme.StudioOnSurfaceVariant
 import com.erencakir.bugundedoyduk.ui.theme.StudioSurfaceHigh
 import com.erencakir.bugundedoyduk.ui.theme.tabular
 import java.text.SimpleDateFormat
@@ -536,16 +535,16 @@ fun DetailScreen(
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                                 Text(
-                                    text = "Adım adım karaoke sesli rehber",
+                                    text = "Adım adım sesli ve eller serbest rehber",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = StudioOnSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.82f)
                                 )
                             }
                         }
                         Icon(
                             imageVector = Icons.Rounded.Headphones,
                             contentDescription = null,
-                            tint = DarkPrimary,
+                            tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(24.dp)
                         )
                     }
