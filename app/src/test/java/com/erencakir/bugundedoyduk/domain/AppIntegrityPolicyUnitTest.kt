@@ -1,5 +1,6 @@
 package com.erencakir.bugundedoyduk.domain
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -56,14 +57,40 @@ class AppIntegrityPolicyUnitTest {
 
     @Test
     fun `rejects repackaged release APK with debuggable flag enabled`() {
-        assertFalse(
-            AppIntegrityPolicy.isAuthentic(
-                packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
-                isDebugBuild = false,
-                signingCertSha256List = listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256),
-                installerPackageName = AppIntegrityPolicy.PLAY_STORE_INSTALLER,
-                isDebuggableFlagSet = true
-            )
+        val report = AppIntegrityPolicy.evaluate(
+            packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+            isDebugBuild = false,
+            signingCertSha256List = listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256),
+            installerPackageName = AppIntegrityPolicy.PLAY_STORE_INSTALLER,
+            isDebuggableFlagSet = true
         )
+        assertFalse(report.isAuthentic)
+        assertEquals(IntegrityStatus.DEBUGGABLE_MANIFEST, report.status)
+    }
+
+    @Test
+    fun `reports cloned package reason and truncated cert prefix for tamper canary`() {
+        val report = AppIntegrityPolicy.evaluate(
+            packageName = "com.stealer.clonedapp",
+            isDebugBuild = false,
+            signingCertSha256List = listOf("AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99"),
+            installerPackageName = null
+        )
+        assertFalse(report.isAuthentic)
+        assertEquals(IntegrityStatus.CLONED_PACKAGE, report.status)
+        assertEquals("aabbccddeeff0011", report.certPrefix)
+        assertEquals("sideload", report.installer)
+    }
+
+    @Test
+    fun `reports unauthorized signer reason on tampered APK`() {
+        val report = AppIntegrityPolicy.evaluate(
+            packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+            isDebugBuild = false,
+            signingCertSha256List = listOf("deadbeef1234567890abcdef"),
+            installerPackageName = null
+        )
+        assertFalse(report.isAuthentic)
+        assertEquals(IntegrityStatus.UNAUTHORIZED_SIGNER, report.status)
     }
 }

@@ -48,6 +48,18 @@ service cloud.firestore {
         && data.createdAt is int && data.createdAt >= 1700000000000;
     }
 
+    function isValidSecurityAlert(data) {
+      return data.keys().hasOnly([
+          'reason', 'reportedPackage', 'certPrefix', 'installer', 'appVersion', 'createdAt'
+        ])
+        && data.reason in ['CLONED_PACKAGE', 'DEBUGGABLE_MANIFEST', 'UNAUTHORIZED_SIGNER']
+        && data.reportedPackage is string && data.reportedPackage.size() >= 1 && data.reportedPackage.size() <= 80
+        && data.certPrefix is string && data.certPrefix.size() >= 1 && data.certPrefix.size() <= 24
+        && data.installer is string && data.installer.size() >= 1 && data.installer.size() <= 60
+        && data.appVersion is string && data.appVersion.size() >= 1 && data.appVersion.size() <= 30
+        && data.createdAt is int && data.createdAt >= 1700000000000;
+    }
+
     // Kullanıcı profilleri: yalnızca hesabın kendi sahibi okuyabilir ve güncelleyebilir (e-posta gizliliği)
     match /users/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
@@ -83,6 +95,12 @@ service cloud.firestore {
     match /market_prices/{docId} {
       allow read: if true;
       allow write: if false;
+    }
+
+    // Klon / yeniden imzalama teknik alarmı (yalnızca eklenebilir; saldırgan okuyamaz, değiştiremez, silemez)
+    match /security_alerts/{alertId} {
+      allow create: if isValidSecurityAlert(request.resource.data);
+      allow read, update, delete: if false;
     }
 
     // Tanımlanmamış tüm diğer koleksiyonlara erişim tamamen kapalı
