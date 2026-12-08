@@ -26,7 +26,7 @@ class TurkishVoiceRankerUnitTest {
         )
         assertEquals("tr-tr-x-tmc-network", result.voiceName)
         assertTrue(result.isConfirmedMale)
-        assertEquals(0.89f, result.recommendedPitch, 0.001f)
+        assertEquals(1.00f, result.recommendedPitch, 0.001f)
     }
 
     @Test
@@ -61,6 +61,6 @@ class TurkishVoiceRankerUnitTest {
         )
         assertEquals("tr-tr-x-efu-local", result.voiceName)
         assertFalse(result.isConfirmedMale)
-        assertEquals(0.86f, result.recommendedPitch, 0.001f)
+        assertEquals(0.96f, result.recommendedPitch, 0.001f)
     }
 }

@@ -39,7 +39,7 @@ data class VoiceSettings(
     companion object {
         const val DEFAULT_BASE_URL = "https://api.ai33.pro"
         const val DEFAULT_MODEL_ID = "eleven_multilingual_v2"
-        const val DEFAULT_SPEED = 0.98f
+        const val DEFAULT_SPEED = 1.00f
         val V3_PREFIXES = listOf(
             "fishaudio_",
             "elevenlabs_",
@@ -101,7 +101,7 @@ class Ai33VoiceClient(context: Context) {
             ?: VoiceSettings.DEFAULT_SPEED
         val hasBuiltInVoice = defaultKey.isNotBlank() && defaultVoiceId.isNotBlank()
 
-        // Eski çoklu ses seçimlerini ve eski ses önbelleğini temizleyip tek sabit sese kilitle
+        // Eski çoklu ses seçimlerini, eski hız/önbellek verilerini temizleyip temiz 1.00x tek sese kilitle
         if (prefs.getInt(KEY_SCHEMA_VERSION, 0) < CURRENT_SCHEMA_VERSION) {
             clearAudioCache()
             prefs.edit()
@@ -111,6 +111,9 @@ class Ai33VoiceClient(context: Context) {
                 .remove(KEY_USE_AI33)
                 .remove(KEY_API_KEY)
                 .remove(KEY_BASE_URL)
+                .remove(KEY_AI33_SPEED)
+                .remove(KEY_TTS_RATE)
+                .remove(KEY_TTS_PITCH)
                 .apply()
         }
 
@@ -604,7 +607,7 @@ class Ai33VoiceClient(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "bugunde_doyduk_voice"
-        private const val CURRENT_SCHEMA_VERSION = 3
+        private const val CURRENT_SCHEMA_VERSION = 4
         private const val DEFAULT_FISH_VOICE_ID = "fishaudio_a205cf310c7245aa894b092c067aadb2"
         private const val KEY_SCHEMA_VERSION = "ai33_schema_version"
         private const val KEY_BASE_URL = "ai33_base_url"

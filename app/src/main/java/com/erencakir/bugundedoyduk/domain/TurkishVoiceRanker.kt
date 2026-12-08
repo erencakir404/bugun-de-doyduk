@@ -118,11 +118,11 @@ object TurkishVoiceRanker {
         }.sortedByDescending { it.third }
 
         val best = scored.first()
-        // Fish Youtube erkek anlatıcı tonuna yakın sıcak, tok ve akıcı bariton perde (0.89)
+        // Doğal netlik için formant bozulması yapmayan 1.00x doğal perde (boğukluk olmadan net diksiyon)
         return TurkishMaleVoiceSelection(
             voiceName = best.first.name,
             isConfirmedMale = best.second,
-            recommendedPitch = if (best.second) 0.89f else 0.86f
+            recommendedPitch = if (best.second) 1.00f else 0.96f
         )
     }
 }

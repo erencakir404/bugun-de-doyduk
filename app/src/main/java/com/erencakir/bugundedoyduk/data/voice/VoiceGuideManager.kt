@@ -8,6 +8,7 @@ import android.net.NetworkCapabilities
 import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.util.Log
 import com.erencakir.bugundedoyduk.domain.RecipeNarrator
 import com.erencakir.bugundedoyduk.domain.TtsVoiceCandidate
 import com.erencakir.bugundedoyduk.domain.TurkishText
@@ -41,7 +42,7 @@ class VoiceGuideManager(
     private var activeJob: Job? = null
     private var progressJob: Job? = null
     private var ai33CreditsExhaustedInSession = false
-    private var selectedMalePitch = 0.98f
+    private var selectedMalePitch = 1.00f
 
     private val _isSpeaking = MutableStateFlow(false)
     val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
@@ -63,9 +64,15 @@ class VoiceGuideManager(
 
     private fun ensureTtsInitialized() {
         if (tts != null) return
-        tts = TextToSpeech(appContext) { status ->
+        val initListener = TextToSpeech.OnInitListener { status ->
             if (status == TextToSpeech.SUCCESS) {
                 ttsReady = true
+                tts?.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
                 tts?.language = TurkishText.LOCALE
                 applyBestTurkishMaleVoice()
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -100,6 +107,15 @@ class VoiceGuideManager(
             } else {
                 _statusMessage.value = "Cihaz Türkçe ses motoru başlatılamadı."
             }
+        }
+        val hasGoogleTts = runCatching {
+            appContext.packageManager.getPackageInfo("com.google.android.tts", 0)
+            true
+        }.getOrDefault(false)
+        tts = if (hasGoogleTts) {
+            TextToSpeech(appContext, initListener, "com.google.android.tts")
+        } else {
+            TextToSpeech(appContext, initListener)
         }
     }
 
@@ -296,6 +312,9 @@ class VoiceGuideManager(
             isOnline = isDeviceOnline()
         )
         selectedMalePitch = selection.recommendedPitch
+        val trList = candidates.filter { it.localeTag.startsWith("tr", ignoreCase = true) }
+            .joinToString { "${it.name}(q=${it.quality},net=${it.isNetworkRequired})" }
+        Log.i("VoiceGuide", "Selected voice=${selection.voiceName} male=${selection.isConfirmedMale} pitch=$selectedMalePitch | trVoices=[$trList]")
         val matched = selection.voiceName?.let { target ->
             availableVoices.firstOrNull { it.name == target }
         }

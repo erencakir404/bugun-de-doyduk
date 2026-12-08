@@ -62,6 +62,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -105,7 +106,8 @@ fun DetailScreen(
     voiceGuideManager: VoiceGuideManager,
     ai33VoiceClient: Ai33VoiceClient,
     onBack: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onGuidedSheetVisibleChange: (Boolean) -> Unit = {}
 ) {
     val detail by viewModel.recipeState.collectAsStateWithLifecycle()
     val comments by viewModel.comments.collectAsStateWithLifecycle()
@@ -125,8 +127,14 @@ fun DetailScreen(
     var commentText by rememberSaveable { mutableStateOf("") }
     var commentRating by rememberSaveable { mutableIntStateOf(5) }
 
+    LaunchedEffect(showGuidedSheet) {
+        onGuidedSheetVisibleChange(showGuidedSheet)
+    }
+
     DisposableEffect(Unit) {
-        onDispose { voiceGuideManager.stop() }
+        onDispose {
+            onGuidedSheetVisibleChange(false)
+        }
     }
 
     val item = detail
