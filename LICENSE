@@ -1,36 +1,54 @@
 TÜM HAKLARI SAKLIDIR / ALL RIGHTS RESERVED
 Telif Hakkı (c) 2026 Eren Çakır — Bugün de Doyduk (com.erencakir.bugundedoyduk)
+Resmi İletişim & İhlal Bildirimi: ecakir04@gmail.com | GitHub: @erencakir404
 
-Bu depoda yer alan tüm kaynak kodlar, yazılım mimarisi, veri setleri, görseller,
-uygulama ikonları, arayüz tasarımları ve belgeler 5846 sayılı Fikir ve Sanat
-Eserleri Kanunu (FSEK) ve uluslararası telif hakları mevzuatı kapsamında
-Eren Çakır'a aittir.
+Bu depoda ve derlenmiş uygulama paketlerinde (APK / AAB) yer alan tüm kaynak kodlar,
+yazılım mimarisi, algoritma ve sesli asistan motorları, veri setleri, tarif katalogları,
+görseller, 3D uygulama ikonları, arayüz tasarımları ve teknik belgeler; 5846 sayılı
+Fikir ve Sanat Eserleri Kanunu (FSEK), 6769 sayılı Sınai Mülkiyet Kanunu (SMK) ve
+uluslararası telif hakları sözleşmeleri kapsamında münhasıran Eren Çakır'a aittir.
 
-1. İZİNSİZ KULLANIM YASAĞI:
-   Eser sahibinin önceden yazılı izni olmaksızın bu yazılımın veya herhangi bir
-   parçasının kopyalanması, çoğaltılması, değiştirilmesi, türev eser üretilmesi,
-   yeniden dağıtılması, başka bir uygulama/paket adı altında Google Play Store
-   veya herhangi bir platformda yayınlanması ya da ticari amaçla kullanılması
-   kesinlikle yasaktır.
+1. KESİN İZİNSİZ KULLANIM, KOPYALAMA VE FORK YASAĞI:
+   Eser sahibinin önceden açık ve yazılı izni olmaksızın bu yazılımın tamamının veya
+   herhangi bir bölümünün:
+   - Kopyalanması, çoğaltılması, değiştirilmesi veya türev eser üretilmesi,
+   - GitHub/GitLab veya başka bir platformda kopyalanması (fork/mirror/re-upload),
+   - Başka bir paket adı, marka veya uygulama adı altında Google Play Store, AppGallery
+     ya da herhangi bir mağazada/web sitesinde dağıtılması,
+   - Ders projesi, bitirme ödevi, ticari ürün veya portföy olarak sunulması (intihal),
+   - Yapay zeka modeli eğitimi veya otomatik veri kazıma (scraping) amacıyla kullanılması
+   KESİNLİKLE YASAKTIR.
 
-2. AKADEMİK İNCELEME İZNİ:
-   Bu depo, üniversite ders projesi değerlendirmesi amacıyla ders eğitmeni
-   tarafından salt okunur biçimde incelenebilir ve değerlendirilebilir. Bu
-   inceleme hakkı herhangi bir kopyalama veya yeniden dağıtım lisansı vermez.
+2. TERSİNE MÜHENDİSLİK VE SİSTEM MÜDAHALESİ YASAĞI:
+   Derlenmiş APK/AAB paketlerinin kaynak koda dönüştürülmesi (decompile), yeniden
+   paketlenmesi (repackage), imza/bütünlük korumasının aşılması veya Firebase arka uç
+   hizmetlerine yetkisiz erişim girişimleri 5846 sayılı FSEK m.71-72 ve 5237 sayılı
+   TCK m.243-244 kapsamında hukuki ve cezai sorumluluk doğurur.
 
-3. MARKA VE KİMLİK:
-   "Bugün de Doyduk" adı, uygulama logosu ve paket kimliği
+3. SINIRLI AKADEMİK İNCELEME İZNİ:
+   Bu depo, üniversite ders projesi değerlendirmesi süresince yalnızca ders eğitmeni
+   tarafından SALT OKUNUR (read-only) biçimde incelenebilir. Bu sınırlı erişim hiçbir
+   koşulda kopyalama, değiştirme, çoğaltma veya yeniden dağıtım lisansı vermez.
+
+4. MARKA, KİMLİK VE ADİL KULLANIM SINIRI:
+   "Bugün de Doyduk" adı, uygulama logosu/ikonu ve paket kimliği
    (com.erencakir.bugundedoyduk) hak sahibine aittir.
+
+5. İHLAL TAKİBİ VE KANIT:
+   Tüm kaynak kodlar ve yayın paketleri Git geçmişi, özel geliştirici imza anahtarı
+   (SHA-256 sertifikası) ve SHA-256 bütünlük listesi ile zaman damgalı olarak kayıt
+   altındadır. İhlal tespiti halinde GitHub DMCA, Google Play fikri mülkiyet kaldırma
+   başvurusu ve yasal süreç doğrudan başlatılır.
 
 ---
 
-ALL RIGHTS RESERVED
+ALL RIGHTS RESERVED — PROPRIETARY SOFTWARE
 Copyright (c) 2026 Eren Çakır — Bugün de Doyduk (com.erencakir.bugundedoyduk)
 
-All source code, assets, documentation, datasets, and visual designs in this
-repository are proprietary and protected by copyright law. No license is granted
-to copy, modify, redistribute, publish, or use any portion of this repository
-without prior written permission from the copyright holder, except for read-only
-academic inspection and grading by course instructors.
+No license is granted to copy, fork, modify, decompile, reverse engineer, scrape,
+train AI models on, redistribute, republish, or commercially/academically reuse any
+part of this repository or its compiled binaries without prior written consent from
+the copyright holder. Read-only access is granted solely for university course grading.
 
-İletişim / Contact: Eren Çakır — ecakir04@gmail.com (GitHub: @erencakir404)
+Hak Sahibi & Resmi İletişim / Copyright Holder & DMCA Contact:
+Eren Çakır — ecakir04@gmail.com (GitHub: @erencakir404)

@@ -118,6 +118,7 @@ fun ProfileScreen(
     val context = LocalContext.current
     val developerEmail = stringResource(R.string.developer_email)
     val privacyPolicyUrl = stringResource(R.string.privacy_policy_url)
+    val termsCopyrightUrl = stringResource(R.string.terms_copyright_url)
     val voiceSettings by viewModel.voiceSettings.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val shoppingCount by viewModel.shoppingCount.collectAsStateWithLifecycle()
@@ -600,8 +601,13 @@ fun ProfileScreen(
                     }
                 }
                 Text(
-                    text = "Görüş, destek, gizlilik ve hesap/veri silme talepleri için geliştirici e-postası: $developerEmail",
+                    text = "Görüş, destek, gizlilik, telif ihlali ve hesap/veri silme talepleri için resmi e-posta: $developerEmail",
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = com.erencakir.bugundedoyduk.data.security.AppCopyrightNotice.RIGHTS_STATEMENT,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(
@@ -613,7 +619,7 @@ fun ProfileScreen(
                             runCatching {
                                 val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
                                     data = Uri.parse("mailto:$developerEmail")
-                                    putExtra(Intent.EXTRA_SUBJECT, "Bugün de Doyduk Destek / Geri Bildirim")
+                                    putExtra(Intent.EXTRA_SUBJECT, "Bugün de Doyduk Destek / İhlal Bildirimi")
                                 }
                                 context.startActivity(mailIntent)
                             }
@@ -621,7 +627,7 @@ fun ProfileScreen(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("E-posta Gönder", maxLines = 1)
+                        Text("E-posta", maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = {
@@ -632,7 +638,18 @@ fun ProfileScreen(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Gizlilik Politikası", maxLines = 1)
+                        Text("Gizlilik", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(termsCopyrightUrl)))
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Telif", maxLines = 1)
                     }
                 }
             }
