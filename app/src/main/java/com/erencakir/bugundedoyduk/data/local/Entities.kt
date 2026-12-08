@@ -234,7 +234,7 @@ fun RecipeCommentEntity.toDomain(): RecipeComment = RecipeComment(
     recipeId = recipeId,
     authorUid = authorUid,
     authorName = authorName,
-    rating = rating.coerceIn(1, 5),
+    rating = rating.coerceIn(1, 10),
     text = text,
     createdAt = createdAt
 )
@@ -244,7 +244,7 @@ fun RecipeComment.toEntity(): RecipeCommentEntity = RecipeCommentEntity(
     recipeId = recipeId,
     authorUid = authorUid,
     authorName = authorName,
-    rating = rating.coerceIn(1, 5),
+    rating = rating.coerceIn(1, 10),
     text = text,
     createdAt = createdAt
 )

@@ -48,7 +48,7 @@ class CommentRepository(
             recipeId = recipeId,
             authorUid = author.uid,
             authorName = author.displayName,
-            rating = rating.coerceIn(1, 5),
+            rating = rating.coerceIn(1, 10),
             text = textRaw.trim(),
             createdAt = now
         )

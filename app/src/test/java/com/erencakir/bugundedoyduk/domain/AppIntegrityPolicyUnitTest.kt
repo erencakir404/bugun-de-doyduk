@@ -53,4 +53,17 @@ class AppIntegrityPolicyUnitTest {
             )
         )
     }
+
+    @Test
+    fun `rejects repackaged release APK with debuggable flag enabled`() {
+        assertFalse(
+            AppIntegrityPolicy.isAuthentic(
+                packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+                isDebugBuild = false,
+                signingCertSha256List = listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256),
+                installerPackageName = AppIntegrityPolicy.PLAY_STORE_INSTALLER,
+                isDebuggableFlagSet = true
+            )
+        )
+    }
 }

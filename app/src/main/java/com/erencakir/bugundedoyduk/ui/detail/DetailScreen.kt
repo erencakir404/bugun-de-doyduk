@@ -124,7 +124,7 @@ fun DetailScreen(
     var checkedIndices by rememberSaveable { mutableStateOf(emptySet<Int>()) }
     var showGuidedSheet by remember { mutableStateOf(false) }
     var commentText by rememberSaveable { mutableStateOf("") }
-    var commentRating by rememberSaveable { mutableIntStateOf(5) }
+    var commentRating by rememberSaveable { mutableIntStateOf(10) }
 
     LaunchedEffect(showGuidedSheet) {
         onGuidedSheetVisibleChange(showGuidedSheet)
@@ -172,7 +172,7 @@ fun DetailScreen(
         RecipeNarrator.buildGuidedSteps(recipe, cost.perPortionKcal)
     }
     val dateFormatter = remember { SimpleDateFormat("dd.MM.yyyy • HH:mm", trLocale) }
-    val avgRating = if (comments.isNotEmpty()) comments.map { it.rating }.average() else 4.8
+    val avgRating = if (comments.isNotEmpty()) comments.map { it.rating }.average() else 9.5
 
     Column(
         modifier = Modifier
@@ -318,7 +318,7 @@ fun DetailScreen(
                             )
                             Text(
                                 text = if (comments.isNotEmpty()) {
-                                    String.format(trLocale, "%.1f (%d)", avgRating, comments.size)
+                                    String.format(trLocale, "%.1f/10 (%d)", avgRating, comments.size)
                                 } else {
                                     "Yurt Onaylı"
                                 },
@@ -1077,7 +1077,7 @@ fun DetailScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = String.format(trLocale, "%.1f / 5", avgRating),
+                                text = String.format(trLocale, "%.1f / 10", avgRating),
                                 style = MaterialTheme.typography.labelLarge.tabular(),
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -1112,23 +1112,67 @@ fun DetailScreen(
                                 text = "${currentUser!!.displayName} olarak puanla ve yorum yap",
                                 style = MaterialTheme.typography.labelLarge
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                (1..5).forEach { star ->
-                                    IconButton(onClick = { commentRating = star }, modifier = Modifier.size(32.dp)) {
-                                        Icon(
-                                            imageVector = if (star <= commentRating) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                            contentDescription = "$star yıldız",
-                                            tint = MaterialTheme.colorScheme.secondary
-                                        )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Puanın (1–10)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "★ $commentRating / 10",
+                                    style = MaterialTheme.typography.labelLarge.tabular(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items((1..10).toList(), key = { "rate_$it" }) { score ->
+                                    val selected = score == commentRating
+                                    Surface(
+                                        onClick = { commentRating = score },
+                                        shape = CircleShape,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.secondary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainerHigh
+                                        },
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = score.toString(),
+                                                style = MaterialTheme.typography.labelMedium.tabular(),
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.onSecondary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
                             OutlinedTextField(
                                 value = commentText,
-                                onValueChange = { commentText = it },
+                                onValueChange = { if (it.length <= 1000) commentText = it },
                                 placeholder = { Text("Yurtta denedin mi? Kıvamı veya ipuçlarını paylaş…") },
+                                supportingText = {
+                                    Text(
+                                        text = "${commentText.length} / 1000 karakter",
+                                        style = MaterialTheme.typography.labelSmall.tabular()
+                                    )
+                                },
                                 minLines = 2,
-                                maxLines = 4,
+                                maxLines = 6,
                                 shape = RoundedCornerShape(16.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1142,7 +1186,7 @@ fun DetailScreen(
                                 onClick = {
                                     viewModel.onSubmitComment(commentRating, commentText) {
                                         commentText = ""
-                                        commentRating = 5
+                                        commentRating = 10
                                     }
                                 },
                                 enabled = !isSubmittingComment && commentText.trim().length >= 2,
@@ -1190,8 +1234,8 @@ fun DetailScreen(
                                             Column {
                                                 Text(cmt.authorName, style = MaterialTheme.typography.titleSmall)
                                                 Text(
-                                                    text = "${"★".repeat(cmt.rating)} • ${dateFormatter.format(Date(cmt.createdAt))}",
-                                                    style = MaterialTheme.typography.bodySmall,
+                                                    text = "★ ${cmt.rating}/10 • ${dateFormatter.format(Date(cmt.createdAt))}",
+                                                    style = MaterialTheme.typography.bodySmall.tabular(),
                                                     color = MaterialTheme.colorScheme.secondary
                                                 )
                                             }

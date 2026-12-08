@@ -16,10 +16,13 @@ object AppIntegrityPolicy {
         packageName: String,
         isDebugBuild: Boolean,
         signingCertSha256List: Collection<String>,
-        installerPackageName: String?
+        installerPackageName: String?,
+        isDebuggableFlagSet: Boolean = false
     ): Boolean {
         if (packageName != EXPECTED_PACKAGE_NAME) return false
         if (isDebugBuild) return true
+        // Yayın paketinde manifest kurcalanıp android:debuggable="true" yapıldıysa reddet
+        if (isDebuggableFlagSet) return false
 
         val normalizedCerts = signingCertSha256List.map {
             it.replace(":", "").trim().lowercase()

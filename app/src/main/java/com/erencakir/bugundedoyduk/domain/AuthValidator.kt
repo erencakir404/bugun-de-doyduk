@@ -41,7 +41,7 @@ object AuthValidator {
         val trimmed = text.trim()
         return when {
             trimmed.length < 2 -> "Yorum en az 2 karakter olmalıdır."
-            trimmed.length > 500 -> "Yorum en fazla 500 karakter olabilir."
+            trimmed.length > 1000 -> "Yorum en fazla 1000 karakter olabilir."
             else -> null
         }
     }

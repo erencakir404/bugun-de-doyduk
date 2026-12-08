@@ -43,9 +43,9 @@ service cloud.firestore {
         && data.authorUid == uid
         && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
         && data.recipeId is string && data.recipeId.size() >= 1 && data.recipeId.size() <= 120
-        && data.text is string && data.text.size() >= 2 && data.text.size() <= 500
-        && data.rating is int && data.rating >= 1 && data.rating <= 5
-        && data.createdAt is int;
+        && data.text is string && data.text.size() >= 2 && data.text.size() <= 1000
+        && data.rating is int && data.rating >= 1 && data.rating <= 10
+        && data.createdAt is int && data.createdAt >= 1700000000000;
     }
 
     // Kullanıcı profilleri: yalnızca hesabın kendi sahibi okuyabilir ve güncelleyebilir (e-posta gizliliği)

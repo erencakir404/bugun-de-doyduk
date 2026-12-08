@@ -83,7 +83,7 @@ data class FirestoreCommentDto(
     val recipeId: String = "",
     val authorUid: String = "",
     val authorName: String = "",
-    val rating: Int = 5,
+    val rating: Int = 10,
     val text: String = "",
     val createdAt: Long = 0L
 )
@@ -212,7 +212,7 @@ class FirestoreCommunityDataSource : CommunityRecipeDataSource {
                 recipeId = dto.recipeId,
                 authorUid = dto.authorUid,
                 authorName = dto.authorName.ifBlank { "KYK Öğrencisi" },
-                rating = dto.rating.coerceIn(1, 5),
+                rating = dto.rating.coerceIn(1, 10),
                 text = dto.text,
                 createdAt = dto.createdAt
             )
@@ -233,7 +233,7 @@ class FirestoreCommunityDataSource : CommunityRecipeDataSource {
             recipeId = comment.recipeId,
             authorUid = uid,
             authorName = comment.authorName.trim().ifBlank { "KYK Öğrencisi" },
-            rating = comment.rating.coerceIn(1, 5),
+            rating = comment.rating.coerceIn(1, 10),
             text = comment.text.trim(),
             createdAt = now
         )

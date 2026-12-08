@@ -1,6 +1,7 @@
 package com.erencakir.bugundedoyduk.data.security
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
@@ -25,11 +26,13 @@ object AppIntegrityGuard {
         val result = runCatching {
             val certs = readSigningSha256(appContext)
             val installer = readInstallerPackage(appContext)
+            val isDebuggableFlag = (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
             AppIntegrityPolicy.isAuthentic(
                 packageName = appContext.packageName,
                 isDebugBuild = BuildConfig.DEBUG,
                 signingCertSha256List = certs,
-                installerPackageName = installer
+                installerPackageName = installer,
+                isDebuggableFlagSet = isDebuggableFlag
             )
         }.getOrDefault(false)
 
