@@ -12,6 +12,7 @@ import com.erencakir.bugundedoyduk.domain.FirebaseErrorMapper
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.PropertyName
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.tasks.await
@@ -70,7 +71,8 @@ data class FirestoreRecipeDto(
     val prepMinutes: Int = 5,
     val proteinGrams: Int = 0,
     val kcal: Int = 0,
-    val isSporcu: Boolean = false,
+    @get:PropertyName("isSporcu") @set:PropertyName("isSporcu")
+    var isSporcu: Boolean = false,
     val authorName: String = "",
     val authorUid: String = "",
     val createdAt: Long = 0L

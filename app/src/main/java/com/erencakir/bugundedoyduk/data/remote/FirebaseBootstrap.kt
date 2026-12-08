@@ -2,6 +2,7 @@ package com.erencakir.bugundedoyduk.data.remote
 
 import android.content.Context
 import android.util.Log
+import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
@@ -11,7 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Firebase başlatma ve yüksek performanslı çevrimdışı önbellek yapılandırması.
  *
- * - google-services.json yoksa hiçbir istisna fırlatmadan yerel çevrimdışı moda geçer.
+ * - google-services.json yoksa veya APK imza bütünlüğü doğrulanamazsa bulut erişimini kapatıp yerel moda geçer.
  * - Cloud Firestore ilk kullanımdan önce 100 MB kalıcı disk önbelleği (PersistentCacheSettings)
  *   ile yapılandırılır; KYK yurdunda zayıf bağlantıda bile topluluk tarifleri ve yorumlar anında açılır.
  */
@@ -23,6 +24,10 @@ object FirebaseBootstrap {
 
     fun configureIfAvailable(context: Context): Boolean {
         val appContext = context.applicationContext
+        if (!AppIntegrityGuard.isAuthenticInstall(appContext)) {
+            Log.w(TAG, "Untrusted APK signature/package detected; cloud access disabled.")
+            return false
+        }
         val app = runCatching {
             FirebaseApp.getApps(appContext).firstOrNull() ?: FirebaseApp.initializeApp(appContext)
         }.getOrNull() ?: return false

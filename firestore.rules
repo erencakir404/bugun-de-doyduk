@@ -1,64 +1,79 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Yardımcı şema doğrulama fonksiyonları (fazla alan/veri şişirme ve spoofing koruması)
+    function isValidUserDoc(data) {
+      return data.keys().hasOnly([
+          'email', 'displayName', 'username', 'university', 'bio', 'avatarColorIndex', 'createdAt'
+        ])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 60
+        && data.username is string && data.username.size() <= 40
+        && data.university is string && data.university.size() <= 80
+        && data.bio is string && data.bio.size() <= 200
+        && data.avatarColorIndex is int && data.avatarColorIndex >= 0 && data.avatarColorIndex <= 10
+        && data.createdAt is int;
+    }
+
+    function isValidRecipeDoc(data, uid) {
+      return data.keys().hasOnly([
+          'title', 'description', 'ingredients', 'steps', 'equipment', 'category',
+          'portions', 'prepMinutes', 'proteinGrams', 'kcal', 'isSporcu', 'sporcu',
+          'authorName', 'authorUid', 'createdAt'
+        ])
+        && data.authorUid == uid
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && data.description is string && data.description.size() <= 400
+        && data.ingredients is list && data.ingredients.size() >= 1 && data.ingredients.size() <= 40
+        && data.steps is list && data.steps.size() >= 1 && data.steps.size() <= 20
+        && data.equipment is string && data.equipment.size() <= 40
+        && data.category is string && data.category.size() <= 30
+        && data.portions is int && data.portions >= 1 && data.portions <= 24
+        && data.prepMinutes is int && data.prepMinutes >= 1 && data.prepMinutes <= 240
+        && data.proteinGrams is int && data.proteinGrams >= 0 && data.proteinGrams <= 500
+        && data.kcal is int && data.kcal >= 0 && data.kcal <= 10000
+        && data.createdAt is int;
+    }
+
+    function isValidCommentDoc(data, uid) {
+      return data.keys().hasOnly([
+          'recipeId', 'authorUid', 'authorName', 'rating', 'text', 'createdAt'
+        ])
+        && data.authorUid == uid
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.recipeId is string && data.recipeId.size() >= 1 && data.recipeId.size() <= 120
+        && data.text is string && data.text.size() >= 2 && data.text.size() <= 500
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.createdAt is int;
+    }
+
     // Kullanıcı profilleri: yalnızca hesabın kendi sahibi okuyabilir ve güncelleyebilir (e-posta gizliliği)
     match /users/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null
         && request.auth.uid == uid
-        && request.resource.data.displayName is string
-        && request.resource.data.displayName.size() >= 2
-        && request.resource.data.displayName.size() <= 60
-        && request.resource.data.username is string
-        && request.resource.data.username.size() <= 40
-        && request.resource.data.university is string
-        && request.resource.data.university.size() <= 80
-        && request.resource.data.bio is string
-        && request.resource.data.bio.size() <= 200;
+        && isValidUserDoc(request.resource.data);
       allow delete: if false;
     }
 
-    // Topluluk tarifleri: herkes okuyabilir; kimliği doğrulanmış kullanıcı geçerli şemayla ekleyebilir
+    // Topluluk tarifleri: herkes okuyabilir; sıkı şema beyaz listesi + değişmez sahip kimliği
     match /recipes/{recipeId} {
       allow read: if true;
       allow create: if request.auth != null
-        && request.resource.data.authorUid == request.auth.uid
-        && request.resource.data.title is string
-        && request.resource.data.title.size() >= 3
-        && request.resource.data.title.size() <= 120
-        && request.resource.data.description is string
-        && request.resource.data.description.size() <= 400
-        && request.resource.data.ingredients is list
-        && request.resource.data.ingredients.size() >= 1
-        && request.resource.data.ingredients.size() <= 40
-        && request.resource.data.steps is list
-        && request.resource.data.steps.size() >= 1
-        && request.resource.data.steps.size() <= 20
-        && request.resource.data.portions is int
-        && request.resource.data.portions >= 1
-        && request.resource.data.portions <= 24
-        && request.resource.data.prepMinutes is int
-        && request.resource.data.prepMinutes >= 1
-        && request.resource.data.prepMinutes <= 240;
-      allow update, delete: if request.auth != null
+        && isValidRecipeDoc(request.resource.data, request.auth.uid);
+      allow update: if request.auth != null
+        && resource.data.authorUid == request.auth.uid
+        && isValidRecipeDoc(request.resource.data, request.auth.uid);
+      allow delete: if request.auth != null
         && resource.data.authorUid == request.auth.uid;
     }
 
-    // Tarif yorumları: herkes okuyabilir; girişli kullanıcı geçerli puan/metinle ekleyebilir, yalnızca kendi yorumunu silebilir
+    // Tarif yorumları: herkes okuyabilir; sıkı şema beyaz listesi, sonradan değiştirilemez, yalnızca yazar silebilir
     match /recipe_comments/{commentId} {
       allow read: if true;
       allow create: if request.auth != null
-        && request.resource.data.authorUid == request.auth.uid
-        && request.resource.data.recipeId is string
-        && request.resource.data.recipeId.size() >= 1
-        && request.resource.data.recipeId.size() <= 120
-        && request.resource.data.text is string
-        && request.resource.data.text.size() >= 2
-        && request.resource.data.text.size() <= 500
-        && request.resource.data.rating is int
-        && request.resource.data.rating >= 1
-        && request.resource.data.rating <= 5
-        && request.resource.data.createdAt is int;
+        && isValidCommentDoc(request.resource.data, request.auth.uid);
       allow update: if false;
       allow delete: if request.auth != null
         && resource.data.authorUid == request.auth.uid;
@@ -70,7 +85,7 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Tanımlanmamış tüm diğer koleksiyonlara erişim kapalı
+    // Tanımlanmamış tüm diğer koleksiyonlara erişim tamamen kapalı
     match /{document=**} {
       allow read, write: if false;
     }
