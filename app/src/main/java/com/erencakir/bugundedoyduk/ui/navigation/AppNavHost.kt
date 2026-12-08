@@ -148,6 +148,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
     val showBottomBar = bottomNavItems.any { it.route == currentRoute }
     var quickGuideItem by remember { mutableStateOf<RecipeWithCost?>(null) }
     var detailGuidedSheetOpen by remember { mutableStateOf(false) }
+    var externalMicBusy by remember { mutableStateOf(false) }
     var requestedDiscoverTab by remember { mutableStateOf<DiscoverTab?>(null) }
 
     // Uygulama geneli eller serbest sesli asistan verileri (42 tarif, 66 ürün × 7 market, sepet)
@@ -319,10 +320,10 @@ fun BugundeDoydukRoot(container: AppContainer) {
 
     val isGuidedOpen = quickGuideItem != null || detailGuidedSheetOpen
 
-    // GuidedCookingSheet açıkken veya uygulama konuşurken global mikrofonu askıya al (sıfır yankı, sıfır çakışma)
-    LaunchedEffect(isSpeaking, isLoadingAudio, isGuidedOpen, currentRoute) {
+    // GuidedCookingSheet, başka bir mikrofon işlemi veya konuşma aktifken global mikrofonu askıya al
+    LaunchedEffect(isSpeaking, isLoadingAudio, isGuidedOpen, externalMicBusy, currentRoute) {
         globalVoiceListener.setSuspended(
-            isSpeaking || isLoadingAudio || isGuidedOpen || currentRoute == Routes.SPLASH
+            isSpeaking || isLoadingAudio || isGuidedOpen || externalMicBusy || currentRoute == Routes.SPLASH
         )
     }
 
@@ -391,7 +392,8 @@ fun BugundeDoydukRoot(container: AppContainer) {
                         onOpenShoppingList = { openDiscover(DiscoverTab.SHOPPING) },
                         onOpenDiscover = { openDiscover(DiscoverTab.PANTRY) },
                         onOpenCommunity = { openDiscover(DiscoverTab.COMMUNITY) },
-                        onOpenProfile = { navigateToTab(Routes.PROFILE) }
+                        onOpenProfile = { navigateToTab(Routes.PROFILE) },
+                        onExternalMicActive = { busy -> externalMicBusy = busy }
                     )
                 }
                 composable(Routes.DISCOVER) {
@@ -425,7 +427,8 @@ fun BugundeDoydukRoot(container: AppContainer) {
                         ai33VoiceClient = container.ai33VoiceClient,
                         onBack = { navigateToTab(Routes.HOME) },
                         onSharedSuccessfully = { openDiscover(DiscoverTab.COMMUNITY) },
-                        onNavigateToProfile = { navigateToTab(Routes.PROFILE) }
+                        onNavigateToProfile = { navigateToTab(Routes.PROFILE) },
+                        onExternalMicActive = { busy -> externalMicBusy = busy }
                     )
                 }
                 composable(Routes.FAVORITES) {

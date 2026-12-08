@@ -29,7 +29,8 @@ val defaultAi33BaseUrl = ai33Props.getProperty("AI33_BASE_URL", "https://api.ai3
 val defaultAi33ApiKey = ai33Props.getProperty("AI33_API_KEY", "").trim()
 val defaultAi33VoiceId = ai33Props.getProperty("AI33_VOICE_ID", "").trim()
 val defaultAi33VoiceName = ai33Props.getProperty("AI33_VOICE_NAME", "").trim()
-val defaultAi33Speed = ai33Props.getProperty("AI33_SPEED", "1.10").trim()
+val defaultAi33Speed = ai33Props.getProperty("AI33_SPEED", "1.00").trim()
+val defaultAi33UseRemote = ai33Props.getProperty("AI33_USE_REMOTE", "false").trim().equals("true", ignoreCase = true)
 val hasReleaseSigning = keystorePropsFile.exists() &&
     !keystoreProps.getProperty("storeFile").isNullOrBlank() &&
     !keystoreProps.getProperty("storePassword").isNullOrBlank() &&
@@ -52,6 +53,7 @@ android {
         buildConfigField("String", "DEFAULT_AI33_VOICE_ID", escapeBuildConfig(defaultAi33VoiceId))
         buildConfigField("String", "DEFAULT_AI33_VOICE_NAME", escapeBuildConfig(defaultAi33VoiceName))
         buildConfigField("String", "DEFAULT_AI33_SPEED", escapeBuildConfig(defaultAi33Speed))
+        buildConfigField("boolean", "DEFAULT_AI33_USE_REMOTE", defaultAi33UseRemote.toString())
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

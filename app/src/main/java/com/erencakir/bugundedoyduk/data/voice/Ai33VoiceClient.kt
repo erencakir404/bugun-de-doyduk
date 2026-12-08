@@ -99,7 +99,9 @@ class Ai33VoiceClient(context: Context) {
             .ifBlank { DEFAULT_FISH_VOICE_ID }
         val defaultSpeed = BuildConfig.DEFAULT_AI33_SPEED.toFloatOrNull()?.coerceIn(0.5f, 1.5f)
             ?: VoiceSettings.DEFAULT_SPEED
-        val hasBuiltInVoice = defaultKey.isNotBlank() && defaultVoiceId.isNotBlank()
+        val hasBuiltInVoice = BuildConfig.DEFAULT_AI33_USE_REMOTE &&
+            defaultKey.isNotBlank() &&
+            defaultVoiceId.isNotBlank()
 
         // Eski çoklu ses seçimlerini, eski hız/önbellek verilerini temizleyip temiz 1.00x tek sese kilitle
         if (prefs.getInt(KEY_SCHEMA_VERSION, 0) < CURRENT_SCHEMA_VERSION) {
@@ -138,7 +140,9 @@ class Ai33VoiceClient(context: Context) {
         val defaultKey = BuildConfig.DEFAULT_AI33_API_KEY
         val defaultVoiceId = BuildConfig.DEFAULT_AI33_VOICE_ID
             .ifBlank { DEFAULT_FISH_VOICE_ID }
-        val hasBuiltInVoice = defaultKey.isNotBlank() && defaultVoiceId.isNotBlank()
+        val hasBuiltInVoice = BuildConfig.DEFAULT_AI33_USE_REMOTE &&
+            defaultKey.isNotBlank() &&
+            defaultVoiceId.isNotBlank()
 
         val cleaned = updated.copy(
             baseUrl = defaultBase,

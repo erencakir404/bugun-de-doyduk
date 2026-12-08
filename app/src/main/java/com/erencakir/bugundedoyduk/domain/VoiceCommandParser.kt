@@ -12,7 +12,8 @@ enum class CookingVoiceCommand(val displayLabel: String) {
     PAUSE_OR_STOP("Durdur"),
     RESUME_PLAY("Devam et / Oku"),
     START_TIMER("Zamanlayıcıyı başlat"),
-    STOP_HANDS_FREE("Dinlemeyi kapat")
+    STOP_HANDS_FREE("Dinlemeyi kapat"),
+    EXIT_GUIDE("Rehberden çık")
 }
 
 data class ParsedVoiceCommand(
@@ -51,6 +52,11 @@ object VoiceCommandParser {
         // 1. Dinlemeyi kapatma komutu (en spesifik — "kapat" tek başına PAUSE ile karışmasın)
         if (containsAny(norm, STOP_HANDS_FREE_PHRASES)) {
             return CookingVoiceCommand.STOP_HANDS_FREE
+        }
+
+        // 1b. Rehberden çık / tarifi kapat
+        if (containsAny(norm, EXIT_GUIDE_PHRASES)) {
+            return CookingVoiceCommand.EXIT_GUIDE
         }
 
         // 2. Malzemeleri oku — "oku" kelimesinden önce kontrol edilir!
@@ -113,6 +119,14 @@ object VoiceCommandParser {
         "sesli komutu kapat",
         "dinlemeyi durdur",
         "sessiz mod"
+    )
+
+    private val EXIT_GUIDE_PHRASES = listOf(
+        "rehberden cik",
+        "tariften cik",
+        "rehberi kapat",
+        "tarifi kapat",
+        "cikis yap"
     )
 
     private val READ_INGREDIENTS_PHRASES = listOf(

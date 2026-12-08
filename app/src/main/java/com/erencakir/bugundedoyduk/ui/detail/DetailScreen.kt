@@ -1240,7 +1240,7 @@ fun DetailScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.navigationBarsPadding().height(8.dp))
+                Spacer(modifier = Modifier.navigationBarsPadding().height(76.dp))
             }
         }
     }

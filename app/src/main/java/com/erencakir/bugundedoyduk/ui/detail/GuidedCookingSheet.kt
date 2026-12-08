@@ -261,6 +261,11 @@ fun GuidedCookingSheet(
                 listenerHolder[0]?.setEnabled(false)
                 voiceCommandFeedback = "✓ Eller serbest sesli dinleme kapatıldı"
             }
+            CookingVoiceCommand.EXIT_GUIDE -> {
+                voiceGuideManager.stop()
+                listenerHolder[0]?.setEnabled(false)
+                onDismiss()
+            }
         }
     }
 

@@ -106,7 +106,8 @@ fun ShareScreen(
     ai33VoiceClient: Ai33VoiceClient,
     onBack: () -> Unit,
     onSharedSuccessfully: () -> Unit,
-    onNavigateToProfile: () -> Unit
+    onNavigateToProfile: () -> Unit,
+    onExternalMicActive: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -124,6 +125,7 @@ fun ShareScreen(
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        onExternalMicActive(false)
         if (result.resultCode == Activity.RESULT_OK) {
             val spoken = result.data
                 ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
@@ -158,17 +160,26 @@ fun ShareScreen(
 
     fun startDictation(target: DictationTarget, prompt: String) {
         activeTarget = target
+        onExternalMicActive(true)
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
             putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
         }
         runCatching { speechLauncher.launch(intent) }
-            .onFailure { voiceFeedback = "Bu cihazda sesli yazma servisi bulunamadı." }
+            .onFailure {
+                onExternalMicActive(false)
+                voiceFeedback = "Bu cihazda sesli yazma servisi bulunamadı."
+            }
+    }
+
+    LaunchedEffect(isRecordingNote, previewGuideRecipe) {
+        onExternalMicActive(isRecordingNote || previewGuideRecipe != null)
     }
 
     DisposableEffect(Unit) {
         onDispose {
+            onExternalMicActive(false)
             if (recorder.isRecording) recorder.cancelRecording()
             voiceGuideManager.stop()
         }
@@ -986,7 +997,7 @@ fun ShareScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(84.dp))
         }
     }
 

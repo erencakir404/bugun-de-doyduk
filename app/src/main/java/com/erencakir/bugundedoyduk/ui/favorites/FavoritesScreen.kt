@@ -117,7 +117,7 @@ fun FavoritesScreen(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 84.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(favorites, key = { it.recipe.id }) { item ->

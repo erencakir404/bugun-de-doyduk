@@ -108,7 +108,8 @@ fun HomeScreen(
     onOpenShoppingList: () -> Unit,
     onOpenDiscover: () -> Unit,
     onOpenCommunity: () -> Unit = onOpenDiscover,
-    onOpenProfile: () -> Unit
+    onOpenProfile: () -> Unit,
+    onExternalMicActive: (Boolean) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val criteria = uiState.criteria
@@ -118,6 +119,7 @@ fun HomeScreen(
     val voiceSearchLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        onExternalMicActive(false)
         if (result.resultCode == Activity.RESULT_OK) {
             val spoken = result.data
                 ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
@@ -333,7 +335,9 @@ fun HomeScreen(
                                     putExtra(RecognizerIntent.EXTRA_PROMPT, "Tarif veya malzeme söyleyin…")
                                 }
                                 if (intent.resolveActivity(context.packageManager) != null) {
+                                    onExternalMicActive(true)
                                     runCatching { voiceSearchLauncher.launch(intent) }
+                                        .onFailure { onExternalMicActive(false) }
                                 }
                             },
                             modifier = Modifier.size(36.dp)
@@ -411,7 +415,7 @@ fun HomeScreen(
 
             else -> {
                 LazyColumn(
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     // 3. Editorial Hero Banner (Stitch: 208dp height, 24dp radius, two pill CTAs)

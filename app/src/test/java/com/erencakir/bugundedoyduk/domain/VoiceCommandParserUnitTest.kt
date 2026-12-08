@@ -35,10 +35,24 @@ class VoiceCommandParserUnitTest {
         assertEquals(CookingVoiceCommand.PAUSE_OR_STOP, VoiceCommandParser.parse("durdur")?.command)
         assertEquals(CookingVoiceCommand.START_TIMER, VoiceCommandParser.parse("zamanlayıcıyı başlat")?.command)
         assertEquals(CookingVoiceCommand.STOP_HANDS_FREE, VoiceCommandParser.parse("dinlemeyi kapat")?.command)
+        assertEquals(CookingVoiceCommand.EXIT_GUIDE, VoiceCommandParser.parse("rehberden çık")?.command)
+        assertEquals(CookingVoiceCommand.EXIT_GUIDE, VoiceCommandParser.parse("tariften çık")?.command)
         assertEquals(CookingVoiceCommand.RESUME_PLAY, VoiceCommandParser.parse("devam")?.command?.let {
             // "devam" maps to NEXT_STEP; "oynat" maps to RESUME_PLAY
             VoiceCommandParser.parse("oynat")?.command
         })
+    }
+
+    @Test
+    fun `formatPortionedTitle avoids duplicating kisilik when title already includes portions`() {
+        assertEquals(
+            "6 Kişilik Yurt Katı Sporcu Sofrası",
+            RecipeNarrator.formatPortionedTitle(6, "6 Kişilik Yurt Katı Sporcu Sofrası", forSpeech = false)
+        )
+        assertEquals(
+            "2 kişilik Menemen",
+            RecipeNarrator.formatPortionedTitle(2, "Menemen", forSpeech = false)
+        )
     }
 
     @Test

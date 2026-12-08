@@ -249,7 +249,7 @@ private fun PantryTabContent(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 84.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Dolabında Neler Var? Card
@@ -808,7 +808,7 @@ private fun CommunityTabContent(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 84.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(uiState.communityRecipes, key = { "comm_${it.recipe.id}" }) { item ->
@@ -1121,7 +1121,7 @@ private fun ShoppingTabContent(
     val checkedCount = basket.entries.count { it.isChecked }
 
     LazyColumn(
-        contentPadding = PaddingValues(top = 2.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(top = 2.dp, bottom = 84.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // 1. Forest-Green Top Savings Banner (Stitch: bg-light-primary + circular savings icon)

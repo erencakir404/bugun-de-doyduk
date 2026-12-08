@@ -2,6 +2,8 @@ package com.erencakir.bugundedoyduk.data.voice
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -32,6 +34,14 @@ class VoiceGuideManager(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    private val audioManager by lazy {
+        appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+    private val speechAudioAttributes: AudioAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+    private var activeAudioFocusRequest: AudioFocusRequest? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingSpeakText: String? = null
@@ -43,6 +53,27 @@ class VoiceGuideManager(
     private var progressJob: Job? = null
     private var ai33CreditsExhaustedInSession = false
     private var selectedMalePitch = 1.00f
+
+    init {
+        // İlk sesli komutta gecikme yaşanmaması için Google TTS motorunu arka planda önceden ısıt
+        ensureTtsInitialized()
+    }
+
+    private fun requestSpeechFocus() {
+        val am = audioManager ?: return
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(speechAudioAttributes)
+            .setWillPauseWhenDucked(false)
+            .build()
+        activeAudioFocusRequest = req
+        runCatching { am.requestAudioFocus(req) }
+    }
+
+    private fun abandonSpeechFocus() {
+        val req = activeAudioFocusRequest ?: return
+        activeAudioFocusRequest = null
+        runCatching { audioManager?.abandonAudioFocusRequest(req) }
+    }
 
     private val _isSpeaking = MutableStateFlow(false)
     val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
@@ -67,12 +98,7 @@ class VoiceGuideManager(
         val initListener = TextToSpeech.OnInitListener { status ->
             if (status == TextToSpeech.SUCCESS) {
                 ttsReady = true
-                tts?.setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
+                tts?.setAudioAttributes(speechAudioAttributes)
                 tts?.language = TurkishText.LOCALE
                 applyBestTurkishMaleVoice()
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -84,6 +110,7 @@ class VoiceGuideManager(
                     override fun onDone(utteranceId: String?) {
                         _isSpeaking.value = false
                         _isPaused.value = false
+                        abandonSpeechFocus()
                         val cb = pendingOnComplete
                         pendingOnComplete = null
                         if (cb != null) {
@@ -95,6 +122,7 @@ class VoiceGuideManager(
                     override fun onError(utteranceId: String?) {
                         _isSpeaking.value = false
                         _isPaused.value = false
+                        abandonSpeechFocus()
                     }
                 })
                 val queued = pendingSpeakText
@@ -335,6 +363,7 @@ class VoiceGuideManager(
         }
         val settings = ai33Client.settings.value
         applyBestTurkishMaleVoice()
+        requestSpeechFocus()
         tts?.setSpeechRate((rateOverride ?: settings.ttsRate).coerceIn(0.65f, 1.45f))
         tts?.setPitch(selectedMalePitch)
         val utteranceId = UUID.randomUUID().toString()
@@ -345,6 +374,7 @@ class VoiceGuideManager(
         val speakResult = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         if (speakResult != TextToSpeech.SUCCESS) {
             _isSpeaking.value = false
+            abandonSpeechFocus()
         }
     }
 
@@ -353,6 +383,7 @@ class VoiceGuideManager(
         activeJob = null
         stopProgressTicker()
         pendingSpeakText = null
+        pendingSpeakRate = null
         pendingOnComplete = null
         _isLoadingAudio.value = false
         _isSpeaking.value = false
@@ -361,6 +392,7 @@ class VoiceGuideManager(
         _durationMs.value = 0
         runCatching { tts?.stop() }
         releasePlayer()
+        abandonSpeechFocus()
     }
 
     private fun releasePlayer() {

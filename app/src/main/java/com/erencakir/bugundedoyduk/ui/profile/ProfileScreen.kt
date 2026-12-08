@@ -539,7 +539,7 @@ fun ProfileScreen(
                 stringResource(R.string.dorm_rule_disclaimer)
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(78.dp))
     }
 
     if (showAuthSheet && currentUser == null) {

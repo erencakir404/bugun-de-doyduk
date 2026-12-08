@@ -52,6 +52,24 @@ object RecipeNarrator {
     }
 
     /**
+     * Başlıkta zaten "6 Kişilik" veya "(2 Kişilik)" gibi porsiyon bilgisi varsa
+     * "6 kişilik 6 Kişilik..." tekrarını önler.
+     */
+    fun formatPortionedTitle(portions: Int, title: String, forSpeech: Boolean): String {
+        val cleanTitle = if (forSpeech) prepareForNaturalTurkishSpeech(title) else title.trim()
+        val folded = TurkishText.foldForSearch(title)
+        if (folded.contains("kisilik")) {
+            return cleanTitle
+        }
+        val portionPrefix = if (forSpeech) {
+            "${numberToTurkishWords(portions)} kişilik"
+        } else {
+            "$portions kişilik"
+        }
+        return "$portionPrefix $cleanTitle"
+    }
+
+    /**
      * "Malzemeleri oku" sesli komutu için tarifin tüm malzemelerini gram, adet ve su bardağı
      * ölçüleriyle akıcı Türkçe metin olarak üretir.
      */
@@ -62,9 +80,9 @@ object RecipeNarrator {
         val spokenMeasures = joinTurkishList(
             recipe.ingredients.map { formatNaturalMeasure(it, forSpeech = true) }
         )
-        val cleanTitle = prepareForNaturalTurkishSpeech(recipe.title)
+        val portionedSpokenTitle = formatPortionedTitle(recipe.portions, recipe.title, forSpeech = true)
         return prepareForNaturalTurkishSpeech(
-            "${numberToTurkishWords(recipe.portions)} kişilik $cleanTitle tarifinin malzemeleri şunlar: " +
+            "$portionedSpokenTitle tarifinin malzemeleri şunlar: " +
                 "$spokenMeasures. Hazır olduğunda sonraki adım veya tekrarla diyebilirsin."
         )
     }
@@ -75,17 +93,18 @@ object RecipeNarrator {
         // Adım 1: Malzeme & Gramaj Hazırlığı
         val writtenMeasures = joinTurkishList(recipe.ingredients.map { formatNaturalMeasure(it, forSpeech = false) })
         val spokenMeasures = joinTurkishList(recipe.ingredients.map { formatNaturalMeasure(it, forSpeech = true) })
-        val cleanSpokenTitle = prepareForNaturalTurkishSpeech(recipe.title)
+        val portionedWrittenTitle = formatPortionedTitle(recipe.portions, recipe.title, forSpeech = false)
+        val portionedSpokenTitle = formatPortionedTitle(recipe.portions, recipe.title, forSpeech = true)
 
         val prepWritten = buildString {
-            append("${recipe.portions} kişilik ${recipe.title} için önce malzemeleri tam ölçüsünde hazırlayalım: ")
+            append("$portionedWrittenTitle için önce malzemeleri tam ölçüsünde hazırlayalım: ")
             append(writtenMeasures)
             append(". ")
             append("Ekipman: ${recipe.equipment.label}. Tahmini hazırlık süresi ${recipe.prepMinutes} dakika.")
         }
         val prepSpoken = prepareForNaturalTurkishSpeech(
             buildString {
-                append("Merhaba. Şimdi ${numberToTurkishWords(recipe.portions)} kişilik $cleanSpokenTitle hazırlıyoruz. ")
+                append("Merhaba. Şimdi $portionedSpokenTitle hazırlıyoruz. ")
                 append("Önce tezgaha şu malzemeleri tam ölçüsünde koyalım: ")
                 append(spokenMeasures)
                 append(". Hazırlık yaklaşık ${numberToTurkishWords(recipe.prepMinutes)} dakika sürecek. Hazırsan başlayalım.")
