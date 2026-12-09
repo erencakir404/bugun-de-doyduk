@@ -27,6 +27,8 @@ data class IntegrityReport(
 object AppIntegrityPolicy {
     const val EXPECTED_PACKAGE_NAME = "com.erencakir.bugundedoyduk"
     const val RELEASE_CERT_SHA256 = "8af246ee57a8da8061cf1bdefccc380704e5beb1a394b67a14c44c2e72a49b87"
+    const val PLAY_SIGNING_CERT_SHA256 = "2f3c9bce9f9aea89c532212e2c6c2f8535ab660b33e37f2e8044c28e81e24d6a"
+    val TRUSTED_RELEASE_CERTS = setOf(RELEASE_CERT_SHA256, PLAY_SIGNING_CERT_SHA256)
     const val PLAY_STORE_INSTALLER = "com.android.vending"
 
     fun evaluate(
@@ -46,7 +48,7 @@ object AppIntegrityPolicy {
             packageName != EXPECTED_PACKAGE_NAME -> IntegrityStatus.CLONED_PACKAGE
             isDebugBuild -> IntegrityStatus.AUTHENTIC
             isDebuggableFlagSet -> IntegrityStatus.DEBUGGABLE_MANIFEST
-            RELEASE_CERT_SHA256 in normalizedCerts -> IntegrityStatus.AUTHENTIC
+            normalizedCerts.any { it in TRUSTED_RELEASE_CERTS } -> IntegrityStatus.AUTHENTIC
             installerPackageName == PLAY_STORE_INSTALLER && normalizedCerts.isNotEmpty() ->
                 IntegrityStatus.AUTHENTIC
             else -> IntegrityStatus.UNAUTHORIZED_SIGNER

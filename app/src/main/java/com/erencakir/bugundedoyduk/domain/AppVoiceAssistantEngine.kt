@@ -420,13 +420,11 @@ object AppVoiceAssistantEngine {
         val totals = item.cost.marketTotals
         if (market != null && market != MarketOption.EN_UCUZ) {
             val checkout = totals.checkoutTotalFor(market)
-            val used = totals.totalFor(market)
-            return "${item.recipe.title} için ${market.label} kasa toplamı ${formatTlSpoken(checkout)}, tarifte kullanılan miktarın maliyeti yaklaşık ${formatTlSpoken(used)}."
+            return "${item.recipe.title} için ${market.label} net kasa toplamı ${formatTlSpoken(checkout)}."
         }
         val bestMarket = totals.cheapestCheckoutMarket
         val bestCheckout = totals.cheapestSingleCheckoutTotalTl
-        val usedCost = item.cost.totalCostTl
-        return "${item.recipe.title} en ucuz ${bestMarket.label} marketinde. Tam paket kasa toplamı ${formatTlSpoken(bestCheckout)}, sadece tarifte kullanılan miktarın maliyeti yaklaşık ${formatTlSpoken(usedCost)}."
+        return "${item.recipe.title} en ucuz ${bestMarket.label} marketinde. Net kasa toplamı ${formatTlSpoken(bestCheckout)}."
     }
 
     private fun buildRecipeNutritionAnswer(item: RecipeWithCost): String {

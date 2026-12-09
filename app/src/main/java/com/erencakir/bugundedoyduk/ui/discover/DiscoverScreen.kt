@@ -842,10 +842,8 @@ private fun CommunityPostCard(
         .ifBlank { "KÖ" }
     val useSecondaryAvatar = (author.hashCode() and 1) == 1
     val bestMarket = item.cost.marketTotals.cheapestCheckoutMarket
-    val perPersonPrice = TurkishText.formatTl(
-        item.cost.perPortionCostFor(bestMarket, recipe.portions),
-        approx = true,
-        decimals = 0
+    val checkoutPrice = TurkishText.formatTl(
+        item.cost.marketTotals.cheapestSingleCheckoutTotalTl
     )
 
     Surface(
@@ -909,7 +907,7 @@ private fun CommunityPostCard(
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = perPersonPrice,
+                        text = "$checkoutPrice • ${bestMarket.label}",
                         style = MaterialTheme.typography.labelSmall.tabular(),
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)

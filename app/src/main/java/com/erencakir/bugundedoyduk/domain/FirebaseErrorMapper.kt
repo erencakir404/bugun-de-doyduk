@@ -6,31 +6,44 @@ package com.erencakir.bugundedoyduk.domain
  */
 object FirebaseErrorMapper {
 
-    fun mapAuthErrorCode(errorCode: String?, isRegistration: Boolean, isTimeout: Boolean = false): String {
+    fun mapAuthErrorCode(
+        errorCode: String?,
+        isRegistration: Boolean,
+        isTimeout: Boolean = false,
+        rawMessage: String? = null
+    ): String {
         if (isTimeout) {
             return "Bağlantı zaman aşımına uğradı. İnternetini kontrol edip tekrar dene."
         }
-        return when (errorCode?.uppercase()) {
-            "ERROR_EMAIL_ALREADY_IN_USE" ->
+        val normalizedCode = errorCode?.uppercase()
+        val msg = rawMessage?.uppercase().orEmpty()
+        return when {
+            normalizedCode == "ERROR_EMAIL_ALREADY_IN_USE" || msg.contains("EMAIL_EXISTS") ->
                 "Bu e-posta adresiyle zaten bir hesap var. Giriş yapabilirsin."
-            "ERROR_INVALID_EMAIL" ->
+            normalizedCode == "ERROR_INVALID_EMAIL" || msg.contains("INVALID_EMAIL") ->
                 "Geçerli bir e-posta adresi gir."
-            "ERROR_WEAK_PASSWORD" ->
+            normalizedCode == "ERROR_WEAK_PASSWORD" || msg.contains("WEAK_PASSWORD") ->
                 "Şifre en az 6 karakter olmalı."
-            "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL", "INVALID_LOGIN_CREDENTIALS" ->
+            normalizedCode in setOf("ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL", "INVALID_LOGIN_CREDENTIALS") ->
                 "E-posta veya şifre hatalı. Kontrol edip tekrar dene."
-            "ERROR_USER_NOT_FOUND" ->
+            normalizedCode == "ERROR_USER_NOT_FOUND" ->
                 "Bu e-posta ile kayıtlı hesap bulunamadı. Önce Kayıt Ol sekmesini kullan."
-            "ERROR_USER_DISABLED" ->
+            normalizedCode == "ERROR_USER_DISABLED" ->
                 "Bu hesap devre dışı bırakılmış."
-            "ERROR_TOO_MANY_REQUESTS" ->
+            normalizedCode == "ERROR_TOO_MANY_REQUESTS" || msg.contains("TOO_MANY_ATTEMPTS") ->
                 "Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar dene."
-            "ERROR_NETWORK_REQUEST_FAILED" ->
-                "İnternet bağlantısı kurulamadı. Bağlantını kontrol et."
-            "ERROR_OPERATION_NOT_ALLOWED" ->
+            normalizedCode == "ERROR_NETWORK_REQUEST_FAILED" ||
+                msg.contains("NETWORK") || msg.contains("UNABLE TO RESOLVE HOST") || msg.contains("TIMEOUT") ->
+                "İnternet bağlantısı kurulamadı. Bağlantını kontrol edip tekrar dene."
+            normalizedCode == "ERROR_OPERATION_NOT_ALLOWED" || msg.contains("OPERATION_NOT_ALLOWED") ->
                 "E-posta ile giriş henüz sunucuda etkinleştirilmemiş."
+            msg.contains("API_KEY_ANDROID_APP_BLOCKED") || msg.contains("API_KEY_SERVICE_BLOCKED") ||
+                msg.contains("REQUESTS FROM THIS ANDROID CLIENT") || msg.contains("API KEY NOT VALID") ->
+                "Sunucu yetkilendirme ayarı güncelleniyor. Biraz sonra tekrar dene (Kod: API_BLOCKED)."
+            msg.contains("RECAPTCHA") || msg.contains("PLAY_INTEGRITY") ->
+                "Güvenlik doğrulaması tamamlanamadı. İnternetini kontrol edip tekrar dene."
             else -> if (isRegistration) {
-                "Kayıt tamamlanamadı. Bilgilerini kontrol edip tekrar dene."
+                "Kayıt tamamlanamadı. İnternet bağlantını kontrol edip tekrar dene."
             } else {
                 "Giriş yapılamadı. E-posta veya şifreni kontrol et."
             }

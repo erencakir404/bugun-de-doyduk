@@ -61,10 +61,6 @@ fun RecipeCard(
     val visual = recipe.equipment.visual()
     val bestCheckoutMarket = item.cost.marketTotals.cheapestCheckoutMarket
     val checkoutPriceText = TurkishText.formatTl(item.cost.marketTotals.cheapestSingleCheckoutTotalTl)
-    val portionPriceText = TurkishText.formatTl(
-        item.cost.perPortionCostFor(bestCheckoutMarket, recipe.portions),
-        approx = true
-    )
     val isAthlete = recipe.isSporcu || recipe.proteinGrams >= 20
     val photoRes = RecipePhotoMapper.drawableFor(recipe)
 
@@ -309,7 +305,7 @@ fun RecipeCard(
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
 
-                // Footer: Per-person cost + Checkout pill + Voice Guide badge
+                // Footer: Exact Net Checkout Total + Voice Guide badge
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -317,13 +313,13 @@ fun RecipeCard(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "$portionPriceText / kişi",
-                            style = MaterialTheme.typography.labelLarge.tabular(),
+                            text = checkoutPriceText,
+                            style = MaterialTheme.typography.titleMedium.tabular(),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Kasa: $checkoutPriceText • ${bestCheckoutMarket.label} ★",
+                            text = "Net Kasa Tutarı • ${bestCheckoutMarket.label} ★",
                             style = MaterialTheme.typography.labelSmall.tabular(),
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -370,10 +366,7 @@ fun CompactPhotoRecipeCard(
 ) {
     val recipe = item.recipe
     val bestCheckoutMarket = item.cost.marketTotals.cheapestCheckoutMarket
-    val portionPriceText = TurkishText.formatTl(
-        item.cost.perPortionCostFor(bestCheckoutMarket, recipe.portions),
-        approx = true
-    )
+    val checkoutPriceText = TurkishText.formatTl(item.cost.marketTotals.cheapestSingleCheckoutTotalTl)
     val photoRes = RecipePhotoMapper.drawableFor(recipe)
 
     Surface(
@@ -497,14 +490,23 @@ fun CompactPhotoRecipeCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "$portionPriceText / kişi",
-                        style = MaterialTheme.typography.labelMedium.tabular(),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = checkoutPriceText,
+                            style = MaterialTheme.typography.labelLarge.tabular(),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${bestCheckoutMarket.label} ★ Kasa",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
                     Surface(
                         onClick = onQuickGuideClick,

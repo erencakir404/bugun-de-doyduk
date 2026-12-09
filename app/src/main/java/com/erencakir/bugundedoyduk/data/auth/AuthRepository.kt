@@ -1,6 +1,7 @@
 package com.erencakir.bugundedoyduk.data.auth
 
 import android.content.Context
+import android.util.Log
 import com.erencakir.bugundedoyduk.data.local.UserAccountDao
 import com.erencakir.bugundedoyduk.data.local.UserAccountEntity
 import com.erencakir.bugundedoyduk.data.local.toDomain
@@ -8,6 +9,8 @@ import com.erencakir.bugundedoyduk.data.model.UserProfile
 import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
 import com.erencakir.bugundedoyduk.domain.AuthValidator
 import com.erencakir.bugundedoyduk.domain.FirebaseErrorMapper
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.UserProfileChangeRequest
@@ -160,10 +163,24 @@ class AuthRepository(
                     infoMessage = "Hesabın oluşturuldu! Doğrulama bağlantısı $email adresine gönderildi."
                 )
             } catch (e: TimeoutCancellationException) {
+                Log.w(TAG, "Cloud register timeout")
                 AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode(null, isRegistration = true, isTimeout = true))
+            } catch (e: FirebaseNetworkException) {
+                Log.w(TAG, "Cloud register network error: ${e.message}")
+                AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode("ERROR_NETWORK_REQUEST_FAILED", isRegistration = true))
+            } catch (e: FirebaseTooManyRequestsException) {
+                Log.w(TAG, "Cloud register rate limit: ${e.message}")
+                AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode("ERROR_TOO_MANY_REQUESTS", isRegistration = true))
             } catch (e: Exception) {
                 val code = (e as? FirebaseAuthException)?.errorCode
-                AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode(code, isRegistration = true))
+                Log.w(TAG, "Cloud register failed: type=${e.javaClass.simpleName} code=$code msg=${e.message}")
+                AuthResult.Error(
+                    FirebaseErrorMapper.mapAuthErrorCode(
+                        errorCode = code,
+                        isRegistration = true,
+                        rawMessage = e.message
+                    )
+                )
             }
         }
 
@@ -221,10 +238,24 @@ class AuthRepository(
                 _currentUser.value = profile
                 AuthResult.Success(profile, "Tekrar hoş geldin ${profile.displayName}!")
             } catch (e: TimeoutCancellationException) {
+                Log.w(TAG, "Cloud signIn timeout")
                 AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode(null, isRegistration = false, isTimeout = true))
+            } catch (e: FirebaseNetworkException) {
+                Log.w(TAG, "Cloud signIn network error: ${e.message}")
+                AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode("ERROR_NETWORK_REQUEST_FAILED", isRegistration = false))
+            } catch (e: FirebaseTooManyRequestsException) {
+                Log.w(TAG, "Cloud signIn rate limit: ${e.message}")
+                AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode("ERROR_TOO_MANY_REQUESTS", isRegistration = false))
             } catch (e: Exception) {
                 val code = (e as? FirebaseAuthException)?.errorCode
-                AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode(code, isRegistration = false))
+                Log.w(TAG, "Cloud signIn failed: type=${e.javaClass.simpleName} code=$code msg=${e.message}")
+                AuthResult.Error(
+                    FirebaseErrorMapper.mapAuthErrorCode(
+                        errorCode = code,
+                        isRegistration = false,
+                        rawMessage = e.message
+                    )
+                )
             }
         }
 
@@ -432,11 +463,12 @@ class AuthRepository(
     }
 
     companion object {
+        private const val TAG = "AuthRepo"
         private const val PREFS_NAME = "bugunde_doyduk_auth"
         private const val KEY_ACTIVE_UID = "active_uid"
         private const val OTP_TTL_MS = 5 * 60 * 1000L
-        private const val AUTH_TIMEOUT_MS = 8_000L
-        private const val CLOUD_PROFILE_TIMEOUT_MS = 6_000L
+        private const val AUTH_TIMEOUT_MS = 15_000L
+        private const val CLOUD_PROFILE_TIMEOUT_MS = 8_000L
         const val AVATAR_COLOR_COUNT = 6
     }
 }

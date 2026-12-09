@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,8 +76,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,6 +96,7 @@ import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
 import com.erencakir.bugundedoyduk.data.voice.VoiceRecorderHelper
 import com.erencakir.bugundedoyduk.domain.RecipeNarrator
 import com.erencakir.bugundedoyduk.domain.RecipeSectionDraft
+import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
 import com.erencakir.bugundedoyduk.ui.components.visual
 import com.erencakir.bugundedoyduk.ui.detail.GuidedCookingSheet
 import com.erencakir.bugundedoyduk.ui.theme.MonoTextStyle
@@ -417,8 +423,18 @@ fun ShareScreen(
             }
 
             // =========================================================================
-            // 2. TARİF TEMEL BİLGİLERİ (Title + 3-Col Porsiyon / Ekipman / Seslendirmen)
+            // 2. TARİF TEMEL BİLGİLERİ (Live Ingredient Cover + Title + Metadata)
             // =========================================================================
+            val draftIngredientNames = remember(uiState.sections) {
+                uiState.sections.flatMap { it.ingredients }.map { it.name }.distinct()
+            }
+            val (matchedPhotoRes, photoMatch) = remember(draft.title, draftIngredientNames, draft.category) {
+                RecipePhotoMapper.matchForDraft(
+                    title = draft.title,
+                    ingredientNames = draftIngredientNames,
+                    category = draft.category
+                )
+            }
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -428,6 +444,59 @@ fun ShareScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(144.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                    ) {
+                        Image(
+                            painter = painterResource(id = matchedPhotoRes),
+                            contentDescription = draft.title.ifBlank { "Tarif kapak görseli" },
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Black.copy(alpha = 0.25f),
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = 0.72f)
+                                        )
+                                    )
+                                )
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(10.dp)
+                        ) {
+                            Text(
+                                text = "Malzemelerden otomatik görsel",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        if (photoMatch.matchedTags.isNotEmpty()) {
+                            Text(
+                                text = photoMatch.matchedTags.take(4).joinToString(" • "),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             text = "Tarif Başlığı",

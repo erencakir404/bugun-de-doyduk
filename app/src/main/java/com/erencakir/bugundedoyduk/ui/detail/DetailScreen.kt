@@ -157,10 +157,9 @@ fun DetailScreen(
     val macros = remember(recipe.id, cost.perPortionKcal, recipe.proteinGrams) {
         RecipeTools.estimateMacros(recipe, cost.perPortionKcal)
     }
-    val activePerPersonTl = cost.perPortionCostFor(selectedMarket, recipe.portions)
     val activeCheckoutTl = cost.checkoutTotalFor(selectedMarket)
     val displayMarketLabel = if (selectedMarket == MarketOption.EN_UCUZ) {
-        cost.marketTotals.cheapestCheckoutMarket.label
+        "En Ucuz Karma"
     } else {
         selectedMarket.label
     }
@@ -653,67 +652,44 @@ fun DetailScreen(
                             }
                         }
 
-                        // Per-Person Cost (Sage) vs Full Basket Cost (Terracotta Soft)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        // Single Exact Net Market Checkout Total Card
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.weight(1f)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Text(
-                                        text = "Kişi Başı Maliyet",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                    Text(
-                                        text = TurkishText.formatTl(activePerPersonTl, approx = true),
-                                        style = MaterialTheme.typography.headlineSmall.tabular(),
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Text(
-                                        text = "Kullanılan miktar",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = "Kasa Tutarı ($displayMarketLabel)",
-                                        style = MaterialTheme.typography.labelMedium,
+                                        text = "Net Market Tutarı ($displayMarketLabel)",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = TurkishText.formatTl(activeCheckoutTl),
-                                        style = MaterialTheme.typography.headlineSmall.tabular(),
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.secondary
-                                    )
-                                    Text(
-                                        text = "Tam paket alışverişi",
+                                        text = "Tam paket kasa toplamı • ${recipe.portions} porsiyon",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = TurkishText.formatTl(activeCheckoutTl),
+                                    style = MaterialTheme.typography.headlineSmall.tabular(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
                             }
                         }
 
@@ -853,10 +829,6 @@ fun DetailScreen(
                                     append(marketTag)
                                 }
                             }.ifBlank { null }
-                            val showPortionCost =
-                                linePrice != null &&
-                                    displayBoxPrice != null &&
-                                    kotlin.math.abs(displayBoxPrice - linePrice) >= 0.05
 
                             Row(
                                 modifier = Modifier
@@ -903,13 +875,6 @@ fun DetailScreen(
                                             text = "$amountFormatted ${line.ingredient.unit}$kcalSuffix",
                                             style = MaterialTheme.typography.bodySmall.tabular(),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    if (showPortionCost) {
-                                        Text(
-                                            text = "Tarif payı: ${TurkishText.formatTl(linePrice, approx = true)}",
-                                            style = MaterialTheme.typography.labelSmall.tabular(),
-                                            color = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                 }

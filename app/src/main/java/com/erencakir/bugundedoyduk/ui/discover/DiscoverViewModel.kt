@@ -108,7 +108,7 @@ class DiscoverViewModel(
                     .thenByDescending { it.recipe.createdAt }
             )
             CommunityFilter.CHEAPEST -> community.sortedBy {
-                it.cost.perPortionCostFor(it.cost.marketTotals.cheapestCheckoutMarket, it.recipe.portions)
+                it.cost.marketTotals.cheapestSingleCheckoutTotalTl
             }
             CommunityFilter.KETTLE_MICROWAVE -> community.filter {
                 it.recipe.equipment == EquipmentType.KETTLE ||
