@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Kitchen
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingCart
@@ -60,6 +61,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,13 +81,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.data.model.MarketOption
+import com.erencakir.bugundedoyduk.data.repository.ModerationRepository
+import com.erencakir.bugundedoyduk.data.repository.ModerationResult
 import com.erencakir.bugundedoyduk.data.repository.ShoppingBasketEntry
 import com.erencakir.bugundedoyduk.domain.PantryMatchResult
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.ui.components.RecipeCoverImage
 import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
+import com.erencakir.bugundedoyduk.ui.components.ReportContentDialog
 import com.erencakir.bugundedoyduk.ui.components.visual
+import kotlinx.coroutines.launch
 import com.erencakir.bugundedoyduk.ui.theme.DarkPrimary
 import com.erencakir.bugundedoyduk.ui.theme.StudioSurfaceHigh
 import com.erencakir.bugundedoyduk.ui.theme.tabular
@@ -93,6 +100,7 @@ import kotlin.math.abs
 @Composable
 fun DiscoverScreen(
     viewModel: DiscoverViewModel,
+    moderationRepository: ModerationRepository,
     requestedTab: DiscoverTab?,
     onRequestedTabConsumed: () -> Unit,
     onRecipeClick: (String) -> Unit,
@@ -100,7 +108,12 @@ fun DiscoverScreen(
     onShareClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val blockedAuthors by moderationRepository.blockedAuthorUids.collectAsStateWithLifecycle()
+    val hiddenContentIds by moderationRepository.hiddenContentIds.collectAsStateWithLifecycle()
+    val coroutineScope = rememberCoroutineScope()
     var activeTab by rememberSaveable { mutableStateOf(DiscoverTab.PANTRY) }
+    var reportTargetRecipe by remember { mutableStateOf<RecipeWithCost?>(null) }
+    var reportBannerMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(requestedTab) {
         if (requestedTab != null) {
@@ -200,11 +213,15 @@ fun DiscoverScreen(
 
             DiscoverTab.COMMUNITY -> CommunityTabContent(
                 uiState = uiState,
+                blockedAuthors = blockedAuthors,
+                hiddenContentIds = hiddenContentIds,
+                reportBannerMessage = reportBannerMessage,
                 onSelectFilter = viewModel::onSelectCommunityFilter,
                 onRefresh = viewModel::refreshCommunity,
                 onRecipeClick = onRecipeClick,
                 onToggleFavorite = viewModel::onToggleFavorite,
                 onQuickGuideClick = onQuickGuideClick,
+                onReportRecipe = { reportTargetRecipe = it },
                 onShareClick = onShareClick
             )
 
@@ -216,6 +233,34 @@ fun DiscoverScreen(
                 onClearAll = viewModel::onClearBasket
             )
         }
+    }
+
+    reportTargetRecipe?.let { targetItem ->
+        ReportContentDialog(
+            targetLabel = targetItem.recipe.title,
+            authorName = targetItem.recipe.authorName,
+            canBlockAuthor = targetItem.recipe.authorUid.isNotBlank(),
+            onDismiss = { reportTargetRecipe = null },
+            onSubmit = { reason, blockAuthor ->
+                val r = targetItem.recipe
+                reportTargetRecipe = null
+                coroutineScope.launch {
+                    val res = moderationRepository.reportContent(
+                        targetType = "RECIPE",
+                        targetId = r.id,
+                        targetTitle = r.title,
+                        targetAuthorUid = r.authorUid,
+                        targetAuthorName = r.authorName,
+                        reason = reason,
+                        alsoBlockAuthor = blockAuthor
+                    )
+                    reportBannerMessage = when (res) {
+                        is ModerationResult.Success -> res.message
+                        is ModerationResult.Error -> res.message
+                    }
+                }
+            }
+        )
     }
 }
 
@@ -665,14 +710,40 @@ private fun PantryMatchRowCard(
 @Composable
 private fun CommunityTabContent(
     uiState: DiscoverUiState,
+    blockedAuthors: Set<String>,
+    hiddenContentIds: Set<String>,
+    reportBannerMessage: String?,
     onSelectFilter: (CommunityFilter) -> Unit,
     onRefresh: () -> Unit,
     onRecipeClick: (String) -> Unit,
     onToggleFavorite: (RecipeWithCost) -> Unit,
     onQuickGuideClick: (RecipeWithCost) -> Unit,
+    onReportRecipe: (RecipeWithCost) -> Unit,
     onShareClick: () -> Unit
 ) {
+    val visibleCommunity = remember(uiState.communityRecipes, blockedAuthors, hiddenContentIds) {
+        uiState.communityRecipes.filter { entry ->
+            entry.recipe.id !in hiddenContentIds &&
+                (entry.recipe.authorUid.isBlank() || entry.recipe.authorUid !in blockedAuthors)
+        }
+    }
     Column(modifier = Modifier.fillMaxSize()) {
+        reportBannerMessage?.let { msg ->
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
         if (!uiState.isOnline) {
             Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -754,7 +825,7 @@ private fun CommunityTabContent(
             }
         }
 
-        if (uiState.communityRecipes.isEmpty()) {
+        if (visibleCommunity.isEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -809,12 +880,13 @@ private fun CommunityTabContent(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 84.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(uiState.communityRecipes, key = { "comm_${it.recipe.id}" }) { item ->
+                items(visibleCommunity, key = { "comm_${it.recipe.id}" }) { item ->
                     CommunityPostCard(
                         item = item,
                         onOpen = { onRecipeClick(item.recipe.id) },
                         onToggleFavorite = { onToggleFavorite(item) },
-                        onOpenVoiceGuide = { onQuickGuideClick(item) }
+                        onOpenVoiceGuide = { onQuickGuideClick(item) },
+                        onReport = { onReportRecipe(item) }
                     )
                 }
             }
@@ -828,7 +900,8 @@ private fun CommunityPostCard(
     item: RecipeWithCost,
     onOpen: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onOpenVoiceGuide: () -> Unit
+    onOpenVoiceGuide: () -> Unit,
+    onReport: () -> Unit
 ) {
     val recipe = item.recipe
     val visual = recipe.equipment.visual()
@@ -1027,6 +1100,27 @@ private fun CommunityPostCard(
                         Text(
                             text = "Dinle",
                             style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onReport)
+                            .padding(vertical = 2.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Flag,
+                            contentDescription = "Şikayet et",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = "Bildir",
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

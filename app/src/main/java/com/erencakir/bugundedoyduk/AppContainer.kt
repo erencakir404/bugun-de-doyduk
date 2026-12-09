@@ -12,6 +12,7 @@ import com.erencakir.bugundedoyduk.data.remote.DisabledCommunityDataSource
 import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
 import com.erencakir.bugundedoyduk.data.remote.FirestoreCommunityDataSource
 import com.erencakir.bugundedoyduk.data.repository.CommentRepository
+import com.erencakir.bugundedoyduk.data.repository.ModerationRepository
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
 import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
 import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
@@ -35,10 +36,15 @@ class AppContainer(context: Context) {
         )
     }
 
+    val moderationRepository: ModerationRepository by lazy {
+        ModerationRepository(appContext)
+    }
+
     val authRepository: AuthRepository by lazy {
         AuthRepository(
             context = appContext,
-            userAccountDao = database.userAccountDao()
+            userAccountDao = database.userAccountDao(),
+            moderationRepository = moderationRepository
         )
     }
 

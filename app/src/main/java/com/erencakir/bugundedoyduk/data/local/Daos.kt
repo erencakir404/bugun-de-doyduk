@@ -89,6 +89,9 @@ interface UserAccountDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(account: UserAccountEntity)
+
+    @Query("DELETE FROM user_accounts WHERE uid = :uid")
+    suspend fun deleteByUid(uid: String)
 }
 
 @Dao

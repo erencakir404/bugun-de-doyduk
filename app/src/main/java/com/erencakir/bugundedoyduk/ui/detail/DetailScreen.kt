@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.AddShoppingCart
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -67,6 +68,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,11 +89,16 @@ import com.erencakir.bugundedoyduk.data.model.MarketOption
 import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
 import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
 import com.erencakir.bugundedoyduk.domain.RecipeNarrator
+import com.erencakir.bugundedoyduk.data.model.RecipeSource
+import com.erencakir.bugundedoyduk.data.repository.ModerationRepository
+import com.erencakir.bugundedoyduk.data.repository.ModerationResult
 import com.erencakir.bugundedoyduk.domain.RecipeTools
 import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.ui.components.RecipeCoverImage
 import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
+import com.erencakir.bugundedoyduk.ui.components.ReportContentDialog
 import com.erencakir.bugundedoyduk.ui.components.visual
+import kotlinx.coroutines.launch
 import com.erencakir.bugundedoyduk.ui.theme.DarkPrimary
 import com.erencakir.bugundedoyduk.ui.theme.StudioEnd
 import com.erencakir.bugundedoyduk.ui.theme.StudioSurfaceHigh
@@ -99,12 +106,21 @@ import com.erencakir.bugundedoyduk.ui.theme.tabular
 import java.text.SimpleDateFormat
 import java.util.Date
 
+private data class ReportTargetInfo(
+    val targetType: String,
+    val targetId: String,
+    val targetTitle: String,
+    val targetAuthorUid: String,
+    val targetAuthorName: String
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetailScreen(
     viewModel: DetailViewModel,
     voiceGuideManager: VoiceGuideManager,
     ai33VoiceClient: Ai33VoiceClient,
+    moderationRepository: ModerationRepository,
     onBack: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onGuidedSheetVisibleChange: (Boolean) -> Unit = {}
@@ -112,6 +128,11 @@ fun DetailScreen(
     val detail by viewModel.recipeState.collectAsStateWithLifecycle()
     val comments by viewModel.comments.collectAsStateWithLifecycle()
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
+    val blockedAuthors by moderationRepository.blockedAuthorUids.collectAsStateWithLifecycle()
+    val hiddenContentIds by moderationRepository.hiddenContentIds.collectAsStateWithLifecycle()
+    val coroutineScope = rememberCoroutineScope()
+    var reportFeedback by remember { mutableStateOf<String?>(null) }
+    var pendingReportTarget by remember { mutableStateOf<ReportTargetInfo?>(null) }
     val priceSyncState by viewModel.priceSyncState.collectAsStateWithLifecycle()
     val selectedMarket by viewModel.selectedMarket.collectAsStateWithLifecycle()
     val isSyncingPrices by viewModel.isSyncingPrices.collectAsStateWithLifecycle()
@@ -1168,10 +1189,39 @@ fun DetailScreen(
                         commentFeedback?.let { fb ->
                             Text(fb, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
+                        reportFeedback?.let { rf ->
+                            Text(rf, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                        }
 
-                        if (comments.isNotEmpty()) {
+                        if (recipe.source == RecipeSource.COMMUNITY && currentUser?.uid != recipe.authorUid) {
+                            OutlinedButton(
+                                onClick = {
+                                    pendingReportTarget = ReportTargetInfo(
+                                        targetType = "RECIPE",
+                                        targetId = recipe.id,
+                                        targetTitle = recipe.title,
+                                        targetAuthorUid = recipe.authorUid,
+                                        targetAuthorName = recipe.authorName
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Rounded.Flag, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Bu Topluluk Tarifini Şikayet Et / Bildir")
+                            }
+                        }
+
+                        val visibleComments = remember(comments, blockedAuthors, hiddenContentIds) {
+                            comments.filter { cmt ->
+                                cmt.id !in hiddenContentIds &&
+                                    (cmt.authorUid.isBlank() || cmt.authorUid !in blockedAuthors)
+                            }
+                        }
+                        if (visibleComments.isNotEmpty()) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            comments.forEachIndexed { idx, cmt ->
+                            visibleComments.forEachIndexed { idx, cmt ->
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -1211,11 +1261,31 @@ fun DetailScreen(
                                             ) {
                                                 Icon(Icons.Rounded.DeleteOutline, contentDescription = "Sil", modifier = Modifier.size(18.dp))
                                             }
+                                        } else {
+                                            IconButton(
+                                                onClick = {
+                                                    pendingReportTarget = ReportTargetInfo(
+                                                        targetType = "COMMENT",
+                                                        targetId = cmt.id,
+                                                        targetTitle = cmt.text.take(80),
+                                                        targetAuthorUid = cmt.authorUid,
+                                                        targetAuthorName = cmt.authorName
+                                                    )
+                                                },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Flag,
+                                                    contentDescription = "Yorumu bildir",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
                                         }
                                     }
                                     Text(cmt.text, style = MaterialTheme.typography.bodyMedium)
                                 }
-                                if (idx < comments.lastIndex) {
+                                if (idx < visibleComments.lastIndex) {
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                 }
                             }
@@ -1250,6 +1320,34 @@ fun DetailScreen(
                 Spacer(modifier = Modifier.navigationBarsPadding().height(76.dp))
             }
         }
+    }
+
+    pendingReportTarget?.let { target ->
+        ReportContentDialog(
+            targetLabel = if (target.targetType == "COMMENT") "Yorum" else "Topluluk Tarifi",
+            authorName = target.targetAuthorName,
+            canBlockAuthor = target.targetAuthorUid.isNotBlank(),
+            onDismiss = { pendingReportTarget = null },
+            onSubmit = { reason, blockAuthor ->
+                val activeTarget = target
+                pendingReportTarget = null
+                coroutineScope.launch {
+                    val res = moderationRepository.reportContent(
+                        targetType = activeTarget.targetType,
+                        targetId = activeTarget.targetId,
+                        targetTitle = activeTarget.targetTitle,
+                        targetAuthorUid = activeTarget.targetAuthorUid,
+                        targetAuthorName = activeTarget.targetAuthorName,
+                        reason = reason,
+                        alsoBlockAuthor = blockAuthor
+                    )
+                    reportFeedback = when (res) {
+                        is ModerationResult.Success -> res.message
+                        is ModerationResult.Error -> res.message
+                    }
+                }
+            }
+        )
     }
 
     if (showGuidedSheet) {

@@ -406,6 +406,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
                     )
                     DiscoverScreen(
                         viewModel = discoverVm,
+                        moderationRepository = container.moderationRepository,
                         requestedTab = requestedDiscoverTab,
                         onRequestedTabConsumed = { requestedDiscoverTab = null },
                         onRecipeClick = { id -> navController.navigate(Routes.detailRoute(id)) },
@@ -450,7 +451,8 @@ fun BugundeDoydukRoot(container: AppContainer) {
                             ai33VoiceClient = container.ai33VoiceClient,
                             voiceGuideManager = container.voiceGuideManager,
                             themePreferenceManager = container.themePreferenceManager,
-                            shoppingListRepository = container.shoppingListRepository
+                            shoppingListRepository = container.shoppingListRepository,
+                            moderationRepository = container.moderationRepository
                         )
                     )
                     ProfileScreen(
@@ -478,6 +480,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
                         viewModel = detailVm,
                         voiceGuideManager = container.voiceGuideManager,
                         ai33VoiceClient = container.ai33VoiceClient,
+                        moderationRepository = container.moderationRepository,
                         onBack = { navController.popBackStack() },
                         onNavigateToProfile = { navigateToTab(Routes.PROFILE) },
                         onGuidedSheetVisibleChange = { visible -> detailGuidedSheetOpen = visible }

@@ -7,12 +7,15 @@ import com.erencakir.bugundedoyduk.data.local.UserAccountEntity
 import com.erencakir.bugundedoyduk.data.local.toDomain
 import com.erencakir.bugundedoyduk.data.model.UserProfile
 import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
+import com.erencakir.bugundedoyduk.data.repository.ModerationRepository
 import com.erencakir.bugundedoyduk.domain.AuthValidator
 import com.erencakir.bugundedoyduk.domain.FirebaseErrorMapper
+import com.erencakir.bugundedoyduk.domain.ModerationPolicy
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CoroutineScope
@@ -51,7 +54,8 @@ private data class PendingOtp(
 
 class AuthRepository(
     context: Context,
-    private val userAccountDao: UserAccountDao
+    private val userAccountDao: UserAccountDao,
+    private val moderationRepository: ModerationRepository? = null
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -77,6 +81,11 @@ class AuthRepository(
         if (isCloudAuthAvailable) {
             val fbUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
             if (fbUser != null && !fbUser.isAnonymous && !fbUser.email.isNullOrBlank()) {
+                val banReason = moderationRepository?.getBanReasonForEmail(fbUser.email.orEmpty())
+                if (banReason != null) {
+                    signOut()
+                    return
+                }
                 val cached = userAccountDao.findByUid(fbUser.uid)
                 if (cached != null) {
                     _currentUser.value = cached.toDomain(isCloudBacked = true)
@@ -124,6 +133,11 @@ class AuthRepository(
         val displayName = displayNameRaw.trim()
         val university = universityRaw.trim()
         val username = AuthValidator.deriveUsername(displayName, email)
+
+        val banReason = moderationRepository?.getBanReasonForEmail(email)
+        if (banReason != null) {
+            return@withContext AuthResult.Error(ModerationPolicy.formatBanMessage(banReason))
+        }
 
         if (isCloudAuthAvailable) {
             return@withContext try {
@@ -220,6 +234,11 @@ class AuthRepository(
         AuthValidator.validatePassword(password)?.let { return@withContext AuthResult.Error(it) }
 
         val email = AuthValidator.normalizeEmail(emailRaw)
+
+        val banReason = moderationRepository?.getBanReasonForEmail(email)
+        if (banReason != null) {
+            return@withContext AuthResult.Error(ModerationPolicy.formatBanMessage(banReason))
+        }
 
         if (isCloudAuthAvailable) {
             return@withContext try {
@@ -397,6 +416,52 @@ class AuthRepository(
         prefs.edit().remove(KEY_ACTIVE_UID).apply()
         pendingOtp = null
         _currentUser.value = null
+    }
+
+    suspend fun deleteCurrentAccount(): AuthResult = withContext(Dispatchers.IO) {
+        val current = _currentUser.value
+            ?: return@withContext AuthResult.Error("Silinecek aktif bir hesap bulunamadı.")
+
+        if (current.isCloudBacked && isCloudAuthAvailable) {
+            try {
+                val fbUser = FirebaseAuth.getInstance().currentUser
+                runCatching {
+                    withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                        FirebaseFirestore.getInstance()
+                            .collection("users")
+                            .document(current.uid)
+                            .delete()
+                            .await()
+                    }
+                }
+                if (fbUser != null && !fbUser.isAnonymous) {
+                    withTimeout(AUTH_TIMEOUT_MS) { fbUser.delete().await() }
+                }
+            } catch (_: FirebaseAuthRecentLoginRequiredException) {
+                return@withContext AuthResult.Error(
+                    "Güvenlik gereği önce çıkış yapıp tekrar giriş yaptıktan sonra hesabını silebilirsin."
+                )
+            } catch (e: TimeoutCancellationException) {
+                return@withContext AuthResult.Error(
+                    FirebaseErrorMapper.mapAuthErrorCode(null, isRegistration = false, isTimeout = true)
+                )
+            } catch (e: Exception) {
+                val code = (e as? FirebaseAuthException)?.errorCode
+                Log.w(TAG, "deleteCurrentAccount failed: code=$code msg=${e.message}")
+                return@withContext AuthResult.Error(
+                    FirebaseErrorMapper.mapAuthErrorCode(code, isRegistration = false, rawMessage = e.message)
+                )
+            }
+        }
+
+        userAccountDao.deleteByUid(current.uid)
+        prefs.edit().remove(KEY_ACTIVE_UID).apply()
+        pendingOtp = null
+        _currentUser.value = null
+        AuthResult.Success(
+            profile = current,
+            infoMessage = "Hesabın ve profil verilerin kalıcı olarak silindi."
+        )
     }
 
     private suspend fun loadOrCreateCloudProfile(

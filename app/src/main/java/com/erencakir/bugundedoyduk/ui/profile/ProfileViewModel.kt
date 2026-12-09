@@ -9,9 +9,15 @@ import com.erencakir.bugundedoyduk.data.auth.OtpRequestResult
 import com.erencakir.bugundedoyduk.data.model.UserProfile
 import com.erencakir.bugundedoyduk.data.price.PriceAutoSyncState
 import com.erencakir.bugundedoyduk.data.price.PriceSyncResult
+import com.erencakir.bugundedoyduk.data.repository.BannedEmailEntry
 import com.erencakir.bugundedoyduk.data.repository.CommentRepository
+import com.erencakir.bugundedoyduk.data.repository.ContentReport
+import com.erencakir.bugundedoyduk.data.repository.ModerationRepository
+import com.erencakir.bugundedoyduk.data.repository.ModerationResult
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
 import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
+import com.erencakir.bugundedoyduk.data.repository.UserWarning
+import com.erencakir.bugundedoyduk.domain.ModerationPolicy
 import com.erencakir.bugundedoyduk.ui.theme.ThemeMode
 import com.erencakir.bugundedoyduk.ui.theme.ThemePreferenceManager
 import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
@@ -36,7 +42,8 @@ class ProfileViewModel(
     private val ai33VoiceClient: Ai33VoiceClient,
     private val voiceGuideManager: VoiceGuideManager,
     private val themePreferenceManager: ThemePreferenceManager,
-    private val shoppingListRepository: ShoppingListRepository
+    private val shoppingListRepository: ShoppingListRepository,
+    private val moderationRepository: ModerationRepository
 ) : ViewModel() {
 
     val currentUser: StateFlow<UserProfile?> = authRepository.currentUser
@@ -87,6 +94,172 @@ class ProfileViewModel(
 
     private val _voiceFeedback = MutableStateFlow<String?>(null)
     val voiceFeedback: StateFlow<String?> = _voiceFeedback.asStateFlow()
+
+    private val _userWarning = MutableStateFlow<UserWarning?>(null)
+    val userWarning: StateFlow<UserWarning?> = _userWarning.asStateFlow()
+
+    private val _openReports = MutableStateFlow<List<ContentReport>>(emptyList())
+    val openReports: StateFlow<List<ContentReport>> = _openReports.asStateFlow()
+
+    private val _bannedEmails = MutableStateFlow<List<BannedEmailEntry>>(emptyList())
+    val bannedEmails: StateFlow<List<BannedEmailEntry>> = _bannedEmails.asStateFlow()
+
+    private val _moderationBusy = MutableStateFlow(false)
+    val moderationBusy: StateFlow<Boolean> = _moderationBusy.asStateFlow()
+
+    private val _moderationFeedback = MutableStateFlow<String?>(null)
+    val moderationFeedback: StateFlow<String?> = _moderationFeedback.asStateFlow()
+
+    val blockedAuthorCount: StateFlow<Set<String>> = moderationRepository.blockedAuthorUids
+
+    init {
+        viewModelScope.launch {
+            currentUser.collect { user ->
+                if (user == null) {
+                    _userWarning.value = null
+                    _openReports.value = emptyList()
+                    _bannedEmails.value = emptyList()
+                } else {
+                    _userWarning.value = moderationRepository.fetchUserWarning(user.uid)
+                    if (ModerationPolicy.isAdminEmail(user.email)) {
+                        refreshModerationPanel()
+                    }
+                }
+            }
+        }
+    }
+
+    fun deleteMyAccount() {
+        if (!_authBusy.compareAndSet(false, true)) return
+        clearAuthFeedback()
+        viewModelScope.launch {
+            try {
+                when (val res = authRepository.deleteCurrentAccount()) {
+                    is AuthResult.Success -> _authMessage.value = res.infoMessage
+                    is AuthResult.Error -> _authError.value = res.message
+                }
+            } finally {
+                _authBusy.value = false
+            }
+        }
+    }
+
+    fun clearLocalBlocks() {
+        moderationRepository.clearLocalBlocks()
+        _moderationFeedback.value = "Gizlenen içerikler ve yerel engeller temizlendi."
+    }
+
+    fun refreshModerationPanel() {
+        val user = currentUser.value ?: return
+        if (!ModerationPolicy.isAdminEmail(user.email)) return
+        if (!_moderationBusy.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                _openReports.value = moderationRepository.fetchOpenReports()
+                _bannedEmails.value = moderationRepository.fetchBannedEmails()
+            } finally {
+                _moderationBusy.value = false
+            }
+        }
+    }
+
+    fun adminWarnUser(report: ContentReport) {
+        if (!_moderationBusy.compareAndSet(false, true)) return
+        _moderationFeedback.value = null
+        viewModelScope.launch {
+            try {
+                when (val res = moderationRepository.warnUser(report.targetAuthorUid, report.reason, report.id)) {
+                    is ModerationResult.Success -> _moderationFeedback.value = res.message
+                    is ModerationResult.Error -> _moderationFeedback.value = res.message
+                }
+                _openReports.value = moderationRepository.fetchOpenReports()
+                _bannedEmails.value = moderationRepository.fetchBannedEmails()
+            } finally {
+                _moderationBusy.value = false
+            }
+        }
+    }
+
+    fun adminDeleteReportedContent(report: ContentReport) {
+        if (!_moderationBusy.compareAndSet(false, true)) return
+        _moderationFeedback.value = null
+        viewModelScope.launch {
+            try {
+                when (val res = moderationRepository.deleteReportedContent(report.targetType, report.targetId, report.id)) {
+                    is ModerationResult.Success -> _moderationFeedback.value = res.message
+                    is ModerationResult.Error -> _moderationFeedback.value = res.message
+                }
+                _openReports.value = moderationRepository.fetchOpenReports()
+            } finally {
+                _moderationBusy.value = false
+            }
+        }
+    }
+
+    fun adminBanReportedAuthor(report: ContentReport) {
+        if (!_moderationBusy.compareAndSet(false, true)) return
+        _moderationFeedback.value = null
+        viewModelScope.launch {
+            try {
+                when (val res = moderationRepository.banUserByUidAndDelete(report.targetAuthorUid, report.reason, report.id)) {
+                    is ModerationResult.Success -> _moderationFeedback.value = res.message
+                    is ModerationResult.Error -> _moderationFeedback.value = res.message
+                }
+                _openReports.value = moderationRepository.fetchOpenReports()
+                _bannedEmails.value = moderationRepository.fetchBannedEmails()
+            } finally {
+                _moderationBusy.value = false
+            }
+        }
+    }
+
+    fun adminDismissReport(reportId: String) {
+        if (!_moderationBusy.compareAndSet(false, true)) return
+        _moderationFeedback.value = null
+        viewModelScope.launch {
+            try {
+                when (val res = moderationRepository.dismissReport(reportId)) {
+                    is ModerationResult.Success -> _moderationFeedback.value = res.message
+                    is ModerationResult.Error -> _moderationFeedback.value = res.message
+                }
+                _openReports.value = moderationRepository.fetchOpenReports()
+            } finally {
+                _moderationBusy.value = false
+            }
+        }
+    }
+
+    fun adminBanEmailDirectly(email: String, reason: String) {
+        if (!_moderationBusy.compareAndSet(false, true)) return
+        _moderationFeedback.value = null
+        viewModelScope.launch {
+            try {
+                when (val res = moderationRepository.banEmailDirectly(email, reason)) {
+                    is ModerationResult.Success -> _moderationFeedback.value = res.message
+                    is ModerationResult.Error -> _moderationFeedback.value = res.message
+                }
+                _bannedEmails.value = moderationRepository.fetchBannedEmails()
+            } finally {
+                _moderationBusy.value = false
+            }
+        }
+    }
+
+    fun adminUnbanEmail(email: String) {
+        if (!_moderationBusy.compareAndSet(false, true)) return
+        _moderationFeedback.value = null
+        viewModelScope.launch {
+            try {
+                when (val res = moderationRepository.unbanEmail(email)) {
+                    is ModerationResult.Success -> _moderationFeedback.value = res.message
+                    is ModerationResult.Error -> _moderationFeedback.value = res.message
+                }
+                _bannedEmails.value = moderationRepository.fetchBannedEmails()
+            } finally {
+                _moderationBusy.value = false
+            }
+        }
+    }
 
     fun clearAuthFeedback() {
         _authError.value = null
@@ -250,7 +423,8 @@ class ProfileViewModel(
             ai33VoiceClient: Ai33VoiceClient,
             voiceGuideManager: VoiceGuideManager,
             themePreferenceManager: ThemePreferenceManager,
-            shoppingListRepository: ShoppingListRepository
+            shoppingListRepository: ShoppingListRepository,
+            moderationRepository: ModerationRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -261,7 +435,8 @@ class ProfileViewModel(
                     ai33VoiceClient = ai33VoiceClient,
                     voiceGuideManager = voiceGuideManager,
                     themePreferenceManager = themePreferenceManager,
-                    shoppingListRepository = shoppingListRepository
+                    shoppingListRepository = shoppingListRepository,
+                    moderationRepository = moderationRepository
                 ) as T
         }
     }

@@ -27,20 +27,26 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -84,6 +90,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.BuildConfig
 import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.data.model.UserProfile
+import com.erencakir.bugundedoyduk.domain.ModerationPolicy
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.ui.components.RecipeCard
@@ -133,6 +140,15 @@ fun ProfileScreen(
     val isSyncingPrices by viewModel.isSyncingPrices.collectAsStateWithLifecycle()
     val priceSyncMessage by viewModel.priceSyncMessage.collectAsStateWithLifecycle()
     val priceSyncState by viewModel.priceSyncState.collectAsStateWithLifecycle()
+    val userWarning by viewModel.userWarning.collectAsStateWithLifecycle()
+    val openReports by viewModel.openReports.collectAsStateWithLifecycle()
+    val bannedEmails by viewModel.bannedEmails.collectAsStateWithLifecycle()
+    val moderationBusy by viewModel.moderationBusy.collectAsStateWithLifecycle()
+    val moderationFeedback by viewModel.moderationFeedback.collectAsStateWithLifecycle()
+    val blockedAuthors by viewModel.blockedAuthorCount.collectAsStateWithLifecycle()
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
+    var directBanEmail by rememberSaveable { mutableStateOf("") }
+    var directBanReason by rememberSaveable { mutableStateOf("") }
     val timeFormatter = remember { SimpleDateFormat("dd MMM HH:mm", TurkishText.LOCALE) }
 
     var showEditProfileSheet by remember { mutableStateOf(false) }
@@ -196,6 +212,35 @@ fun ProfileScreen(
                         imageVector = Icons.AutoMirrored.Rounded.Logout,
                         contentDescription = "Çıkış Yap",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // Aktif topluluk uyarısı varsa en üstte göster
+        userWarning?.let { warn ->
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = ModerationPolicy.formatWarningBanner(warn.warningCount, warn.lastReason),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer
                     )
                 }
             }
@@ -655,7 +700,289 @@ fun ProfileScreen(
             }
         }
 
+        // Hesap Yönetimi & Güvenlik (Kendi Hesabını Silme + Engellenen Kullanıcıları Sıfırlama)
+        if (currentUser != null || blockedAuthors.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Hesap & Topluluk Güvenliği",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (blockedAuthors.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = viewModel::clearLocalBlocks,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.Block, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Engellenen Kullanıcıları Temizle (${blockedAuthors.size})")
+                        }
+                    }
+                    if (currentUser != null) {
+                        OutlinedButton(
+                            onClick = { showDeleteAccountDialog = true },
+                            enabled = !authBusy,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Hesabımı Kalıcı Olarak Sil")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Sadece Geliştirici (ecakir04@gmail.com) İçin Moderasyon & E-posta Engelleme Paneli
+        if (ModerationPolicy.isAdminEmail(currentUser?.email)) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Moderasyon & E-posta Engelleme",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Yalnızca geliştirici hesabı (${ModerationPolicy.ADMIN_EMAIL})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = viewModel::refreshModerationPanel,
+                            enabled = !moderationBusy
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Yenile")
+                        }
+                    }
+
+                    moderationFeedback?.let { fb ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                text = fb,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Açık Şikayetler (${openReports.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (openReports.isEmpty()) {
+                        Text(
+                            text = "Bekleyen şikayet bildirimi yok.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        openReports.forEach { rep ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "[${rep.targetType}] ${rep.targetTitle.ifBlank { rep.targetId }}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Yazar: ${rep.targetAuthorName} • Neden: ${rep.reason}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = { viewModel.adminWarnUser(rep) },
+                                            enabled = !moderationBusy,
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Uyar", maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { viewModel.adminDeleteReportedContent(rep) },
+                                            enabled = !moderationBusy,
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("İçeriği Sil", maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Button(
+                                            onClick = { viewModel.adminBanReportedAuthor(rep) },
+                                            enabled = !moderationBusy,
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.error,
+                                                contentColor = MaterialTheme.colorScheme.onError
+                                            ),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Sil & E-posta Engelle", maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        TextButton(
+                                            onClick = { viewModel.adminDismissReport(rep.id) },
+                                            enabled = !moderationBusy
+                                        ) {
+                                            Text("Kapat", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Text(
+                        text = "Doğrudan E-posta Kalıcı Engelleme",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    OutlinedTextField(
+                        value = directBanEmail,
+                        onValueChange = { directBanEmail = it },
+                        label = { Text("Engellenecek E-posta") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = directBanReason,
+                        onValueChange = { directBanReason = it },
+                        label = { Text("Engel Nedeni (isteğe bağlı)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            val target = directBanEmail.trim()
+                            val reason = directBanReason.trim().ifBlank { "Topluluk kuralları ihlali" }
+                            viewModel.adminBanEmailDirectly(target, reason)
+                            directBanEmail = ""
+                            directBanReason = ""
+                        },
+                        enabled = !moderationBusy && directBanEmail.contains("@"),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.Block, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("E-postayı Kalıcı Engelle")
+                    }
+
+                    if (bannedEmails.isNotEmpty()) {
+                        Text(
+                            text = "Engelli E-postalar (${bannedEmails.size})",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        bannedEmails.forEach { entry ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(entry.email, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                    Text(entry.reason, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(
+                                    onClick = { viewModel.adminUnbanEmail(entry.email) },
+                                    enabled = !moderationBusy
+                                ) {
+                                    Text("Kaldır", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(78.dp))
+    }
+
+    if (showDeleteAccountDialog && currentUser != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAccountDialog = false },
+            title = { Text("Hesabını Kalıcı Olarak Sil") },
+            text = {
+                Text(
+                    "Hesabın (${currentUser?.email}), profil bilgilerin ve bulut oturumun kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musun?"
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteAccountDialog = false
+                        viewModel.deleteMyAccount()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Text("Evet, Hesabımı Sil")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAccountDialog = false }) {
+                    Text("Vazgeç")
+                }
+            }
+        )
     }
 
     if (showAuthSheet && currentUser == null) {

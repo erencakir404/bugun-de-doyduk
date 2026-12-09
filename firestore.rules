@@ -1,6 +1,22 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Geliştirici / moderatör yetkisi (yalnızca resmi sahip hesabı)
+    function isAdmin() {
+      return request.auth != null
+        && 'email' in request.auth.token
+        && request.auth.token.email.lower() == 'ecakir04@gmail.com';
+    }
+
+    // E-posta engelleme kontrolü (sunucu tarafı zorlama)
+    function isNotBanned() {
+      return request.auth != null
+        && (
+          !('email' in request.auth.token)
+          || !exists(/databases/$(database)/documents/banned_emails/$(request.auth.token.email.lower()))
+        );
+    }
+
     // Yardımcı şema doğrulama fonksiyonları (fazla alan/veri şişirme ve spoofing koruması)
     function isValidUserDoc(data) {
       return data.keys().hasOnly([
@@ -49,6 +65,22 @@ service cloud.firestore {
         && data.createdAt is int && data.createdAt >= 1700000000000;
     }
 
+    function isValidReportDoc(data, uid) {
+      return data.keys().hasOnly([
+          'targetType', 'targetId', 'targetTitle', 'targetAuthorUid',
+          'targetAuthorName', 'reason', 'reporterUid', 'status', 'createdAt'
+        ])
+        && data.reporterUid == uid
+        && data.targetType in ['RECIPE', 'COMMENT', 'USER']
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 140
+        && data.targetTitle is string && data.targetTitle.size() <= 160
+        && data.targetAuthorUid is string && data.targetAuthorUid.size() <= 120
+        && data.targetAuthorName is string && data.targetAuthorName.size() <= 80
+        && data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 300
+        && data.status == 'OPEN'
+        && data.createdAt is int && data.createdAt >= 1700000000000;
+    }
+
     function isValidSecurityAlert(data) {
       return data.keys().hasOnly([
           'reason', 'reportedPackage', 'certPrefix', 'installer', 'appVersion', 'createdAt'
@@ -61,35 +93,55 @@ service cloud.firestore {
         && data.createdAt is int && data.createdAt >= 1700000000000;
     }
 
-    // Kullanıcı profilleri: yalnızca hesabın kendi sahibi okuyabilir ve güncelleyebilir (e-posta gizliliği)
+    // Kullanıcı profilleri: sahibi veya moderatör okuyabilir/silebilir; engelli hesap yazamaz
     match /users/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
+      allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
       allow create, update: if request.auth != null
         && request.auth.uid == uid
+        && isNotBanned()
         && isValidUserDoc(request.resource.data);
-      allow delete: if false;
+      allow delete: if (request.auth != null && request.auth.uid == uid) || isAdmin();
     }
 
-    // Topluluk tarifleri: herkes okuyabilir; sıkı şema beyaz listesi + değişmez sahip kimliği
+    // Topluluk tarifleri: herkes okuyabilir; engelli hesap paylaşamaz; sahibi veya admin silebilir
     match /recipes/{recipeId} {
       allow read: if true;
-      allow create: if request.auth != null
+      allow create: if isNotBanned()
         && isValidRecipeDoc(request.resource.data, request.auth.uid);
-      allow update: if request.auth != null
+      allow update: if isNotBanned()
         && resource.data.authorUid == request.auth.uid
         && isValidRecipeDoc(request.resource.data, request.auth.uid);
-      allow delete: if request.auth != null
-        && resource.data.authorUid == request.auth.uid;
+      allow delete: if (request.auth != null && resource.data.authorUid == request.auth.uid)
+        || isAdmin();
     }
 
-    // Tarif yorumları: herkes okuyabilir; sıkı şema beyaz listesi, sonradan değiştirilemez, yalnızca yazar silebilir
+    // Tarif yorumları: herkes okuyabilir; engelli hesap yazamaz; sahibi veya admin silebilir
     match /recipe_comments/{commentId} {
       allow read: if true;
-      allow create: if request.auth != null
+      allow create: if isNotBanned()
         && isValidCommentDoc(request.resource.data, request.auth.uid);
       allow update: if false;
-      allow delete: if request.auth != null
-        && resource.data.authorUid == request.auth.uid;
+      allow delete: if (request.auth != null && resource.data.authorUid == request.auth.uid)
+        || isAdmin();
+    }
+
+    // Kullanıcı şikayet bildirimleri (UGC): giriş yapmış kullanıcı bildirebilir, yalnızca admin yönetir
+    match /content_reports/{reportId} {
+      allow create: if isNotBanned()
+        && isValidReportDoc(request.resource.data, request.auth.uid);
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Kalıcı engellenen e-posta listesi: tekil kontrol (get) açık, liste ve yazma yalnızca admin
+    match /banned_emails/{emailKey} {
+      allow get: if true;
+      allow list, create, update, delete: if isAdmin();
+    }
+
+    // Kullanıcı uyarıları: ilgili kullanıcı kendi uyarısını görür, yalnızca admin yazar/siler
+    match /user_warnings/{uid} {
+      allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
     // Canlı 7 süpermarket fiyat akışı: herkes okuyabilir, yalnızca sunucu/konsol güncelleyebilir
