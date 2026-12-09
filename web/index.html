@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <title>Bugün de Doyduk — KYK Yurt Mutfağı & 7 Market Rehberi</title>
+  <meta name="description" content="KYK yurt dostu 42 pratik tarif, 7 süpermarket canlı fiyat kıyaslaması, sesli mutfak rehberi ve topluluk." />
+  <meta name="theme-color" content="#0D1538" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Bugün de Doyduk" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/img/icon-512.png" />
+  <link rel="apple-touch-icon" href="/img/icon-512.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="dark">
+  <div id="app" class="app-shell">
+    <div id="ios-install-banner" class="ios-banner hidden">
+      <div class="ios-banner-text">
+        <strong>iPhone'a Uygulama Gibi Kur</strong>
+        <span>Safari alt menüden <b>Paylaş (⬆️) → Ana Ekrana Ekle</b> deyin, tam ekran açılır.</span>
+      </div>
+      <button id="ios-banner-close" class="icon-btn" aria-label="Kapat">✕</button>
+    </div>
+
+    <main id="main-view" class="main-view"></main>
+
+    <nav class="bottom-nav" aria-label="Ana gezinme">
+      <button class="nav-item active" data-tab="home">
+        <span class="nav-icon">🏠</span>
+        <span>Ana Sayfa</span>
+      </button>
+      <button class="nav-item" data-tab="discover">
+        <span class="nav-icon">🧭</span>
+        <span>Keşfet</span>
+      </button>
+      <button class="nav-item nav-center" data-tab="share" aria-label="Tarif Paylaş">
+        <span class="nav-plus">+</span>
+        <span>Paylaş</span>
+      </button>
+      <button class="nav-item" data-tab="favorites">
+        <span class="nav-icon">❤️</span>
+        <span>Favoriler</span>
+      </button>
+      <button class="nav-item" data-tab="profile">
+        <span class="nav-icon">👤</span>
+        <span>Profil</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="modal-root" class="modal-root hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -26,7 +26,8 @@ app/google-services.json
 *.keystore
 *.p12
 
-# İşletim sistemi
+# İşletim sistemi ve Firebase CLI önbelleği
+.firebase/
 .DS_Store
 Thumbs.db
 *.log
