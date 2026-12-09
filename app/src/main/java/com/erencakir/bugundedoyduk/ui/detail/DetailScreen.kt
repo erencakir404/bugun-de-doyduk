@@ -89,6 +89,7 @@ import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
 import com.erencakir.bugundedoyduk.domain.RecipeNarrator
 import com.erencakir.bugundedoyduk.domain.RecipeTools
 import com.erencakir.bugundedoyduk.domain.TurkishText
+import com.erencakir.bugundedoyduk.ui.components.RecipeCoverImage
 import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
 import com.erencakir.bugundedoyduk.ui.components.visual
 import com.erencakir.bugundedoyduk.ui.theme.DarkPrimary
@@ -153,7 +154,6 @@ fun DetailScreen(
     val recipe = item.recipe
     val cost = item.cost
     val visual = recipe.equipment.visual()
-    val photoRes = remember(recipe.id) { RecipePhotoMapper.drawableFor(recipe) }
     val macros = remember(recipe.id, cost.perPortionKcal, recipe.proteinGrams) {
         RecipeTools.estimateMacros(recipe, cost.perPortionKcal)
     }
@@ -187,9 +187,8 @@ fun DetailScreen(
                 .fillMaxWidth()
                 .height(250.dp)
         ) {
-            Image(
-                painter = painterResource(id = photoRes),
-                contentDescription = recipe.title,
+            RecipeCoverImage(
+                recipe = recipe,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )

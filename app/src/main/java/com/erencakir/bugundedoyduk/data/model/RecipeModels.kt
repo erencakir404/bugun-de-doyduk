@@ -77,6 +77,7 @@ data class Recipe(
     val authorName: String,
     val authorUid: String = "",
     val voiceNotePath: String = "",
+    val photoBase64: String = "",
     val createdAt: Long
 )
 

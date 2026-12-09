@@ -19,7 +19,7 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'title', 'description', 'ingredients', 'steps', 'equipment', 'category',
           'portions', 'prepMinutes', 'proteinGrams', 'kcal', 'isSporcu', 'sporcu',
-          'authorName', 'authorUid', 'createdAt'
+          'authorName', 'authorUid', 'photoBase64', 'createdAt'
         ])
         && data.authorUid == uid
         && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
@@ -33,6 +33,7 @@ service cloud.firestore {
         && data.prepMinutes is int && data.prepMinutes >= 1 && data.prepMinutes <= 240
         && data.proteinGrams is int && data.proteinGrams >= 0 && data.proteinGrams <= 500
         && data.kcal is int && data.kcal >= 0 && data.kcal <= 10000
+        && (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 120000))
         && data.createdAt is int;
     }
 

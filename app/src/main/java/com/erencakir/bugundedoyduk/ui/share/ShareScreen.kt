@@ -4,8 +4,10 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -45,6 +48,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Publish
 import androidx.compose.material.icons.rounded.Save
@@ -71,6 +75,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -96,11 +101,15 @@ import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
 import com.erencakir.bugundedoyduk.data.voice.VoiceRecorderHelper
 import com.erencakir.bugundedoyduk.domain.RecipeNarrator
 import com.erencakir.bugundedoyduk.domain.RecipeSectionDraft
+import com.erencakir.bugundedoyduk.ui.components.RecipePhotoHelper
 import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
 import com.erencakir.bugundedoyduk.ui.components.visual
 import com.erencakir.bugundedoyduk.ui.detail.GuidedCookingSheet
 import com.erencakir.bugundedoyduk.ui.theme.MonoTextStyle
 import com.erencakir.bugundedoyduk.ui.theme.tabular
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class DictationTarget { AI_PROMPT, TITLE, SECTION_SENTENCES }
 
@@ -122,11 +131,42 @@ fun ShareScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val recorder = remember { VoiceRecorderHelper(context) }
+    val coroutineScope = rememberCoroutineScope()
     var isRecordingNote by remember { mutableStateOf(false) }
     var voiceFeedback by remember { mutableStateOf<String?>(null) }
     var activeTarget by remember { mutableStateOf(DictationTarget.SECTION_SENTENCES) }
     var showAdvancedOptions by rememberSaveable { mutableStateOf(false) }
     var previewGuideRecipe by remember { mutableStateOf<Recipe?>(null) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var isProcessingPhoto by remember { mutableStateOf(false) }
+
+    fun processPickedPhoto(uri: Uri) {
+        coroutineScope.launch {
+            isProcessingPhoto = true
+            val encoded = withContext(Dispatchers.IO) {
+                RecipePhotoHelper.encodeUriToBase64(context, uri)
+            }
+            isProcessingPhoto = false
+            if (!encoded.isNullOrBlank()) {
+                viewModel.onPhotoSelected(encoded)
+            } else {
+                voiceFeedback = "Fotoğraf işlenemedi. Başka bir görsel dene."
+            }
+        }
+    }
+
+    val galleryPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) processPickedPhoto(uri)
+    }
+
+    val cameraCaptureLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = pendingCameraUri
+        if (success && uri != null) processPickedPhoto(uri)
+    }
 
     val speechLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -435,6 +475,9 @@ fun ShareScreen(
                     category = draft.category
                 )
             }
+            val customPhotoBitmap = remember(uiState.photoBase64) {
+                RecipePhotoHelper.decodeBase64Bitmap(uiState.photoBase64)
+            }
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -447,22 +490,31 @@ fun ShareScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(144.dp)
+                            .height(152.dp)
                             .clip(RoundedCornerShape(18.dp))
                     ) {
-                        Image(
-                            painter = painterResource(id = matchedPhotoRes),
-                            contentDescription = draft.title.ifBlank { "Tarif kapak görseli" },
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        if (customPhotoBitmap != null) {
+                            Image(
+                                bitmap = customPhotoBitmap,
+                                contentDescription = draft.title.ifBlank { "Kendi tabağının fotoğrafı" },
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(id = matchedPhotoRes),
+                                contentDescription = draft.title.ifBlank { "Tarif kapak görseli" },
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
                                         colors = listOf(
-                                            Color.Black.copy(alpha = 0.25f),
+                                            Color.Black.copy(alpha = 0.28f),
                                             Color.Transparent,
                                             Color.Black.copy(alpha = 0.72f)
                                         )
@@ -471,17 +523,67 @@ fun ShareScreen(
                         )
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                            color = if (customPhotoBitmap != null) {
+                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.94f)
+                            } else {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
+                            },
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .padding(10.dp)
                         ) {
                             Text(
-                                text = "Malzemelerden otomatik görsel",
+                                text = if (customPhotoBitmap != null) "Kendi tabağının fotoğrafı" else "Malzemelerden otomatik görsel",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary,
+                                color = if (customPhotoBitmap != null) {
+                                    MaterialTheme.colorScheme.onSecondary
+                                } else {
+                                    MaterialTheme.colorScheme.onPrimary
+                                },
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
+                        }
+                        if (customPhotoBitmap != null) {
+                            Surface(
+                                onClick = viewModel::onClearPhoto,
+                                shape = CircleShape,
+                                color = Color.Black.copy(alpha = 0.65f),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Fotoğrafı kaldır",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "Kaldır",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
+                        if (isProcessingPhoto) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.45f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.5.dp,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
                         }
                         if (photoMatch.matchedTags.isNotEmpty()) {
                             Text(
@@ -494,6 +596,80 @@ fun ShareScreen(
                                     .align(Alignment.BottomStart)
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                             )
+                        }
+                    }
+
+                    // Kendi tabağının fotoğrafını ekle (Kamera / Galeri — %100 ücretsiz, ekstra izinsiz)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            onClick = {
+                                runCatching {
+                                    val uri = RecipePhotoHelper.createTempCameraUri(context)
+                                    pendingCameraUri = uri
+                                    cameraCaptureLauncher.launch(uri)
+                                }.onFailure {
+                                    voiceFeedback = "Kamera açılamadı."
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CameraAlt,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Fotoğraf Çek",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = {
+                                galleryPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PhotoLibrary,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Galeriden Seç",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
 

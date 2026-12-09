@@ -75,6 +75,7 @@ data class FirestoreRecipeDto(
     var isSporcu: Boolean = false,
     val authorName: String = "",
     val authorUid: String = "",
+    val photoBase64: String = "",
     val createdAt: Long = 0L
 )
 
@@ -128,6 +129,7 @@ class FirestoreCommunityDataSource : CommunityRecipeDataSource {
                 source = RecipeSource.COMMUNITY,
                 authorName = dto.authorName.ifBlank { "KYK Öğrencisi" },
                 authorUid = dto.authorUid,
+                photoBase64 = dto.photoBase64,
                 createdAt = dto.createdAt
             )
         }
@@ -143,26 +145,33 @@ class FirestoreCommunityDataSource : CommunityRecipeDataSource {
     override suspend fun submitRecipe(recipe: Recipe): CommunityResult<Recipe> = try {
         val uid = ensureSignedInUser()
         val now = System.currentTimeMillis()
-        val dto = FirestoreRecipeDto(
-            title = recipe.title.trim(),
-            description = recipe.description.trim(),
-            ingredients = recipe.ingredients.map {
-                FirestoreIngredientDto(it.name.trim(), it.amount, it.unit.trim())
+        val payload = linkedMapOf<String, Any>(
+            "title" to recipe.title.trim(),
+            "description" to recipe.description.trim(),
+            "ingredients" to recipe.ingredients.map {
+                mapOf(
+                    "name" to it.name.trim(),
+                    "amount" to it.amount,
+                    "unit" to it.unit.trim()
+                )
             },
-            steps = recipe.steps.map { it.trim() },
-            equipment = recipe.equipment.name,
-            category = recipe.category.name,
-            portions = recipe.portions.coerceAtLeast(1),
-            prepMinutes = recipe.prepMinutes.coerceAtLeast(1),
-            proteinGrams = recipe.proteinGrams.coerceAtLeast(0),
-            kcal = recipe.kcal.coerceAtLeast(0),
-            isSporcu = recipe.isSporcu || recipe.proteinGrams >= 20,
-            authorName = recipe.authorName.trim().ifBlank { "KYK Öğrencisi" },
-            authorUid = uid,
-            createdAt = now
+            "steps" to recipe.steps.map { it.trim() },
+            "equipment" to recipe.equipment.name,
+            "category" to recipe.category.name,
+            "portions" to recipe.portions.coerceAtLeast(1),
+            "prepMinutes" to recipe.prepMinutes.coerceAtLeast(1),
+            "proteinGrams" to recipe.proteinGrams.coerceAtLeast(0),
+            "kcal" to recipe.kcal.coerceAtLeast(0),
+            "isSporcu" to (recipe.isSporcu || recipe.proteinGrams >= 20),
+            "authorName" to recipe.authorName.trim().ifBlank { "KYK Öğrencisi" },
+            "authorUid" to uid,
+            "createdAt" to now
         )
+        if (recipe.photoBase64.isNotBlank() && recipe.photoBase64.length <= 120_000) {
+            payload["photoBase64"] = recipe.photoBase64
+        }
         val docRef = withTimeout(WRITE_TIMEOUT_MS) {
-            firestore.collection(COLLECTION_RECIPES).add(dto).await()
+            firestore.collection(COLLECTION_RECIPES).add(payload).await()
         }
         CommunityResult.Success(
             recipe.copy(

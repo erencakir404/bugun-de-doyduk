@@ -38,6 +38,8 @@ data class RecipeEntity(
     val authorUid: String = "",
     @ColumnInfo(defaultValue = "")
     val voiceNotePath: String = "",
+    @ColumnInfo(defaultValue = "")
+    val photoBase64: String = "",
     val createdAt: Long
 )
 
@@ -143,6 +145,7 @@ fun RecipeEntity.toDomain(): Recipe {
         authorName = authorName,
         authorUid = authorUid,
         voiceNotePath = voiceNotePath,
+        photoBase64 = photoBase64,
         createdAt = createdAt
     )
 }
@@ -164,6 +167,7 @@ fun Recipe.toEntity(): RecipeEntity = RecipeEntity(
     authorName = authorName,
     authorUid = authorUid,
     voiceNotePath = voiceNotePath,
+    photoBase64 = photoBase64,
     createdAt = createdAt
 )
 

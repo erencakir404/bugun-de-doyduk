@@ -34,6 +34,7 @@ data class ShareUiState(
     val expandedSectionIndex: Int = 1,
     val currentUser: UserProfile? = null,
     val voiceNotePath: String = "",
+    val photoBase64: String = "",
     val isOnline: Boolean = true,
     val isCloudConfigured: Boolean = false,
     val isSubmitting: Boolean = false,
@@ -59,6 +60,7 @@ class ShareViewModel(
     private val expandedSectionFlow = MutableStateFlow(1)
     private val draftFlow = MutableStateFlow(buildShareDraftFromGenerated(initialGenerated))
     private val voiceNotePathFlow = MutableStateFlow("")
+    private val photoBase64Flow = MutableStateFlow("")
     private val isSubmittingFlow = MutableStateFlow(false)
     private val validationErrorsFlow = MutableStateFlow<List<String>>(emptyList())
     private val submitErrorFlow = MutableStateFlow<String?>(null)
@@ -69,9 +71,10 @@ class ShareViewModel(
         aiPromptFlow,
         sectionsFlow,
         expandedSectionFlow,
-        infoMessageFlow
-    ) { prompt, sections, expandedIdx, infoMsg ->
-        EditorMeta(prompt, sections, expandedIdx, infoMsg)
+        infoMessageFlow,
+        photoBase64Flow
+    ) { prompt, sections, expandedIdx, infoMsg, photoB64 ->
+        EditorMeta(prompt, sections, expandedIdx, infoMsg, photoB64)
     }
 
     val uiState: StateFlow<ShareUiState> = combine(
@@ -95,6 +98,7 @@ class ShareViewModel(
             expandedSectionIndex = editor.expandedIndex,
             currentUser = user,
             voiceNotePath = voicePath,
+            photoBase64 = editor.photoBase64,
             isOnline = isOnline,
             isCloudConfigured = repository.isCommunityConfigured,
             isSubmitting = isSubmitting,
@@ -133,6 +137,14 @@ class ShareViewModel(
 
     fun onTitleChange(value: String) = updateDraft { it.copy(title = value) }
     fun onDescriptionChange(value: String) = updateDraft { it.copy(description = value) }
+    fun onPhotoSelected(base64: String) {
+        photoBase64Flow.value = base64
+        infoMessageFlow.value = "Kendi tabağının fotoğrafı eklendi!"
+    }
+    fun onClearPhoto() {
+        photoBase64Flow.value = ""
+        infoMessageFlow.value = "Malzemelerden otomatik görsele dönüldü."
+    }
     fun onAuthorNameChange(value: String) = updateDraft { it.copy(authorName = value) }
     fun onEquipmentChange(value: EquipmentType) = updateDraft { it.copy(equipment = value) }
     fun onCategoryChange(value: RecipeCategory) = updateDraft { it.copy(category = value) }
@@ -358,7 +370,8 @@ class ShareViewModel(
                 submitErrorFlow.value = null
                 val recipeToSave = validation.recipe.copy(
                     authorUid = currentUser?.uid.orEmpty(),
-                    voiceNotePath = voiceNotePathFlow.value
+                    voiceNotePath = voiceNotePathFlow.value,
+                    photoBase64 = photoBase64Flow.value
                 )
                 viewModelScope.launch {
                     try {
@@ -369,6 +382,7 @@ class ShareViewModel(
                                 expandedSectionFlow.value = 1
                                 draftFlow.value = buildShareDraftFromGenerated(reset)
                                 voiceNotePathFlow.value = ""
+                                photoBase64Flow.value = ""
                                 successMessageFlow.value = "Tarifin toplulukla paylaşıldı!"
                             }
                             is CommunityResult.Error -> {
@@ -390,7 +404,8 @@ class ShareViewModel(
         val aiPrompt: String,
         val sections: List<RecipeSectionDraft>,
         val expandedIndex: Int,
-        val infoMessage: String?
+        val infoMessage: String?,
+        val photoBase64: String
     )
 
     companion object {

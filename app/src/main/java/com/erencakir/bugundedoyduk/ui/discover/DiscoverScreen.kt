@@ -82,6 +82,7 @@ import com.erencakir.bugundedoyduk.data.repository.ShoppingBasketEntry
 import com.erencakir.bugundedoyduk.domain.PantryMatchResult
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
+import com.erencakir.bugundedoyduk.ui.components.RecipeCoverImage
 import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
 import com.erencakir.bugundedoyduk.ui.components.visual
 import com.erencakir.bugundedoyduk.ui.theme.DarkPrimary
@@ -541,7 +542,6 @@ private fun PantryMatchRowCard(
 ) {
     val recipe = match.item.recipe
     val isFullMatch = match.missingIngredients.isEmpty()
-    val photoRes = RecipePhotoMapper.drawableFor(recipe)
 
     Surface(
         onClick = onOpenRecipe,
@@ -556,9 +556,8 @@ private fun PantryMatchRowCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Image(
-                painter = painterResource(id = photoRes),
-                contentDescription = recipe.title,
+            RecipeCoverImage(
+                recipe = recipe,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(80.dp)
@@ -914,6 +913,16 @@ private fun CommunityPostCard(
                     )
                 }
             }
+
+            // Dish Photo Banner (custom user photo or ingredient-matched studio photo)
+            RecipeCoverImage(
+                recipe = recipe,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(148.dp)
+                    .clip(RoundedCornerShape(16.dp))
+            )
 
             // Title & Description
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

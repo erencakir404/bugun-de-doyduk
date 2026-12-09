@@ -62,7 +62,6 @@ fun RecipeCard(
     val bestCheckoutMarket = item.cost.marketTotals.cheapestCheckoutMarket
     val checkoutPriceText = TurkishText.formatTl(item.cost.marketTotals.cheapestSingleCheckoutTotalTl)
     val isAthlete = recipe.isSporcu || recipe.proteinGrams >= 20
-    val photoRes = RecipePhotoMapper.drawableFor(recipe)
 
     Surface(
         modifier = modifier
@@ -81,9 +80,8 @@ fun RecipeCard(
                     .fillMaxWidth()
                     .height(156.dp)
             ) {
-                Image(
-                    painter = painterResource(id = photoRes),
-                    contentDescription = recipe.title,
+                RecipeCoverImage(
+                    recipe = recipe,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -367,7 +365,6 @@ fun CompactPhotoRecipeCard(
     val recipe = item.recipe
     val bestCheckoutMarket = item.cost.marketTotals.cheapestCheckoutMarket
     val checkoutPriceText = TurkishText.formatTl(item.cost.marketTotals.cheapestSingleCheckoutTotalTl)
-    val photoRes = RecipePhotoMapper.drawableFor(recipe)
 
     Surface(
         modifier = modifier
@@ -385,9 +382,8 @@ fun CompactPhotoRecipeCard(
                     .fillMaxWidth()
                     .height(156.dp)
             ) {
-                Image(
-                    painter = painterResource(id = photoRes),
-                    contentDescription = recipe.title,
+                RecipeCoverImage(
+                    recipe = recipe,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
