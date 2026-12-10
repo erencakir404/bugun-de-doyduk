@@ -1,14 +1,17 @@
 # ProGuard / R8 güvenlik ve kod koruma kuralları – Bugün de Doyduk
 -keepattributes Signature, *Annotation*
 
-# Tersine mühendislik (JADX vb.) zorlaştırma: dahili paket isimlerini düzleştir
+# Tersine mühendislik (JADX vb.) zorlaştırma: dahili paket isimlerini düzleştir ve kaynak dosya adlarını gizle
 -repackageclasses 'o'
 -allowaccessmodification
+-optimizationpasses 5
+-renamesourcefileattribute SourceFile
 
-# Yayın (Release) paketinde ayrıntılı debug/verbose loglarını temizle
+# Yayın (Release) paketinde ayrıntılı debug/verbose/info loglarını temizle
 -assumenosideeffects class android.util.Log {
     public static int v(...);
     public static int d(...);
+    public static int i(...);
 }
 
 # Firestore veri modelleri ve @Keep ile işaretlenen sınıflar korunur

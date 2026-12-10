@@ -143,6 +143,7 @@ fun ProfileScreen(
     val userWarning by viewModel.userWarning.collectAsStateWithLifecycle()
     val openReports by viewModel.openReports.collectAsStateWithLifecycle()
     val bannedEmails by viewModel.bannedEmails.collectAsStateWithLifecycle()
+    val securityAlerts by viewModel.securityAlerts.collectAsStateWithLifecycle()
     val moderationBusy by viewModel.moderationBusy.collectAsStateWithLifecycle()
     val moderationFeedback by viewModel.moderationFeedback.collectAsStateWithLifecycle()
     val blockedAuthors by viewModel.blockedAuthorCount.collectAsStateWithLifecycle()
@@ -943,6 +944,57 @@ fun ProfileScreen(
                                     enabled = !moderationBusy
                                 ) {
                                     Text("Kaldır", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Text(
+                        text = "Klon & Tersine Mühendislik Alarmları (${securityAlerts.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    if (securityAlerts.isEmpty()) {
+                        Text(
+                            text = "Kayıtlı yetkisiz klon/kurcalama alarmı yok.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        securityAlerts.forEach { alert ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${alert.reason} • ${alert.reportedPackage}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                        Text(
+                                            text = "İmza: ${alert.certPrefix} • ${alert.installer} • v${alert.appVersion} • ${timeFormatter.format(Date(alert.createdAt))}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = { viewModel.adminDeleteSecurityAlert(alert.id) },
+                                        enabled = !moderationBusy
+                                    ) {
+                                        Text("Sil", style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
                             }
                         }

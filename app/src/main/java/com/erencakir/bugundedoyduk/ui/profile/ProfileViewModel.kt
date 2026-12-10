@@ -15,6 +15,7 @@ import com.erencakir.bugundedoyduk.data.repository.ContentReport
 import com.erencakir.bugundedoyduk.data.repository.ModerationRepository
 import com.erencakir.bugundedoyduk.data.repository.ModerationResult
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
+import com.erencakir.bugundedoyduk.data.repository.SecurityAlertEntry
 import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
 import com.erencakir.bugundedoyduk.data.repository.UserWarning
 import com.erencakir.bugundedoyduk.domain.ModerationPolicy
@@ -104,6 +105,9 @@ class ProfileViewModel(
     private val _bannedEmails = MutableStateFlow<List<BannedEmailEntry>>(emptyList())
     val bannedEmails: StateFlow<List<BannedEmailEntry>> = _bannedEmails.asStateFlow()
 
+    private val _securityAlerts = MutableStateFlow<List<SecurityAlertEntry>>(emptyList())
+    val securityAlerts: StateFlow<List<SecurityAlertEntry>> = _securityAlerts.asStateFlow()
+
     private val _moderationBusy = MutableStateFlow(false)
     val moderationBusy: StateFlow<Boolean> = _moderationBusy.asStateFlow()
 
@@ -119,6 +123,7 @@ class ProfileViewModel(
                     _userWarning.value = null
                     _openReports.value = emptyList()
                     _bannedEmails.value = emptyList()
+                    _securityAlerts.value = emptyList()
                 } else {
                     _userWarning.value = moderationRepository.fetchUserWarning(user.uid)
                     if (ModerationPolicy.isAdminEmail(user.email)) {
@@ -157,6 +162,23 @@ class ProfileViewModel(
             try {
                 _openReports.value = moderationRepository.fetchOpenReports()
                 _bannedEmails.value = moderationRepository.fetchBannedEmails()
+                _securityAlerts.value = moderationRepository.fetchSecurityAlerts()
+            } finally {
+                _moderationBusy.value = false
+            }
+        }
+    }
+
+    fun adminDeleteSecurityAlert(alertId: String) {
+        if (!_moderationBusy.compareAndSet(false, true)) return
+        _moderationFeedback.value = null
+        viewModelScope.launch {
+            try {
+                when (val res = moderationRepository.deleteSecurityAlert(alertId)) {
+                    is ModerationResult.Success -> _moderationFeedback.value = res.message
+                    is ModerationResult.Error -> _moderationFeedback.value = res.message
+                }
+                _securityAlerts.value = moderationRepository.fetchSecurityAlerts()
             } finally {
                 _moderationBusy.value = false
             }

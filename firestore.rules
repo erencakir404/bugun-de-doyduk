@@ -85,7 +85,9 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'reason', 'reportedPackage', 'certPrefix', 'installer', 'appVersion', 'createdAt'
         ])
-        && data.reason in ['CLONED_PACKAGE', 'DEBUGGABLE_MANIFEST', 'UNAUTHORIZED_SIGNER']
+        && data.reason in [
+          'CLONED_PACKAGE', 'DEBUGGABLE_MANIFEST', 'DEBUGGER_ATTACHED', 'HOOK_DETECTED', 'UNAUTHORIZED_SIGNER'
+        ]
         && data.reportedPackage is string && data.reportedPackage.size() >= 1 && data.reportedPackage.size() <= 80
         && data.certPrefix is string && data.certPrefix.size() >= 1 && data.certPrefix.size() <= 24
         && data.installer is string && data.installer.size() >= 1 && data.installer.size() <= 60
@@ -150,10 +152,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Klon / yeniden imzalama teknik alarmı (yalnızca eklenebilir; saldırgan okuyamaz, değiştiremez, silemez)
+    // Klon / yeniden imzalama teknik alarmı (ekleme açık, okuma/silme yalnızca geliştirici admin)
     match /security_alerts/{alertId} {
       allow create: if isValidSecurityAlert(request.resource.data);
-      allow read, update, delete: if false;
+      allow read, delete: if isAdmin();
+      allow update: if false;
     }
 
     // Tanımlanmamış tüm diğer koleksiyonlara erişim tamamen kapalı

@@ -4,29 +4,31 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Debug
 import android.util.Log
 import com.erencakir.bugundedoyduk.BuildConfig
 import com.erencakir.bugundedoyduk.domain.AppIntegrityPolicy
 import com.erencakir.bugundedoyduk.domain.IntegrityReport
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
+import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Çalışma zamanı APK imza, paket ve anti-debug bütünlük doğrulayıcısı + Klon Alarmı (Tamper Canary).
+ * Çalışma zamanı APK imza, paket, anti-debug ve anti-hook doğrulayıcısı + Klon Alarmı (Tamper Canary).
  *
- * - Klonlanmış, paket adı değiştirilmiş veya yetkisiz anahtarla yeniden imzalanmış APK'ların
- *   bulut Firebase servislerine erişimini engeller.
- * - İhlal tespit edildiğinde kişisel veri TOPLAMADAN (sıfır PII; KVKK/Play Store uyumlu)
- *   24 saatte en fazla 1 kez yalnızca teknik ihbarı Firestore `security_alerts` koleksiyonuna
- *   gönderir; yalnızca proje sahibi Firebase Console'dan okuyabilir.
+ * - Klonlanmış, paket adı değiştirilmiş, debuggable yapılmış, Frida/Xposed enjekte edilmiş
+ *   veya yetkisiz anahtarla yeniden imzalanmış APK'ları tespit eder.
+ * - MainActivity açılışında tam kilit (Kill-Switch) uygular ve bulut erişimini keser.
+ * - İhlal tespit edildiğinde kişisel veri TOPLAMADAN (sıfır PII) teknik ihbarı Firestore
+ *   `security_alerts` koleksiyonuna gönderir; yalnızca geliştirici (`ecakir04@gmail.com`) okuyabilir.
  */
 object AppIntegrityGuard {
     private const val TAG = "AppIntegrity"
     private const val PREFS_NAME = "bdd_integrity_canary"
     private const val KEY_LAST_ALERT_MS = "last_alert_epoch_ms"
-    private const val ALERT_COOLDOWN_MS = 24L * 60L * 60L * 1000L
+    private const val ALERT_COOLDOWN_MS = 10L * 60L * 1000L // 10 dk
 
     @Volatile
     private var cachedReport: IntegrityReport? = null
@@ -40,19 +42,25 @@ object AppIntegrityGuard {
         return report.isAuthentic
     }
 
-    fun evaluateInstall(context: Context): IntegrityReport {
-        cachedReport?.let { return it }
+    fun evaluateInstall(context: Context, forceRecheck: Boolean = false): IntegrityReport {
+        if (!forceRecheck) {
+            cachedReport?.let { return it }
+        }
         val appContext = context.applicationContext
         val report = runCatching {
             val certs = readSigningSha256(appContext)
             val installer = readInstallerPackage(appContext)
             val isDebuggableFlag = (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            val debuggerAttached = Debug.isDebuggerConnected() || Debug.waitingForDebugger()
+            val hookDetected = detectRuntimeHooks()
             AppIntegrityPolicy.evaluate(
                 packageName = appContext.packageName,
                 isDebugBuild = BuildConfig.DEBUG,
                 signingCertSha256List = certs,
                 installerPackageName = installer,
-                isDebuggableFlagSet = isDebuggableFlag
+                isDebuggableFlagSet = isDebuggableFlag,
+                isDebuggerAttached = debuggerAttached,
+                isHookDetected = hookDetected
             )
         }.getOrElse {
             AppIntegrityPolicy.evaluate(
@@ -65,9 +73,40 @@ object AppIntegrityGuard {
 
         if (!report.isAuthentic) {
             Log.w(TAG, "Integrity verification failed: status=${report.status} pkg=${report.reportedPackage}")
+            dispatchTamperCanaryOnce(appContext, report)
         }
         cachedReport = report
         return report
+    }
+
+    private fun detectRuntimeHooks(): Boolean {
+        if (BuildConfig.DEBUG) return false
+        return runCatching {
+            val hookClasses = listOf(
+                "de.robv.android.xposed.XposedBridge",
+                "de.robv.android.xposed.XposedHelpers",
+                "com.saurik.substrate.MS"
+            )
+            if (hookClasses.any { name ->
+                    runCatching { Class.forName(name, false, javaClass.classLoader); true }.getOrDefault(false)
+                }
+            ) {
+                return@runCatching true
+            }
+
+            val mapsFile = File("/proc/self/maps")
+            if (mapsFile.canRead()) {
+                val suspicious = listOf("frida-agent", "frida-gadget", "libxposed", "lsposed", "libsubstrate")
+                mapsFile.bufferedReader().useLines { lines ->
+                    lines.any { line ->
+                        val lower = line.lowercase()
+                        suspicious.any { token -> lower.contains(token) }
+                    }
+                }
+            } else {
+                false
+            }
+        }.getOrDefault(false)
     }
 
     private fun dispatchTamperCanaryOnce(appContext: Context, report: IntegrityReport) {

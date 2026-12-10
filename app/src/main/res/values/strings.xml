@@ -19,6 +19,6 @@
     <string name="offline_banner">İnternet yok, kayıtlı tarifler gösteriliyor</string>
     <string name="community_not_configured">Paylaşım henüz yapılandırılmadı (Firebase yapılandırması bekleniyor). Temel tarifler internetsiz olarak kullanılabilir.</string>
     <string name="developer_email">ecakir04@gmail.com</string>
-    <string name="privacy_policy_url">https://github.com/erencakir404/bugun-de-doyduk/blob/main/PRIVACY_POLICY.md</string>
-    <string name="terms_copyright_url">https://github.com/erencakir404/bugun-de-doyduk/blob/main/TERMS_AND_COPYRIGHT.md</string>
+    <string name="privacy_policy_url">https://bugun-de-doyduk.web.app/privacy.html</string>
+    <string name="terms_copyright_url">https://bugun-de-doyduk.web.app/terms.html</string>
 </resources>

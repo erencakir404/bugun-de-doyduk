@@ -5,6 +5,7 @@ import com.erencakir.bugundedoyduk.data.model.IngredientItem
 import com.erencakir.bugundedoyduk.data.model.MarketOffer
 import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import com.erencakir.bugundedoyduk.data.model.RecipeSource
+import com.erencakir.bugundedoyduk.domain.AssetVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -109,11 +110,15 @@ class SeedManager(
 
             if (!needsSeed) return@withLock
 
-            val rawPrices = context.assets.open("prices.json").bufferedReader().use { it.readText() }
+            val rawPrices = AssetVault.decrypt(
+                context.assets.open("prices.enc").use { it.readBytes() }
+            )
             val priceDtos = json.decodeFromString<List<MarketPriceDto>>(rawPrices)
             priceDao.insertAll(priceDtos.map { it.toEntity() })
 
-            val rawRecipes = context.assets.open("recipes.json").bufferedReader().use { it.readText() }
+            val rawRecipes = AssetVault.decrypt(
+                context.assets.open("recipes.enc").use { it.readBytes() }
+            )
             val recipeDtos = json.decodeFromString<List<SeedRecipeDto>>(rawRecipes)
             recipeDao.insertAll(
                 recipeDtos.map {
@@ -144,6 +149,6 @@ class SeedManager(
     companion object {
         private const val PREFS_NAME = "bugunde_doyduk_seed"
         private const val KEY_SEED_VERSION = "seed_version"
-        private const val CURRENT_SEED_VERSION = 7
+        private const val CURRENT_SEED_VERSION = 8
     }
 }

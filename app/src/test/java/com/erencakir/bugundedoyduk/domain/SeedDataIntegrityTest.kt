@@ -55,9 +55,13 @@ class SeedDataIntegrityTest {
 
     @Test
     fun allSeedRecipesHaveExactPricesAcrossThreeMarketsAndExactCalories() {
-        val priceDtos = json.decodeFromString<List<MarketPriceDto>>(resolveAssetFile("prices.json").readText())
+        val priceDtos = json.decodeFromString<List<MarketPriceDto>>(
+            AssetVault.decrypt(resolveAssetFile("prices.enc").readBytes())
+        )
         val prices = priceDtos.map { it.toEntity().toDomain() }
-        val recipeDtos = json.decodeFromString<List<TestRecipeDto>>(resolveAssetFile("recipes.json").readText())
+        val recipeDtos = json.decodeFromString<List<TestRecipeDto>>(
+            AssetVault.decrypt(resolveAssetFile("recipes.enc").readBytes())
+        )
 
         assertTrue("En az 42 tarif olmalı", recipeDtos.size >= 42)
         assertTrue("En az 66 ürün olmalı", prices.size >= 66)

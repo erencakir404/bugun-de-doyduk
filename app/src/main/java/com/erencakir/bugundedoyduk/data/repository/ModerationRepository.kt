@@ -45,6 +45,16 @@ data class BannedEmailEntry(
     val bannedAt: Long
 )
 
+data class SecurityAlertEntry(
+    val id: String,
+    val reason: String,
+    val reportedPackage: String,
+    val certPrefix: String,
+    val installer: String,
+    val appVersion: String,
+    val createdAt: Long
+)
+
 sealed interface ModerationResult {
     data class Success(val message: String) : ModerationResult
     data class Error(val message: String) : ModerationResult
@@ -415,6 +425,48 @@ class ModerationRepository(context: Context) {
         }
     }
 
+    suspend fun fetchSecurityAlerts(): List<SecurityAlertEntry> = withContext(Dispatchers.IO) {
+        if (!isCloudReady) return@withContext emptyList()
+        runCatching {
+            val snap = withTimeout(TIMEOUT_MS) {
+                FirebaseFirestore.getInstance()
+                    .collection(COLLECTION_SECURITY_ALERTS)
+                    .orderBy("createdAt", Query.Direction.DESCENDING)
+                    .limit(30)
+                    .get()
+                    .await()
+            }
+            snap.documents.map { doc ->
+                SecurityAlertEntry(
+                    id = doc.id,
+                    reason = doc.getString("reason") ?: "UNKNOWN",
+                    reportedPackage = doc.getString("reportedPackage").orEmpty(),
+                    certPrefix = doc.getString("certPrefix").orEmpty(),
+                    installer = doc.getString("installer").orEmpty(),
+                    appVersion = doc.getString("appVersion").orEmpty(),
+                    createdAt = doc.getLong("createdAt") ?: 0L
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun deleteSecurityAlert(alertId: String): ModerationResult = withContext(Dispatchers.IO) {
+        if (!isCloudReady) return@withContext ModerationResult.Error("Bulut bağlantısı yok.")
+        try {
+            withTimeout(TIMEOUT_MS) {
+                FirebaseFirestore.getInstance()
+                    .collection(COLLECTION_SECURITY_ALERTS)
+                    .document(alertId)
+                    .delete()
+                    .await()
+            }
+            ModerationResult.Success("Güvenlik alarmı temizlendi.")
+        } catch (e: Exception) {
+            val code = (e as? FirebaseFirestoreException)?.code?.name
+            ModerationResult.Error(FirebaseErrorMapper.mapFirestoreErrorCode(code, "Alarm temizleme"))
+        }
+    }
+
     private suspend fun banEmailInternal(emailRaw: String, reason: String, targetUid: String?) {
         val db = FirebaseFirestore.getInstance()
         val key = ModerationPolicy.normalizeEmailKey(emailRaw)
@@ -446,6 +498,7 @@ class ModerationRepository(context: Context) {
         private const val COLLECTION_REPORTS = "content_reports"
         private const val COLLECTION_BANNED_EMAILS = "banned_emails"
         private const val COLLECTION_WARNINGS = "user_warnings"
+        private const val COLLECTION_SECURITY_ALERTS = "security_alerts"
         private const val TIMEOUT_MS = 10_000L
         private const val BAN_CHECK_TIMEOUT_MS = 5_000L
     }

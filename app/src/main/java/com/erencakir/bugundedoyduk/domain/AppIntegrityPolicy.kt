@@ -4,6 +4,8 @@ enum class IntegrityStatus {
     AUTHENTIC,
     CLONED_PACKAGE,
     DEBUGGABLE_MANIFEST,
+    DEBUGGER_ATTACHED,
+    HOOK_DETECTED,
     UNAUTHORIZED_SIGNER
 }
 
@@ -17,12 +19,13 @@ data class IntegrityReport(
 }
 
 /**
- * Uygulama kimlik ve imza bütünlüğü kural motoru (saf Kotlin, JVM test edilebilir).
+ * Uygulama kimlik, imza bütünlüğü ve anti-tersine mühendislik kural motoru (saf Kotlin).
  *
  * - Paket adı değiştirilmiş (klonlanmış) APK'ları reddeder.
- * - Release derlemelerinde manifest kurcalanmışsa (android:debuggable="true") reddeder.
- * - Yalnızca resmi geliştirici imza sertifikasını (SHA-256) veya resmi Google Play Store
- *   (Play App Signing) kurulumunu kabul eder.
+ * - Release derlemelerinde manifest kurcalanmışsa (android:debuggable="true"), canlı hata
+ *   ayıklayıcı bağlıysa veya Frida/Xposed/Substrate kancası tespit edildiyse reddeder.
+ * - Yalnızca resmi geliştirici yükleme sertifikasını veya resmi Google Play App Signing
+ *   SHA-256 sertifikasını kabul eder (paket kurucu adı tek başına yeterli sayılmaz).
  */
 object AppIntegrityPolicy {
     const val EXPECTED_PACKAGE_NAME = "com.erencakir.bugundedoyduk"
@@ -36,7 +39,9 @@ object AppIntegrityPolicy {
         isDebugBuild: Boolean,
         signingCertSha256List: Collection<String>,
         installerPackageName: String?,
-        isDebuggableFlagSet: Boolean = false
+        isDebuggableFlagSet: Boolean = false,
+        isDebuggerAttached: Boolean = false,
+        isHookDetected: Boolean = false
     ): IntegrityReport {
         val normalizedCerts = signingCertSha256List.map {
             it.replace(":", "").trim().lowercase()
@@ -48,9 +53,9 @@ object AppIntegrityPolicy {
             packageName != EXPECTED_PACKAGE_NAME -> IntegrityStatus.CLONED_PACKAGE
             isDebugBuild -> IntegrityStatus.AUTHENTIC
             isDebuggableFlagSet -> IntegrityStatus.DEBUGGABLE_MANIFEST
+            isDebuggerAttached -> IntegrityStatus.DEBUGGER_ATTACHED
+            isHookDetected -> IntegrityStatus.HOOK_DETECTED
             normalizedCerts.any { it in TRUSTED_RELEASE_CERTS } -> IntegrityStatus.AUTHENTIC
-            installerPackageName == PLAY_STORE_INSTALLER && normalizedCerts.isNotEmpty() ->
-                IntegrityStatus.AUTHENTIC
             else -> IntegrityStatus.UNAUTHORIZED_SIGNER
         }
 
@@ -67,12 +72,16 @@ object AppIntegrityPolicy {
         isDebugBuild: Boolean,
         signingCertSha256List: Collection<String>,
         installerPackageName: String?,
-        isDebuggableFlagSet: Boolean = false
+        isDebuggableFlagSet: Boolean = false,
+        isDebuggerAttached: Boolean = false,
+        isHookDetected: Boolean = false
     ): Boolean = evaluate(
         packageName = packageName,
         isDebugBuild = isDebugBuild,
         signingCertSha256List = signingCertSha256List,
         installerPackageName = installerPackageName,
-        isDebuggableFlagSet = isDebuggableFlagSet
+        isDebuggableFlagSet = isDebuggableFlagSet,
+        isDebuggerAttached = isDebuggerAttached,
+        isHookDetected = isHookDetected
     ).isAuthentic
 }

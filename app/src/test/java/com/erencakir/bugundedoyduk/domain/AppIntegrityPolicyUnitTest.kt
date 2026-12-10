@@ -3,6 +3,7 @@ package com.erencakir.bugundedoyduk.domain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class AppIntegrityPolicyUnitTest {
@@ -20,15 +21,27 @@ class AppIntegrityPolicyUnitTest {
     }
 
     @Test
-    fun `accepts official Play Store installation with Play App Signing`() {
+    fun `accepts official Play Store installation with exact Play App Signing certificate`() {
         assertTrue(
             AppIntegrityPolicy.isAuthentic(
                 packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
                 isDebugBuild = false,
-                signingCertSha256List = listOf("11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff"),
+                signingCertSha256List = listOf(AppIntegrityPolicy.PLAY_SIGNING_CERT_SHA256),
                 installerPackageName = AppIntegrityPolicy.PLAY_STORE_INSTALLER
             )
         )
+    }
+
+    @Test
+    fun `rejects unauthorized certificate even if installer claims Play Store`() {
+        val report = AppIntegrityPolicy.evaluate(
+            packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+            isDebugBuild = false,
+            signingCertSha256List = listOf("11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff"),
+            installerPackageName = AppIntegrityPolicy.PLAY_STORE_INSTALLER
+        )
+        assertFalse(report.isAuthentic)
+        assertEquals(IntegrityStatus.UNAUTHORIZED_SIGNER, report.status)
     }
 
     @Test
@@ -69,6 +82,32 @@ class AppIntegrityPolicyUnitTest {
     }
 
     @Test
+    fun `rejects release build with live debugger attached`() {
+        val report = AppIntegrityPolicy.evaluate(
+            packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+            isDebugBuild = false,
+            signingCertSha256List = listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256),
+            installerPackageName = AppIntegrityPolicy.PLAY_STORE_INSTALLER,
+            isDebuggerAttached = true
+        )
+        assertFalse(report.isAuthentic)
+        assertEquals(IntegrityStatus.DEBUGGER_ATTACHED, report.status)
+    }
+
+    @Test
+    fun `rejects release build with Frida or Xposed hook detected`() {
+        val report = AppIntegrityPolicy.evaluate(
+            packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+            isDebugBuild = false,
+            signingCertSha256List = listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256),
+            installerPackageName = AppIntegrityPolicy.PLAY_STORE_INSTALLER,
+            isHookDetected = true
+        )
+        assertFalse(report.isAuthentic)
+        assertEquals(IntegrityStatus.HOOK_DETECTED, report.status)
+    }
+
+    @Test
     fun `reports cloned package reason and truncated cert prefix for tamper canary`() {
         val report = AppIntegrityPolicy.evaluate(
             packageName = "com.stealer.clonedapp",
@@ -83,14 +122,19 @@ class AppIntegrityPolicyUnitTest {
     }
 
     @Test
-    fun `reports unauthorized signer reason on tampered APK`() {
-        val report = AppIntegrityPolicy.evaluate(
-            packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
-            isDebugBuild = false,
-            signingCertSha256List = listOf("deadbeef1234567890abcdef"),
-            installerPackageName = null
-        )
-        assertFalse(report.isAuthentic)
-        assertEquals(IntegrityStatus.UNAUTHORIZED_SIGNER, report.status)
+    fun `asset vault encrypts decrypts and rejects bit flip tampering`() {
+        val secret = """{"title":"Ton Balıklı Nohut Salatası","kcal":410}"""
+        val encrypted = AssetVault.encrypt(secret)
+        assertFalse(String(encrypted).contains("Nohut"))
+        assertEquals(secret, AssetVault.decrypt(encrypted))
+
+        val tampered = encrypted.copyOf()
+        tampered[tampered.lastIndex] = (tampered.last().toInt() xor 0x01).toByte()
+        try {
+            AssetVault.decrypt(tampered)
+            fail("Tampered ciphertext must fail GCM authentication")
+        } catch (_: Exception) {
+            // Expected AEADBadTagException
+        }
     }
 }

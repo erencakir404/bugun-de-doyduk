@@ -301,6 +301,6 @@ class LocalPriceSource(
         private const val FIRESTORE_PRICE_TIMEOUT_MS = 4_500L
 
         const val DEFAULT_REMOTE_PRICE_URL =
-            "https://raw.githubusercontent.com/erencakir404/bugun-de-doyduk/main/data/market_prices.json"
+            "https://bugun-de-doyduk.web.app/data/market_prices.json"
     }
 }
