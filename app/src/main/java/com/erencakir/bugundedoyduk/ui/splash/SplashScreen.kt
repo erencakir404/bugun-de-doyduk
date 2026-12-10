@@ -140,18 +140,19 @@ fun SplashScreen(
         }
 
         Text(
-            text = "Developer : Eren Çakır",
+            text = "© 2026 Bugün de Doyduk\nTüm Hakları Saklıdır — İzinsiz Kopyalanamaz (5846 FSEK)",
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                letterSpacing = 0.5.sp
+                letterSpacing = 0.3.sp,
+                lineHeight = 16.sp
             ),
-            color = Color.White.copy(alpha = 0.72f),
+            color = Color.White.copy(alpha = 0.78f),
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 26.dp)
+                .padding(horizontal = 16.dp, vertical = 22.dp)
                 .alpha(alpha.value)
         )
     }

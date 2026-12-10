@@ -67,8 +67,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -356,6 +358,19 @@ fun BugundeDoydukRoot(container: AppContainer) {
                     },
                     onSelect = { item -> navigateToTab(item.route) }
                 )
+            } else if (currentRoute != null && currentRoute != Routes.SPLASH) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    tonalElevation = 0.dp
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        CopyrightAttributionStrip(applyNavBarPadding = true)
+                    }
+                }
             }
         }
     ) { innerPadding ->
@@ -739,8 +754,7 @@ private fun StitchBottomNavigationBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 bottomNavItems.forEach { item ->
@@ -839,6 +853,34 @@ private fun StitchBottomNavigationBar(
                     }
                 }
             }
+            CopyrightAttributionStrip(applyNavBarPadding = true)
         }
     }
+}
+
+@Composable
+private fun CopyrightAttributionStrip(applyNavBarPadding: Boolean) {
+    val mod = if (applyNavBarPadding) {
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 10.dp, vertical = 3.dp)
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 3.dp)
+    }
+    Text(
+        text = "© 2026 Bugün de Doyduk — Tüm Hakları Saklıdır • İzinsiz kopyalanamaz (5846 FSEK)",
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 9.sp,
+            lineHeight = 11.sp,
+            letterSpacing = 0.1.sp
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f),
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = mod
+    )
 }
