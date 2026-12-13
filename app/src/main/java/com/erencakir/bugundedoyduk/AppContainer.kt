@@ -6,6 +6,7 @@ import com.erencakir.bugundedoyduk.data.local.AppDatabase
 import com.erencakir.bugundedoyduk.data.local.SeedManager
 import com.erencakir.bugundedoyduk.data.network.ConnectivityObserver
 import com.erencakir.bugundedoyduk.data.price.LocalPriceSource
+import com.erencakir.bugundedoyduk.data.price.PriceAlertRepository
 import com.erencakir.bugundedoyduk.data.price.PriceSource
 import com.erencakir.bugundedoyduk.data.remote.CommunityRecipeDataSource
 import com.erencakir.bugundedoyduk.data.remote.DisabledCommunityDataSource
@@ -23,7 +24,14 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
     val database: AppDatabase by lazy { AppDatabase.getInstance(appContext) }
     val connectivityObserver: ConnectivityObserver by lazy { ConnectivityObserver(appContext) }
-    val priceSource: PriceSource by lazy { LocalPriceSource(appContext, database.priceDao()) }
+    val priceAlertRepository: PriceAlertRepository by lazy { PriceAlertRepository(appContext) }
+    val priceSource: PriceSource by lazy {
+        LocalPriceSource(
+            context = appContext,
+            priceDao = database.priceDao(),
+            onPricesUpdated = { latest -> priceAlertRepository.evaluateAndNotify(latest) }
+        )
+    }
 
     val themePreferenceManager: ThemePreferenceManager by lazy {
         ThemePreferenceManager(appContext)

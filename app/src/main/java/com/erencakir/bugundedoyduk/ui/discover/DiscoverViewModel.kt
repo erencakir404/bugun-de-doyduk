@@ -4,16 +4,24 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
+import com.erencakir.bugundedoyduk.data.model.IngredientPrice
 import com.erencakir.bugundedoyduk.data.model.MarketOption
 import com.erencakir.bugundedoyduk.data.network.ConnectivityObserver
+import com.erencakir.bugundedoyduk.data.price.PriceAlertRepository
 import com.erencakir.bugundedoyduk.data.remote.CommunityResult
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
 import com.erencakir.bugundedoyduk.data.repository.ShoppingBasketSummary
 import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
+import com.erencakir.bugundedoyduk.domain.BasketOptimizableItem
+import com.erencakir.bugundedoyduk.domain.BasketOptimizationMode
+import com.erencakir.bugundedoyduk.domain.BasketOptimizationPlan
+import com.erencakir.bugundedoyduk.domain.BasketOptimizer
+import com.erencakir.bugundedoyduk.domain.MarketBasketGroup
 import com.erencakir.bugundedoyduk.domain.PantryMatchResult
 import com.erencakir.bugundedoyduk.domain.RecipeTools
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
+import com.erencakir.bugundedoyduk.domain.WatchedProductAlert
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,7 +47,9 @@ data class DiscoverUiState(
     val availableIngredients: List<String> = emptyList(),
     val selectedIngredients: Set<String> = emptySet(),
     val ingredientSearch: String = "",
+    val pantryMaxMissing: Int? = null,
     val pantryMatches: List<PantryMatchResult> = emptyList(),
+    val pantryTotalMatchCount: Int = 0,
     val pantryFeedback: String? = null,
     val communityRecipes: List<RecipeWithCost> = emptyList(),
     val communityFilter: CommunityFilter = CommunityFilter.POPULAR,
@@ -48,29 +58,43 @@ data class DiscoverUiState(
     val communityNotice: String? = null,
     val isCommunityConfigured: Boolean = false,
     val basket: ShoppingBasketSummary = ShoppingBasketSummary(emptyList(), null, 0),
-    val selectedBasketMarket: MarketOption = MarketOption.EN_UCUZ
+    val selectedBasketMarket: MarketOption = MarketOption.EN_UCUZ,
+    val basketOptimizationMode: BasketOptimizationMode = BasketOptimizationMode.BEST_TWO_MARKETS,
+    val secondMarketThresholdTl: Double = BasketOptimizer.DEFAULT_SECOND_MARKET_THRESHOLD_TL,
+    val basketPlan: BasketOptimizationPlan? = null,
+    val basketGroups: List<MarketBasketGroup> = emptyList(),
+    val basketActiveTotalTl: Double = 0.0,
+    val watchedAlerts: List<WatchedProductAlert> = emptyList(),
+    val alertFeedback: String? = null
 )
 
 class DiscoverViewModel(
     private val recipeRepository: RecipeRepository,
     private val shoppingListRepository: ShoppingListRepository,
-    private val connectivityObserver: ConnectivityObserver
+    private val connectivityObserver: ConnectivityObserver,
+    private val priceAlertRepository: PriceAlertRepository
 ) : ViewModel() {
 
     private val selectedIngredientsFlow = MutableStateFlow<Set<String>>(emptySet())
     private val ingredientSearchFlow = MutableStateFlow("")
+    private val pantryMaxMissingFlow = MutableStateFlow<Int?>(null)
     private val pantryFeedbackFlow = MutableStateFlow<String?>(null)
     private val communityFilterFlow = MutableStateFlow(CommunityFilter.POPULAR)
     private val refreshingFlow = MutableStateFlow(false)
     private val communityNoticeFlow = MutableStateFlow<String?>(null)
     private val selectedBasketMarketFlow = MutableStateFlow(MarketOption.EN_UCUZ)
+    private val basketModeFlow = MutableStateFlow(BasketOptimizationMode.BEST_TWO_MARKETS)
+    private val secondMarketThresholdFlow = MutableStateFlow(BasketOptimizer.DEFAULT_SECOND_MARKET_THRESHOLD_TL)
+    private val alertFeedbackFlow = MutableStateFlow<String?>(null)
+    private var latestPricesCache: List<IngredientPrice> = emptyList()
 
     private val pantryFlow = combine(
         recipeRepository.observeCatalogRecipes(),
         selectedIngredientsFlow,
         ingredientSearchFlow,
+        pantryMaxMissingFlow,
         pantryFeedbackFlow
-    ) { catalog, selected, search, feedback ->
+    ) { catalog, selected, search, maxMissing, feedback ->
         val freq = LinkedHashMap<String, Pair<String, Int>>()
         catalog.forEach { entry ->
             entry.recipe.ingredients.forEach { ing ->
@@ -91,8 +115,13 @@ class DiscoverViewModel(
         } else {
             sortedAll.filter { TurkishText.foldForSearch(it).contains(queryNorm) }
         }
-        val matches = RecipeTools.matchRecipesByPantry(catalog, selected)
-        PantryMeta(filteredIngredients, selected, search, matches, feedback)
+        val allMatches = RecipeTools.matchRecipesByPantry(catalog, selected)
+        val visibleMatches = if (maxMissing == null) {
+            allMatches
+        } else {
+            allMatches.filter { it.missingCount <= maxMissing }
+        }
+        PantryMeta(filteredIngredients, selected, search, maxMissing, visibleMatches, allMatches.size, feedback)
     }
 
     private val communityFlow = combine(
@@ -119,17 +148,65 @@ class DiscoverViewModel(
         CommunityMeta(filtered, filter, isOnline, refreshing, notice)
     }
 
+    private val basketFlow = combine(
+        shoppingListRepository.observeBasket(),
+        selectedBasketMarketFlow,
+        basketModeFlow,
+        secondMarketThresholdFlow
+    ) { basket, selectedMarket, mode, threshold ->
+        val optimizableItems = basket.entries.map { entry ->
+            val pricesMap = LinkedHashMap<MarketOption, Double>()
+            val brandsMap = LinkedHashMap<MarketOption, String>()
+            val line = entry.costLine
+            if (line != null) {
+                MarketOption.CHAINS.forEach { m ->
+                    val p = line.checkoutCostFor(m)
+                    if (p != null && p > 0.0) {
+                        pricesMap[m] = p
+                        brandsMap[m] = line.brandFor(m).orEmpty()
+                    }
+                }
+            }
+            BasketOptimizableItem(
+                key = entry.key,
+                name = entry.name,
+                pricesByMarket = pricesMap,
+                brandsByMarket = brandsMap
+            )
+        }
+        val plan = BasketOptimizer.optimize(
+            items = optimizableItems,
+            markets = MarketOption.CHAINS,
+            secondMarketThresholdTl = threshold
+        )
+        val explicitMarket = selectedMarket.takeIf { it != MarketOption.EN_UCUZ }
+        val groups = plan?.groupedFor(mode, explicitMarket, optimizableItems).orEmpty()
+        val activeTotal = plan?.totalFor(mode, explicitMarket, optimizableItems) ?: 0.0
+        BasketMeta(basket, selectedMarket, mode, threshold, plan, groups, activeTotal)
+    }
+
+    private val alertFlow = combine(
+        priceAlertRepository.watchedProducts,
+        alertFeedbackFlow,
+        recipeRepository.observePrices()
+    ) { watched, feedback, prices ->
+        latestPricesCache = prices
+        AlertMeta(watched, feedback)
+    }
+
     val uiState: StateFlow<DiscoverUiState> = combine(
         pantryFlow,
         communityFlow,
-        shoppingListRepository.observeBasket(),
-        selectedBasketMarketFlow
-    ) { pantry, communityMeta, basket, selectedMarket ->
+        basketFlow,
+        alertFlow
+    ) { pantry, communityMeta, basketMeta, alertMeta ->
         DiscoverUiState(
             availableIngredients = pantry.ingredients,
             selectedIngredients = pantry.selected,
             ingredientSearch = pantry.search,
+            pantryMaxMissing = pantry.maxMissing,
             pantryMatches = pantry.matches,
+            pantryTotalMatchCount = pantry.totalMatches,
             pantryFeedback = pantry.feedback,
             communityRecipes = communityMeta.recipes,
             communityFilter = communityMeta.filter,
@@ -137,8 +214,15 @@ class DiscoverViewModel(
             isRefreshingCommunity = communityMeta.refreshing,
             communityNotice = communityMeta.notice,
             isCommunityConfigured = recipeRepository.isCommunityConfigured,
-            basket = basket,
-            selectedBasketMarket = selectedMarket
+            basket = basketMeta.basket,
+            selectedBasketMarket = basketMeta.selectedMarket,
+            basketOptimizationMode = basketMeta.mode,
+            secondMarketThresholdTl = basketMeta.threshold,
+            basketPlan = basketMeta.plan,
+            basketGroups = basketMeta.groups,
+            basketActiveTotalTl = basketMeta.activeTotal,
+            watchedAlerts = alertMeta.watched,
+            alertFeedback = alertMeta.feedback
         )
     }.stateIn(
         scope = viewModelScope,
@@ -161,8 +245,13 @@ class DiscoverViewModel(
         }
     }
 
+    fun onSelectPantryMaxMissing(maxMissing: Int?) {
+        pantryMaxMissingFlow.value = maxMissing
+    }
+
     fun onClearIngredients() {
         pantryFeedbackFlow.value = null
+        pantryMaxMissingFlow.value = null
         selectedIngredientsFlow.value = emptySet()
     }
 
@@ -208,6 +297,18 @@ class DiscoverViewModel(
 
     fun onSelectBasketMarket(market: MarketOption) {
         selectedBasketMarketFlow.value = market
+        basketModeFlow.value = BasketOptimizationMode.SINGLE_MARKET
+    }
+
+    fun onSelectBasketOptimizationMode(mode: BasketOptimizationMode) {
+        basketModeFlow.value = mode
+        if (mode != BasketOptimizationMode.SINGLE_MARKET) {
+            selectedBasketMarketFlow.value = MarketOption.EN_UCUZ
+        }
+    }
+
+    fun onSelectSecondMarketThreshold(thresholdTl: Double) {
+        secondMarketThresholdFlow.value = thresholdTl
     }
 
     fun onToggleBasketItem(key: String, checked: Boolean) {
@@ -228,11 +329,38 @@ class DiscoverViewModel(
         }
     }
 
+    fun onTogglePriceAlertByName(productName: String) {
+        val norm = TurkishText.foldForSearch(productName)
+        val matched = latestPricesCache.firstOrNull { TurkishText.foldForSearch(it.name) == norm }
+        if (matched == null) {
+            alertFeedbackFlow.value = "$productName için market fiyat kaydı bulunamadı."
+            return
+        }
+        val added = priceAlertRepository.toggleWatch(matched)
+        alertFeedbackFlow.value = if (added) {
+            "🔔 ${matched.name} fiyat alarmına eklendi — fiyatı düşünce bildirim gelecek!"
+        } else {
+            "${matched.name} fiyat alarmından çıkarıldı."
+        }
+    }
+
+    fun onRemovePriceAlert(normalizedKey: String) {
+        priceAlertRepository.removeWatch(normalizedKey)
+        alertFeedbackFlow.value = "Ürün fiyat takibinden çıkarıldı."
+    }
+
+    fun onTriggerDemoPriceAlert() {
+        val (_, msg) = priceAlertRepository.triggerDemoDropNotification(latestPricesCache)
+        alertFeedbackFlow.value = msg
+    }
+
     private data class PantryMeta(
         val ingredients: List<String>,
         val selected: Set<String>,
         val search: String,
+        val maxMissing: Int?,
         val matches: List<PantryMatchResult>,
+        val totalMatches: Int,
         val feedback: String?
     )
 
@@ -244,18 +372,35 @@ class DiscoverViewModel(
         val notice: String?
     )
 
+    private data class BasketMeta(
+        val basket: ShoppingBasketSummary,
+        val selectedMarket: MarketOption,
+        val mode: BasketOptimizationMode,
+        val threshold: Double,
+        val plan: BasketOptimizationPlan?,
+        val groups: List<MarketBasketGroup>,
+        val activeTotal: Double
+    )
+
+    private data class AlertMeta(
+        val watched: List<WatchedProductAlert>,
+        val feedback: String?
+    )
+
     companion object {
         fun factory(
             recipeRepository: RecipeRepository,
             shoppingListRepository: ShoppingListRepository,
-            connectivityObserver: ConnectivityObserver
+            connectivityObserver: ConnectivityObserver,
+            priceAlertRepository: PriceAlertRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 DiscoverViewModel(
                     recipeRepository = recipeRepository,
                     shoppingListRepository = shoppingListRepository,
-                    connectivityObserver = connectivityObserver
+                    connectivityObserver = connectivityObserver,
+                    priceAlertRepository = priceAlertRepository
                 ) as T
         }
     }

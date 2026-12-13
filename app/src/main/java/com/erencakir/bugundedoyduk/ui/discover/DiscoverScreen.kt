@@ -1,5 +1,9 @@
 package com.erencakir.bugundedoyduk.ui.discover
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -41,11 +45,14 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Kitchen
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -71,6 +78,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -81,12 +89,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.data.model.MarketOption
+import com.erencakir.bugundedoyduk.data.price.PriceDropNotifier
 import com.erencakir.bugundedoyduk.data.repository.ModerationRepository
 import com.erencakir.bugundedoyduk.data.repository.ModerationResult
 import com.erencakir.bugundedoyduk.data.repository.ShoppingBasketEntry
+import com.erencakir.bugundedoyduk.domain.BasketOptimizationMode
+import com.erencakir.bugundedoyduk.domain.BasketOptimizer
 import com.erencakir.bugundedoyduk.domain.PantryMatchResult
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
+import com.erencakir.bugundedoyduk.domain.WatchedProductAlert
 import com.erencakir.bugundedoyduk.ui.components.RecipeCoverImage
 import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
 import com.erencakir.bugundedoyduk.ui.components.ReportContentDialog
@@ -206,6 +218,7 @@ fun DiscoverScreen(
                 uiState = uiState,
                 onSearchChange = viewModel::onIngredientSearchChange,
                 onToggleIngredient = viewModel::onToggleIngredient,
+                onSelectMaxMissing = viewModel::onSelectPantryMaxMissing,
                 onClearIngredients = viewModel::onClearIngredients,
                 onAddMissingToShopping = viewModel::onAddMissingToShopping,
                 onRecipeClick = onRecipeClick
@@ -228,9 +241,14 @@ fun DiscoverScreen(
             DiscoverTab.SHOPPING -> ShoppingTabContent(
                 uiState = uiState,
                 onSelectMarket = viewModel::onSelectBasketMarket,
+                onSelectOptimizationMode = viewModel::onSelectBasketOptimizationMode,
+                onSelectThreshold = viewModel::onSelectSecondMarketThreshold,
                 onToggleItem = viewModel::onToggleBasketItem,
                 onRemoveItem = viewModel::onRemoveBasketItem,
-                onClearAll = viewModel::onClearBasket
+                onClearAll = viewModel::onClearBasket,
+                onTogglePriceAlert = viewModel::onTogglePriceAlertByName,
+                onRemovePriceAlert = viewModel::onRemovePriceAlert,
+                onTriggerDemoAlert = viewModel::onTriggerDemoPriceAlert
             )
         }
     }
@@ -274,6 +292,7 @@ private fun PantryTabContent(
     uiState: DiscoverUiState,
     onSearchChange: (String) -> Unit,
     onToggleIngredient: (String) -> Unit,
+    onSelectMaxMissing: (Int?) -> Unit,
     onClearIngredients: () -> Unit,
     onAddMissingToShopping: (PantryMatchResult) -> Unit,
     onRecipeClick: (String) -> Unit
@@ -531,7 +550,7 @@ private fun PantryTabContent(
                     )
                 }
             }
-        } else if (uiState.pantryMatches.isEmpty()) {
+        } else if (uiState.pantryTotalMatchCount == 0) {
             item(key = "pantry_no_match") {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
@@ -550,30 +569,78 @@ private fun PantryTabContent(
             }
         } else {
             item(key = "pantry_results_header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Yapabileceğin Tarifler (${uiState.pantryMatches.size})",
-                        style = MaterialTheme.typography.titleMedium.tabular(),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Uyum yüzdesine göre",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Yapabileceğin Tarifler (${uiState.pantryMatches.size})",
+                            style = MaterialTheme.typography.titleMedium.tabular(),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Eksik sayısına göre (0→1→2)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val filterOptions = listOf(
+                            null to "Tümü (${uiState.pantryTotalMatchCount})",
+                            0 to "0 Eksik",
+                            1 to "≤1 Eksik",
+                            2 to "≤2 Eksik"
+                        )
+                        filterOptions.forEach { (limit, label) ->
+                            val active = uiState.pantryMaxMissing == limit
+                            Surface(
+                                onClick = { onSelectMaxMissing(limit) },
+                                shape = CircleShape,
+                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                )
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall.tabular(),
+                                    color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            items(uiState.pantryMatches, key = { "pm_${it.item.recipe.id}" }) { match ->
-                PantryMatchRowCard(
-                    match = match,
-                    onOpenRecipe = { onRecipeClick(match.item.recipe.id) },
-                    onAddMissing = { onAddMissingToShopping(match) }
-                )
+            if (uiState.pantryMatches.isEmpty()) {
+                item(key = "pantry_filtered_empty") {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Text(
+                            text = "Bu eksik sınırında tarif yok. \"Tümü\" filtresine dokun veya 1 malzeme daha ekle!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp)
+                        )
+                    }
+                }
+            } else {
+                items(uiState.pantryMatches, key = { "pm_${it.item.recipe.id}" }) { match ->
+                    PantryMatchRowCard(
+                        match = match,
+                        onOpenRecipe = { onRecipeClick(match.item.recipe.id) },
+                        onAddMissing = { onAddMissingToShopping(match) }
+                    )
+                }
             }
         }
     }
@@ -626,8 +693,13 @@ private fun PantryMatchRowCard(
                             MaterialTheme.colorScheme.secondaryContainer
                         }
                     ) {
+                        val badgeText = when {
+                            isFullMatch -> "✓ 0 Eksik • Hemen Yap!"
+                            match.missingCostTl > 0.0 -> "${match.missingCount} Eksik • +${TurkishText.formatTl(match.missingCostTl)}"
+                            else -> "${match.missingCount} Eksik • %${match.matchPercent}"
+                        }
                         Text(
-                            text = "%${match.matchPercent} Eşleşme",
+                            text = badgeText,
                             style = MaterialTheme.typography.labelSmall.tabular(),
                             color = if (isFullMatch) {
                                 MaterialTheme.colorScheme.primary
@@ -1160,49 +1232,97 @@ private fun CommunityPostCard(
 private fun ShoppingTabContent(
     uiState: DiscoverUiState,
     onSelectMarket: (MarketOption) -> Unit,
+    onSelectOptimizationMode: (BasketOptimizationMode) -> Unit,
+    onSelectThreshold: (Double) -> Unit,
     onToggleItem: (String, Boolean) -> Unit,
     onRemoveItem: (String) -> Unit,
-    onClearAll: () -> Unit
+    onClearAll: () -> Unit,
+    onTogglePriceAlert: (String) -> Unit,
+    onRemovePriceAlert: (String) -> Unit,
+    onTriggerDemoAlert: () -> Unit
 ) {
+    val context = LocalContext.current
     val basket = uiState.basket
     val marketTotals = basket.marketTotals
+    val plan = uiState.basketPlan
+    val watchedKeys = remember(uiState.watchedAlerts) {
+        uiState.watchedAlerts.map { it.normalizedKey }.toSet()
+    }
+    var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        pendingNotificationAction?.invoke()
+        pendingNotificationAction = null
+    }
+
+    fun runWithNotificationPermission(action: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !PriceDropNotifier.hasPermission(context)
+        ) {
+            pendingNotificationAction = action
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            action()
+        }
+    }
 
     if (basket.entries.isEmpty()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 84.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(68.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.ShoppingCart,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(32.dp)
-                    )
+            item(key = "empty_basket_card") {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(64.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ShoppingCart,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Alışveriş listen şimdilik boş",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Herhangi bir tarifin detayında \"Eksikleri Alışveriş Listeme Ekle\" butonuna bas; 7 market kombinasyonunu hesaplayıp market market gruplayalım!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = "Alışveriş listen şimdilik boş",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Herhangi bir tarifin detay ekranında \"Eksikleri Alışveriş Listeme Ekle\" butonuna bas; malzemeler burada otomatik birleşsin ve 7 marketteki toplam sepet kıyaslansın!",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+            item(key = "price_alerts_empty_view") {
+                PriceAlertsPanelCard(
+                    watchedAlerts = uiState.watchedAlerts,
+                    feedback = uiState.alertFeedback,
+                    onRemove = onRemovePriceAlert,
+                    onTriggerDemo = { runWithNotificationPermission(onTriggerDemoAlert) }
+                )
+            }
         }
         return
     }
@@ -1211,22 +1331,21 @@ private fun ShoppingTabContent(
         .sortedBy { marketTotals?.checkoutTotalFor(it) ?: Double.MAX_VALUE }
     val cheapestMarket = marketTotals?.cheapestCheckoutMarket ?: sortedChains.firstOrNull() ?: MarketOption.BIM
     val cheapestTotal = marketTotals?.cheapestSingleCheckoutTotalTl ?: 0.0
-    val maxTotal = sortedChains.maxOfOrNull { marketTotals?.checkoutTotalFor(it) ?: 0.0 } ?: cheapestTotal
-    val savingsTl = (maxTotal - cheapestTotal).coerceAtLeast(0.0)
     val effectiveMarket = if (uiState.selectedBasketMarket == MarketOption.EN_UCUZ) {
         cheapestMarket
     } else {
         uiState.selectedBasketMarket
     }
     val checkedCount = basket.entries.count { it.isChecked }
+    val entryByKey = remember(basket.entries) { basket.entries.associateBy { it.key } }
 
     LazyColumn(
         contentPadding = PaddingValues(top = 2.dp, bottom = 84.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Forest-Green Top Savings Banner (Stitch: bg-light-primary + circular savings icon)
-        if (marketTotals != null) {
-            item(key = "basket_savings_banner") {
+        // 1. Akıllı Çok Marketli Kombinasyon & "2 Markete Gitmeye Değer mi?" Karar Kartı
+        if (plan != null) {
+            item(key = "basket_optimizer_verdict") {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.primary,
@@ -1234,51 +1353,132 @@ private fun ShoppingTabContent(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(StudioSurfaceHigh),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Savings,
-                                contentDescription = null,
-                                tint = DarkPrimary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            val titleText = if (savingsTl >= 1.0) {
-                                "En Uygun Sepet: ${cheapestMarket.label} ★ • ${TurkishText.formatTl(savingsTl)} tasarruf"
-                            } else {
-                                "En Uygun Sepet: ${cheapestMarket.label} ★"
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(StudioSurfaceHigh),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Savings,
+                                    contentDescription = null,
+                                    tint = DarkPrimary,
+                                    modifier = Modifier.size(22.dp)
+                                )
                             }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = plan.recommendationTitle,
+                                    style = MaterialTheme.typography.titleSmall.tabular(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                                Text(
+                                    text = plan.recommendationSubtitle,
+                                    style = MaterialTheme.typography.bodySmall.tabular(),
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f)
+                                )
+                            }
+                        }
+
+                        // 3 Optimizasyon Modu: Tek Market / En İyi 2 Market / 7 Market Karma
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            BasketOptimizationMode.entries.forEach { mode ->
+                                val active = uiState.basketOptimizationMode == mode
+                                val modePrice = when (mode) {
+                                    BasketOptimizationMode.SINGLE_MARKET -> plan.bestSingleTotalTl
+                                    BasketOptimizationMode.BEST_TWO_MARKETS -> plan.bestTwoTotalTl
+                                    BasketOptimizationMode.CHEAPEST_ALL_MIX -> plan.allMixTotalTl
+                                }
+                                Surface(
+                                    onClick = { onSelectOptimizationMode(mode) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (active) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f)
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            text = mode.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = TurkishText.formatTl(modePrice),
+                                            style = MaterialTheme.typography.labelSmall.tabular(),
+                                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // "2. Markete Gitmeye Değer mi?" Eşik Seçici (10 ₺ / 15 ₺ / 25 ₺)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = titleText,
-                                style = MaterialTheme.typography.titleSmall.tabular(),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimary
+                                text = "2. market tasarruf eşiği:",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
                             )
-                            Text(
-                                text = "${basket.entries.size} ürün tam eşleşme • Sepet toplamı ${TurkishText.formatTl(cheapestTotal)}",
-                                style = MaterialTheme.typography.bodySmall.tabular(),
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.82f)
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                BasketOptimizer.THRESHOLD_PRESETS_TL.forEach { preset ->
+                                    val selected = abs(uiState.secondMarketThresholdTl - preset) < 0.01
+                                    Surface(
+                                        onClick = { onSelectThreshold(preset) },
+                                        shape = CircleShape,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f)
+                                        }
+                                    ) {
+                                        Text(
+                                            text = "${preset.toInt()} ₺",
+                                            style = MaterialTheme.typography.labelSmall.tabular(),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
+        }
 
-            // 2. Horizontal 7-Supermarket Basket Total Cards
+        // 2. Horizontal 7-Supermarket Single-Stop Basket Total Cards
+        if (marketTotals != null) {
             item(key = "basket_market_cards") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
@@ -1289,7 +1489,7 @@ private fun ShoppingTabContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "7 Market Sepet Toplamı",
+                            text = "7 Market Tek Durak Toplamı",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -1305,7 +1505,8 @@ private fun ShoppingTabContent(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(sortedChains, key = { it.name }) { market ->
-                            val isSelected = effectiveMarket == market
+                            val isSelected = uiState.basketOptimizationMode == BasketOptimizationMode.SINGLE_MARKET &&
+                                effectiveMarket == market
                             val isCheapest = market == cheapestMarket
                             val total = marketTotals.checkoutTotalFor(market)
                             val diff = (total - cheapestTotal).coerceAtLeast(0.0)
@@ -1397,62 +1598,238 @@ private fun ShoppingTabContent(
             }
         }
 
-        // 3. Grouped Checkable Grocery Card (Stitch: single rounded-xl card with divide-y)
-        item(key = "basket_grouped_list") {
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        // 3. Market Market Gruplu Alışveriş Listesi
+        item(key = "basket_grouped_header") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column {
                     Text(
-                        text = "Alınacaklar ($checkedCount/${basket.entries.size})",
+                        text = "Market Market Alışveriş Listesi ($checkedCount/${basket.entries.size})",
                         style = MaterialTheme.typography.titleSmall.tabular(),
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Text(
+                        text = "${uiState.basketGroups.size} market • Net toplam ${TurkishText.formatTl(uiState.basketActiveTotalTl)}",
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Text(
+                    text = "Temizle",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onClearAll)
+                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                )
+            }
+        }
+
+        items(uiState.basketGroups, key = { "grp_${it.market.name}_${uiState.basketOptimizationMode.name}" }) { group ->
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Market Grup Başlığı
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Storefront,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "${group.market.label} (${group.items.size} ürün)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                            Text(
+                                text = TurkishText.formatTl(group.subtotalTl),
+                                style = MaterialTheme.typography.titleSmall.tabular(),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
+                    group.items.forEachIndexed { index, assigned ->
+                        val entry = entryByKey[assigned.key] ?: return@forEachIndexed
+                        val isWatched = TurkishText.foldForSearch(entry.name) in watchedKeys
+                        GroupedGroceryRow(
+                            entry = entry,
+                            selectedMarket = group.market,
+                            isAlertWatched = isWatched,
+                            onToggle = { onToggleItem(entry.key, !entry.isChecked) },
+                            onToggleAlert = {
+                                runWithNotificationPermission { onTogglePriceAlert(entry.name) }
+                            },
+                            onDelete = { onRemoveItem(entry.key) }
+                        )
+                        if (index < group.items.lastIndex) {
+                            HorizontalDivider(
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Favori Ürün Fiyat Alarmlarım Kartı (WorkManager ETag + Bildirim)
+        item(key = "price_alerts_panel") {
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                PriceAlertsPanelCard(
+                    watchedAlerts = uiState.watchedAlerts,
+                    feedback = uiState.alertFeedback,
+                    onRemove = onRemovePriceAlert,
+                    onTriggerDemo = { runWithNotificationPermission(onTriggerDemoAlert) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PriceAlertsPanelCard(
+    watchedAlerts: List<WatchedProductAlert>,
+    feedback: String?,
+    onRemove: (String) -> Unit,
+    onTriggerDemo: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.NotificationsActive,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column {
                         Text(
-                            text = "${effectiveMarket.label} Fiyatları",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            text = "Fiyat Alarmlarım (${watchedAlerts.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Temizle",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable(onClick = onClearAll)
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                            text = "Fiyat düştüğünde WorkManager otomatik bildirir",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    onClick = onTriggerDemo,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        basket.entries.forEachIndexed { index, entry ->
-                            GroupedGroceryRow(
-                                entry = entry,
-                                selectedMarket = effectiveMarket,
-                                onToggle = { onToggleItem(entry.key, !entry.isChecked) },
-                                onDelete = { onRemoveItem(entry.key) }
+                    Text(
+                        text = "Test Bildirimi",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            if (!feedback.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = feedback,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
+            if (watchedAlerts.isEmpty()) {
+                Text(
+                    text = "Herhangi bir ürünün yanındaki zil simgesine dokun; 7 markette fiyatı düşünce bildirim gelsin.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                watchedAlerts.forEach { alert ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = alert.productName,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                            if (index < basket.entries.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = 1.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant
-                                )
-                            }
+                            Text(
+                                text = "Takip tabanı: ${TurkishText.formatTl(alert.baselinePriceTl)} (${alert.baselineMarketName})",
+                                style = MaterialTheme.typography.labelSmall.tabular(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = { onRemove(alert.normalizedKey) },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Alarmı kaldır",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
                 }
@@ -1466,7 +1843,9 @@ private fun ShoppingTabContent(
 private fun GroupedGroceryRow(
     entry: ShoppingBasketEntry,
     selectedMarket: MarketOption,
+    isAlertWatched: Boolean,
     onToggle: () -> Unit,
+    onToggleAlert: () -> Unit,
     onDelete: () -> Unit
 ) {
     val costLine = entry.costLine
@@ -1584,16 +1963,29 @@ private fun GroupedGroceryRow(
                     textDecoration = if (entry.isChecked) TextDecoration.LineThrough else TextDecoration.None
                 )
             }
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(24.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Sil",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(
+                    onClick = onToggleAlert,
+                    modifier = Modifier.size(26.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isAlertWatched) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
+                        contentDescription = if (isAlertWatched) "Fiyat alarmı açık" else "Fiyat alarmı kur",
+                        tint = if (isAlertWatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(26.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = "Sil",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
         }
     }

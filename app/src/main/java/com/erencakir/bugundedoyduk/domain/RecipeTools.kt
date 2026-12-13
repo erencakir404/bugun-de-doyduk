@@ -1,6 +1,7 @@
 package com.erencakir.bugundedoyduk.domain
 
 import com.erencakir.bugundedoyduk.data.model.IngredientItem
+import com.erencakir.bugundedoyduk.data.model.MarketOption
 import com.erencakir.bugundedoyduk.data.model.Recipe
 import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import kotlin.math.roundToInt
@@ -15,8 +16,11 @@ data class PantryMatchResult(
     val item: RecipeWithCost,
     val matchedIngredients: List<String>,
     val missingIngredients: List<String>,
-    val matchPercent: Int
-)
+    val matchPercent: Int,
+    val missingCostTl: Double = 0.0
+) {
+    val missingCount: Int get() = missingIngredients.size
+}
 
 object RecipeTools {
 
@@ -58,7 +62,12 @@ object RecipeTools {
     }
 
     /**
-     * Öğrencinin elindeki malzemelere göre tarifleri eşleşme yüzdesine göre sıralar.
+     * "Elimdeki malzemeyle ne yapabilirim?" — Tersine tarif önerisi.
+     *
+     * Öncelik sırası:
+     * 1. Eksik malzeme sayısı en az olan tarifler önce (0 eksik → 1 eksik → 2 eksik …)
+     * 2. Eşit eksik sayısında uyum yüzdesi yüksek olan önce
+     * 3. Eksik malzemelerin toplam kasa maliyeti (missingCostTl) en düşük olan önce
      */
     fun matchRecipesByPantry(
         items: List<RecipeWithCost>,
@@ -72,12 +81,15 @@ object RecipeTools {
             if (total == 0) return@mapNotNull null
             val matched = mutableListOf<String>()
             val missing = mutableListOf<String>()
-            entry.recipe.ingredients.forEach { ing ->
+            var missingCost = 0.0
+            entry.recipe.ingredients.forEachIndexed { idx, ing ->
                 val norm = TurkishText.foldForSearch(ing.name)
                 if (norm in normalizedPantry) {
                     matched.add(ing.name)
                 } else {
                     missing.add(ing.name)
+                    val line = entry.cost.lines.getOrNull(idx)
+                    missingCost += line?.checkoutCostFor(MarketOption.EN_UCUZ) ?: 0.0
                 }
             }
             if (matched.isEmpty()) return@mapNotNull null
@@ -86,11 +98,13 @@ object RecipeTools {
                 item = entry,
                 matchedIngredients = matched,
                 missingIngredients = missing,
-                matchPercent = pct
+                matchPercent = pct,
+                missingCostTl = (missingCost * 100.0).roundToInt() / 100.0
             )
         }.sortedWith(
-            compareByDescending<PantryMatchResult> { it.matchPercent }
-                .thenBy { it.missingIngredients.size }
+            compareBy<PantryMatchResult> { it.missingIngredients.size }
+                .thenByDescending { it.matchPercent }
+                .thenBy { it.missingCostTl }
                 .thenBy { it.item.cost.marketTotals.cheapestSingleCheckoutTotalTl }
         )
     }

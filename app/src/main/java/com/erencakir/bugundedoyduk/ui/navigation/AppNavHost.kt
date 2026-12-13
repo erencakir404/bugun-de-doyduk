@@ -416,7 +416,8 @@ fun BugundeDoydukRoot(container: AppContainer) {
                         factory = DiscoverViewModel.factory(
                             recipeRepository = container.recipeRepository,
                             shoppingListRepository = container.shoppingListRepository,
-                            connectivityObserver = container.connectivityObserver
+                            connectivityObserver = container.connectivityObserver,
+                            priceAlertRepository = container.priceAlertRepository
                         )
                     )
                     DiscoverScreen(
@@ -496,6 +497,8 @@ fun BugundeDoydukRoot(container: AppContainer) {
                         voiceGuideManager = container.voiceGuideManager,
                         ai33VoiceClient = container.ai33VoiceClient,
                         moderationRepository = container.moderationRepository,
+                        priceAlertRepository = container.priceAlertRepository,
+                        allPrices = allPrices,
                         onBack = { navController.popBackStack() },
                         onNavigateToProfile = { navigateToTab(Routes.PROFILE) },
                         onGuidedSheetVisibleChange = { visible -> detailGuidedSheetOpen = visible }

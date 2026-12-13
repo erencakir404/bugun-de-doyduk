@@ -61,7 +61,8 @@ interface PriceSource {
 class LocalPriceSource(
     context: Context,
     private val priceDao: PriceDao,
-    private val remoteFeedUrl: String = DEFAULT_REMOTE_PRICE_URL
+    private val remoteFeedUrl: String = DEFAULT_REMOTE_PRICE_URL,
+    private val onPricesUpdated: (List<IngredientPrice>) -> Unit = {}
 ) : PriceSource {
 
     private val appContext = context.applicationContext
@@ -229,6 +230,9 @@ class LocalPriceSource(
         val reallyChanged = changedCount > 0 || (previousHash != null && previousHash != contentHash)
         if (changedCount > 0 || existingDomain.isEmpty()) {
             priceDao.insertAll(incomingEntities)
+        }
+        if (changedCount > 0) {
+            runCatching { onPricesUpdated(incomingDomain) }
         }
 
         val label = dtos.first().updatedLabel

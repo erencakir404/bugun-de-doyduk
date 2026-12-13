@@ -1,5 +1,9 @@
 package com.erencakir.bugundedoyduk.ui.detail
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -41,6 +45,8 @@ import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
@@ -77,6 +83,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -85,7 +92,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.R
+import com.erencakir.bugundedoyduk.data.model.IngredientPrice
 import com.erencakir.bugundedoyduk.data.model.MarketOption
+import com.erencakir.bugundedoyduk.data.price.PriceAlertRepository
+import com.erencakir.bugundedoyduk.data.price.PriceDropNotifier
 import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
 import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
 import com.erencakir.bugundedoyduk.domain.RecipeNarrator
@@ -121,15 +131,50 @@ fun DetailScreen(
     voiceGuideManager: VoiceGuideManager,
     ai33VoiceClient: Ai33VoiceClient,
     moderationRepository: ModerationRepository,
+    priceAlertRepository: PriceAlertRepository,
+    allPrices: List<IngredientPrice>,
     onBack: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onGuidedSheetVisibleChange: (Boolean) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val detail by viewModel.recipeState.collectAsStateWithLifecycle()
     val comments by viewModel.comments.collectAsStateWithLifecycle()
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val blockedAuthors by moderationRepository.blockedAuthorUids.collectAsStateWithLifecycle()
     val hiddenContentIds by moderationRepository.hiddenContentIds.collectAsStateWithLifecycle()
+    val watchedAlerts by priceAlertRepository.watchedProducts.collectAsStateWithLifecycle()
+    val watchedKeys = remember(watchedAlerts) { watchedAlerts.map { it.normalizedKey }.toSet() }
+    val priceByKey = remember(allPrices) { allPrices.associateBy { TurkishText.foldForSearch(it.name) } }
+    var alertBannerMessage by remember { mutableStateOf<String?>(null) }
+    var pendingAlertAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        pendingAlertAction?.invoke()
+        pendingAlertAction = null
+    }
+    fun toggleIngredientAlert(ingredientName: String) {
+        val matched = priceByKey[TurkishText.foldForSearch(ingredientName)]
+        if (matched == null) {
+            alertBannerMessage = "$ingredientName için fiyat kaydı bulunamadı."
+            return
+        }
+        val runToggle = {
+            val added = priceAlertRepository.toggleWatch(matched)
+            alertBannerMessage = if (added) {
+                "🔔 ${matched.name} fiyat alarmına eklendi — fiyatı düşünce bildirim gelecek!"
+            } else {
+                "${matched.name} fiyat alarmından çıkarıldı."
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !PriceDropNotifier.hasPermission(context)) {
+            pendingAlertAction = runToggle
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            runToggle()
+        }
+    }
     val coroutineScope = rememberCoroutineScope()
     var reportFeedback by remember { mutableStateOf<String?>(null) }
     var pendingReportTarget by remember { mutableStateOf<ReportTargetInfo?>(null) }
@@ -811,6 +856,22 @@ fun DetailScreen(
                     }
                 }
 
+                alertBannerMessage?.let { msg ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
@@ -911,6 +972,23 @@ fun DetailScreen(
                                             text = rightSubLabel,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                val ingNormKey = TurkishText.foldForSearch(line.ingredient.name)
+                                val hasPriceEntry = ingNormKey in priceByKey
+                                if (hasPriceEntry) {
+                                    val isWatched = ingNormKey in watchedKeys
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    IconButton(
+                                        onClick = { toggleIngredientAlert(line.ingredient.name) },
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isWatched) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
+                                            contentDescription = if (isWatched) "Fiyat alarmı aktif" else "Fiyat alarmı kur",
+                                            tint = if (isWatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }

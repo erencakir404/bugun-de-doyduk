@@ -116,4 +116,51 @@ class RecipeToolsUnitTest {
         assertEquals(33, results[1].matchPercent)
         assertEquals(2, results[1].missingIngredients.size)
     }
+
+    @Test
+    fun `matchRecipesByPantry prioritizes fewest missing ingredients (1 missing before 2 missing)`() {
+        val rOneMissing = sampleRecipe(
+            id = "one_missing",
+            title = "Peynirli Yumurta",
+            ingredients = listOf(
+                IngredientItem("Yumurta", 2.0, "adet"),
+                IngredientItem("Beyaz peynir", 50.0, "g")
+            )
+        )
+        val rTwoMissingHighPct = sampleRecipe(
+            id = "two_missing",
+            title = "6 Malzemeli Tabak",
+            ingredients = listOf(
+                IngredientItem("Yumurta", 2.0, "adet"),
+                IngredientItem("Domates", 1.0, "adet"),
+                IngredientItem("Salatalık", 1.0, "adet"),
+                IngredientItem("Zeytin", 30.0, "g"),
+                IngredientItem("Biber", 1.0, "adet"),
+                IngredientItem("Lavaş", 1.0, "adet")
+            )
+        )
+        val items = listOf(rTwoMissingHighPct, rOneMissing).map {
+            RecipeWithCost(it, CostCalculator.calculate(it, emptyList()), false)
+        }
+        val results = RecipeTools.matchRecipesByPantry(items, setOf("Yumurta", "Domates", "Salatalık", "Zeytin"))
+        assertEquals(2, results.size)
+        // 1 eksik (%50) olan tarif, 2 eksik (%67) olan tariften ÖNCE gelmeli!
+        assertEquals("one_missing", results[0].item.recipe.id)
+        assertEquals(1, results[0].missingCount)
+        assertEquals("two_missing", results[1].item.recipe.id)
+        assertEquals(2, results[1].missingCount)
+    }
+
+    @Test
+    fun `recipe narrator expands kg and L abbreviations into natural Turkish words`() {
+        val spoken1 = RecipeNarrator.prepareForNaturalTurkishSpeech("Domates (1 kg) ve Ayran (1 L) ile 1,5 kg yoğurt, 250 g peynir")
+        assertTrue("kg kilogram olmalı: $spoken1", spoken1.contains("bir kilogram"))
+        assertTrue("1,5 kg bir buçuk kilogram olmalı: $spoken1", spoken1.contains("bir buçuk kilogram"))
+        assertTrue("1 L bir litre olmalı: $spoken1", spoken1.contains("bir litre"))
+        assertTrue("250 g gram olmalı: $spoken1", spoken1.contains("iki yüz elli gram"))
+        assertTrue("kısaltma kg kalmamalı: $spoken1", !spoken1.lowercase().contains(" kg"))
+
+        val kgMeasure = RecipeNarrator.formatNaturalMeasure(IngredientItem("Domates", 1.5, "kg"), forSpeech = true)
+        assertEquals("bir buçuk kilogram domates", kgMeasure)
+    }
 }

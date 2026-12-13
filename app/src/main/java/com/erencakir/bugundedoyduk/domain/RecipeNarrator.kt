@@ -212,8 +212,19 @@ object RecipeNarrator {
             .replace(Regex("\\byk\\b", RegexOption.IGNORE_CASE), "yemek kaşığı")
             .replace(Regex("\\btk\\b", RegexOption.IGNORE_CASE), "tatlı kaşığı")
             .replace(Regex("\\bçk\\b", RegexOption.IGNORE_CASE), "çay kaşığı")
+            .replace(Regex("\\bsb\\b", RegexOption.IGNORE_CASE), "su bardağı")
+            .replace(Regex("\\bpkt\\b", RegexOption.IGNORE_CASE), "paket")
+            .replace(Regex("\\bpors\\b", RegexOption.IGNORE_CASE), "porsiyon")
+            .replace(Regex("\\bTL\\b"), "lira")
+            .replace(Regex("(\\d+(?:[,.]\\d+)?)\\s*kg\\b", RegexOption.IGNORE_CASE), "$1 kilogram")
+            .replace(Regex("\\bkg\\b", RegexOption.IGNORE_CASE), "kilogram")
+            .replace(Regex("(\\d+(?:[,.]\\d+)?)\\s*mg\\b", RegexOption.IGNORE_CASE), "$1 miligram")
+            .replace(Regex("\\bmg\\b", RegexOption.IGNORE_CASE), "miligram")
+            .replace(Regex("(\\d+(?:[,.]\\d+)?)\\s*ml\\b", RegexOption.IGNORE_CASE), "$1 mililitre")
             .replace(Regex("\\bml\\b", RegexOption.IGNORE_CASE), "mililitre")
-            .replace(Regex("(\\d+)\\s*gr?\\b", RegexOption.IGNORE_CASE), "$1 gram")
+            .replace(Regex("(\\d+(?:[,.]\\d+)?)\\s*lt?\\b", RegexOption.IGNORE_CASE), "$1 litre")
+            .replace(Regex("\\blt\\b", RegexOption.IGNORE_CASE), "litre")
+            .replace(Regex("(\\d+(?:[,.]\\d+)?)\\s*gr?\\b", RegexOption.IGNORE_CASE), "$1 gram")
 
         // Aralıklar: "75–90" veya "3-4" -> "yetmiş beş ile doksan"
         text = Regex("(\\d+)\\s*[–\\-]\\s*(\\d+)").replace(text) { m ->
@@ -338,12 +349,16 @@ object RecipeNarrator {
     }
 
     private fun expandUnit(unit: String): String = when (TurkishText.normalize(unit)) {
+        "kg", "kilo" -> "kilogram"
         "g", "gr" -> "gram"
+        "mg" -> "miligram"
         "ml" -> "mililitre"
+        "cl" -> "santilitre"
         "l", "lt" -> "litre"
         "yk" -> "yemek kaşığı"
         "tk" -> "tatlı kaşığı"
         "çk", "ck" -> "çay kaşığı"
+        "sb" -> "su bardağı"
         "adet", "ad" -> "adet"
         "paket", "pkt" -> "paket"
         "dilim" -> "dilim"
