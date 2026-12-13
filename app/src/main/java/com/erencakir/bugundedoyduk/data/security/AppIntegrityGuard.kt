@@ -53,7 +53,9 @@ object AppIntegrityGuard {
             val installer = readInstallerPackage(appContext)
             val isDebuggableFlag = (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
             val debuggerAttached = Debug.isDebuggerConnected() || Debug.waitingForDebugger()
+            val ptraceDetected = detectPtraceTracer()
             val hookDetected = detectRuntimeHooks()
+            val fridaThreadDetected = detectFridaThreads()
             val appLabel = runCatching { appContext.getString(R.string.app_name) }.getOrNull()
             AppIntegrityPolicy.evaluate(
                 packageName = appContext.packageName,
@@ -62,7 +64,9 @@ object AppIntegrityGuard {
                 installerPackageName = installer,
                 isDebuggableFlagSet = isDebuggableFlag,
                 isDebuggerAttached = debuggerAttached,
+                isPtraceDetected = ptraceDetected,
                 isHookDetected = hookDetected,
+                isFridaThreadDetected = fridaThreadDetected,
                 appLabel = appLabel
             )
         }.getOrElse {
@@ -109,6 +113,33 @@ object AppIntegrityGuard {
             } else {
                 false
             }
+        }.getOrDefault(false)
+    }
+
+    private fun detectPtraceTracer(): Boolean {
+        if (BuildConfig.DEBUG) return false
+        return runCatching {
+            val statusFile = File("/proc/self/status")
+            if (statusFile.canRead()) {
+                AppIntegrityPolicy.parseTracerPid(statusFile.readText()) != 0
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun detectFridaThreads(): Boolean {
+        if (BuildConfig.DEBUG) return false
+        return runCatching {
+            val taskDir = File("/proc/self/task")
+            val children = taskDir.listFiles() ?: return@runCatching false
+            val names = children.mapNotNull { tidDir ->
+                runCatching {
+                    val comm = File(tidDir, "comm")
+                    if (comm.canRead()) comm.readText().trim() else null
+                }.getOrNull()
+            }
+            AppIntegrityPolicy.hasFridaThreadName(names)
         }.getOrDefault(false)
     }
 

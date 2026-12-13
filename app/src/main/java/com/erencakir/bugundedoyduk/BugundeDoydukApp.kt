@@ -1,8 +1,10 @@
 package com.erencakir.bugundedoyduk
 
 import android.app.Application
+import androidx.work.WorkManager
 import com.erencakir.bugundedoyduk.data.price.PriceSyncWorker
 import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
+import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -13,10 +15,23 @@ class BugundeDoydukApp : Application() {
     lateinit var container: AppContainer
         private set
 
+    @Volatile
+    var isIntegrityLocked: Boolean = false
+        private set
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
+        // 1. Çekirdek süreç başlangıcı bütünlük kilidi (Application-Level Kill-Switch)
+        val bootIntegrity = AppIntegrityGuard.evaluateInstall(this, forceRecheck = true)
+        if (!bootIntegrity.isAuthentic) {
+            isIntegrityLocked = true
+            // Tüm arka plan işçilerini iptal et; veritabanı ve ağ akışlarını HİÇ başlatma
+            runCatching { WorkManager.getInstance(this).cancelAllWork() }
+            return
+        }
+
         // Firestore kalıcı 100 MB disk önbelleğini ilk kullanımdan önce ayarla
         FirebaseBootstrap.configureIfAvailable(this)
         container = AppContainer(this)

@@ -199,4 +199,34 @@ class AppIntegrityPolicyUnitTest {
         assertTrue(AuthValidator.verifyPassword("TEST@KYK.EDU.TR", "gizliSifre123", h2))
         assertFalse(AuthValidator.verifyPassword("test@kyk.edu.tr", "yanlisSifre", h1))
     }
+
+    @Test
+    fun `detects native ptrace TracerPid and renamed Frida thread names`() {
+        assertEquals(0, AppIntegrityPolicy.parseTracerPid("Name:\tbugundedoyduk\nTracerPid:\t0\nUid:\t10245"))
+        assertEquals(4215, AppIntegrityPolicy.parseTracerPid("Name:\tbugundedoyduk\nTracerPid:\t4215\nUid:\t10245"))
+
+        assertFalse(AppIntegrityPolicy.hasFridaThreadName(listOf("main", "Binder:1234_1", "RenderThread")))
+        assertTrue(AppIntegrityPolicy.hasFridaThreadName(listOf("main", "gum-js-loop", "RenderThread")))
+        assertTrue(AppIntegrityPolicy.hasFridaThreadName(listOf("pool-frida")))
+
+        val ptraceReport = AppIntegrityPolicy.evaluate(
+            packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+            isDebugBuild = false,
+            signingCertSha256List = listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256),
+            installerPackageName = AppIntegrityPolicy.PLAY_STORE_INSTALLER,
+            isPtraceDetected = true
+        )
+        assertFalse(ptraceReport.isAuthentic)
+        assertEquals(IntegrityStatus.PTRACE_DETECTED, ptraceReport.status)
+
+        val fridaReport = AppIntegrityPolicy.evaluate(
+            packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+            isDebugBuild = false,
+            signingCertSha256List = listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256),
+            installerPackageName = AppIntegrityPolicy.PLAY_STORE_INSTALLER,
+            isFridaThreadDetected = true
+        )
+        assertFalse(fridaReport.isAuthentic)
+        assertEquals(IntegrityStatus.FRIDA_THREAD_DETECTED, fridaReport.status)
+    }
 }

@@ -9,7 +9,9 @@ enum class IntegrityStatus {
     CLONED_BRAND,
     DEBUGGABLE_MANIFEST,
     DEBUGGER_ATTACHED,
+    PTRACE_DETECTED,
     HOOK_DETECTED,
+    FRIDA_THREAD_DETECTED,
     UNAUTHORIZED_SIGNER
 }
 
@@ -41,10 +43,41 @@ object AppIntegrityPolicy {
     val TRUSTED_RELEASE_CERTS = setOf(RELEASE_CERT_SHA256, PLAY_SIGNING_CERT_SHA256)
     const val PLAY_STORE_INSTALLER = "com.android.vending"
 
+    private val FRIDA_THREAD_TOKENS = setOf(
+        "gmain",
+        "gum-js-loop",
+        "pool-frida",
+        "frida-agent",
+        "gdbus"
+    )
+
     fun sha256Hex(text: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(text.trim().toByteArray(StandardCharsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
+
+    /**
+     * Linux `/proc/self/status` çıktısından `TracerPid` değerini okur.
+     * 0'dan farklı bir PID, sürece `ptrace` / `gdb` / `lldb` / `frida-server` bağlandığını gösterir.
+     */
+    fun parseTracerPid(procStatusContent: String): Int {
+        procStatusContent.lineSequence().forEach { line ->
+            if (line.startsWith("TracerPid:")) {
+                return line.substringAfter("TracerPid:").trim().toIntOrNull() ?: 0
+            }
+        }
+        return 0
+    }
+
+    /**
+     * `/proc/self/task/<tid>/comm` iş parçacığı adlarında gizlenmiş (yeniden adlandırılmış)
+     * Frida/GumJS izleyici iş parçacıklarını tespit eder.
+     */
+    fun hasFridaThreadName(threadNames: Collection<String>): Boolean =
+        threadNames.any { raw ->
+            val lower = raw.trim().lowercase()
+            FRIDA_THREAD_TOKENS.any { token -> lower == token || lower.contains("frida") || lower.contains("gum-js") }
+        }
 
     fun evaluate(
         packageName: String,
@@ -53,7 +86,9 @@ object AppIntegrityPolicy {
         installerPackageName: String?,
         isDebuggableFlagSet: Boolean = false,
         isDebuggerAttached: Boolean = false,
+        isPtraceDetected: Boolean = false,
         isHookDetected: Boolean = false,
+        isFridaThreadDetected: Boolean = false,
         appLabel: String? = null
     ): IntegrityReport {
         val normalizedCerts = signingCertSha256List.map {
@@ -69,7 +104,9 @@ object AppIntegrityPolicy {
             isDebugBuild -> IntegrityStatus.AUTHENTIC
             isDebuggableFlagSet -> IntegrityStatus.DEBUGGABLE_MANIFEST
             isDebuggerAttached -> IntegrityStatus.DEBUGGER_ATTACHED
+            isPtraceDetected -> IntegrityStatus.PTRACE_DETECTED
             isHookDetected -> IntegrityStatus.HOOK_DETECTED
+            isFridaThreadDetected -> IntegrityStatus.FRIDA_THREAD_DETECTED
             normalizedCerts.any { it in TRUSTED_RELEASE_CERTS } -> IntegrityStatus.AUTHENTIC
             else -> IntegrityStatus.UNAUTHORIZED_SIGNER
         }
@@ -89,7 +126,9 @@ object AppIntegrityPolicy {
         installerPackageName: String?,
         isDebuggableFlagSet: Boolean = false,
         isDebuggerAttached: Boolean = false,
+        isPtraceDetected: Boolean = false,
         isHookDetected: Boolean = false,
+        isFridaThreadDetected: Boolean = false,
         appLabel: String? = null
     ): Boolean = evaluate(
         packageName = packageName,
@@ -98,7 +137,9 @@ object AppIntegrityPolicy {
         installerPackageName = installerPackageName,
         isDebuggableFlagSet = isDebuggableFlagSet,
         isDebuggerAttached = isDebuggerAttached,
+        isPtraceDetected = isPtraceDetected,
         isHookDetected = isHookDetected,
+        isFridaThreadDetected = isFridaThreadDetected,
         appLabel = appLabel
     ).isAuthentic
 }

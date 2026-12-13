@@ -8,6 +8,8 @@ import com.erencakir.bugundedoyduk.data.local.toDomain
 import com.erencakir.bugundedoyduk.data.local.toEntity
 import com.erencakir.bugundedoyduk.data.model.IngredientPrice
 import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
+import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
+import com.erencakir.bugundedoyduk.domain.NetworkSecurityPolicy
 import com.erencakir.bugundedoyduk.domain.PriceSyncDiff
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Dispatchers
@@ -23,8 +25,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import java.net.HttpURLConnection
+import java.net.Proxy
 import java.net.URL
 import java.security.MessageDigest
+import javax.net.ssl.HttpsURLConnection
 
 data class PriceAutoSyncState(
     val autoSyncEnabled: Boolean = true,
@@ -105,6 +109,10 @@ class LocalPriceSource(
     }
 
     override suspend fun refreshFromRemote(force: Boolean): PriceSyncResult = withContext(Dispatchers.IO) {
+        // Çok noktalı bütünlük kilidi: kurcalanmış APK ağ fiyat akışını çekemez
+        if (!AppIntegrityGuard.isAuthenticInstall(appContext)) {
+            return@withContext PriceSyncResult.Error("Güvenlik doğrulaması başarısız.")
+        }
         syncMutex.withLock {
             _syncState.value = _syncState.value.copy(isSyncing = true)
             try {
@@ -114,12 +122,24 @@ class LocalPriceSource(
                     return@withLock firestoreResult
                 }
 
-                // 2) Birincil ETag destekli 7 süpermarket JSON akışı
+                // 2) Birincil ETag + TLS Pinning destekli 7 süpermarket JSON akışı
+                if (!NetworkSecurityPolicy.isAllowedFeedUrl(remoteFeedUrl)) {
+                    val err = "Güvenli olmayan fiyat kaynağı reddedildi."
+                    _syncState.value = _syncState.value.copy(isSyncing = false, lastStatusText = err)
+                    return@withLock PriceSyncResult.Error(err)
+                }
+
                 val savedEtag = if (force) null else prefs.getString(KEY_LAST_ETAG, null)
-                val connection = (URL(remoteFeedUrl).openConnection() as HttpURLConnection).apply {
+                val sysProxyHost = System.getProperty("https.proxyHost") ?: System.getProperty("http.proxyHost")
+                val sysProxyPort = (System.getProperty("https.proxyPort") ?: System.getProperty("http.proxyPort"))?.toIntOrNull()
+                val useDirect = NetworkSecurityPolicy.isSuspiciousMitmProxy(sysProxyHost, sysProxyPort)
+                val urlObj = URL(remoteFeedUrl)
+                val rawConn = if (useDirect) urlObj.openConnection(Proxy.NO_PROXY) else urlObj.openConnection()
+                val connection = (rawConn as HttpsURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 8_000
                     readTimeout = 10_000
+                    instanceFollowRedirects = false // Açık yönlendirme / SSRF hijacking engeli
                     setRequestProperty("Accept", "application/json")
                     setRequestProperty("Cache-Control", "no-cache")
                     if (!savedEtag.isNullOrBlank()) {
@@ -153,7 +173,9 @@ class LocalPriceSource(
                         return@withLock PriceSyncResult.Error(err)
                     }
 
-                    val body = connection.inputStream.bufferedReader().use { it.readText() }
+                    val body = connection.inputStream.use { stream ->
+                        NetworkSecurityPolicy.readBoundedUtf8(stream)
+                    }
                     val newEtag = connection.getHeaderField("ETag")
                     applyJsonPayload(
                         body = body,

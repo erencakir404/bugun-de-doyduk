@@ -3,7 +3,24 @@
     <!-- Tüm ağ iletişimi yalnızca şifreli HTTPS/TLS üzerinden yapılır; düz HTTP yasaktır -->
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
+            <!-- Yalnızca sistem kök sertifikalarına güvenilir; kullanıcı/Burp/Charles MITM sertifikaları reddedilir -->
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+
+    <!-- Fiyat ve hukuk uç noktası için gerçek SPKI SHA-256 Sertifika Sabitleme (TLS Pinning) -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">bugun-de-doyduk.web.app</domain>
+        <pin-set expiration="2028-01-15">
+            <!-- Google Trust Services WR3 Intermediate (2029) -->
+            <pin digest="SHA-256">OdSlmQD9NWJh4EbcOHBxkhygPwNSwA9Q91eounfbcoE=</pin>
+            <!-- Google Trust Services Root R1 -->
+            <pin digest="SHA-256">hxqRlPTu1bMS/0DITB1SSu0vd4u/8l8TjPgfaAp63Gc=</pin>
+            <!-- GlobalSign Root CA (yedek kök pin) -->
+            <pin digest="SHA-256">K87oWBWM9UZfyddvDfoxL+8lpNyoUB2ptGtn0fv6G2Q=</pin>
+        </pin-set>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
 </network-security-config>

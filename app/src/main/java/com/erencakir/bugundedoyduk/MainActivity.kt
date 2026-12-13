@@ -5,10 +5,14 @@ import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.work.WorkManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -31,10 +35,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
@@ -65,9 +71,37 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
 
-        // Çalışma zamanı bütünlük kontrolü — yetkisiz klon/yeniden paketlenmiş APK'larda Kill-Switch
-        integrityReport = AppIntegrityGuard.evaluateInstall(this, forceRecheck = true)
-        val appContainer = (application as BugundeDoydukApp).container
+        // Çalışma zamanı bütünlük kontrolü — yetkisiz klon/yeniden paketlenmiş APK'larda anında dondurma + Kill-Switch
+        val bootReport = AppIntegrityGuard.evaluateInstall(this, forceRecheck = true)
+        integrityReport = bootReport
+        val app = application as BugundeDoydukApp
+        val lockedAtBoot = !bootReport.isAuthentic || app.isIntegrityLocked
+
+        if (lockedAtBoot) {
+            enforceHardFreeze()
+            setContent {
+                BugundeDoydukTheme(darkTheme = true) {
+                    BackHandler(enabled = true) { /* Geri tuşu tamamen kilitli */ }
+                    TamperLockScreen(
+                        report = bootReport,
+                        onOpenOfficialStore = {
+                            runCatching {
+                                startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://play.google.com/store/apps/details?id=com.erencakir.bugundedoyduk")
+                                    )
+                                )
+                            }
+                        },
+                        onExit = { terminateTamperedProcess() }
+                    )
+                }
+            }
+            return
+        }
+
+        val appContainer = app.container
 
         setContent {
             val themeMode by appContainer.themePreferenceManager.themeMode.collectAsStateWithLifecycle()
@@ -85,9 +119,26 @@ class MainActivity : ComponentActivity() {
                     controller.isAppearanceLightNavigationBars = !useDarkTheme
                 }
             }
+
+            // Sürekli çalışma zamanı bekçisi (Watchdog): oturum sırasında debugger/ptrace/Frida bağlanırsa anında dondurur
+            LaunchedEffect(Unit) {
+                if (!BuildConfig.DEBUG) {
+                    while (true) {
+                        delay(8_000L)
+                        val liveReport = AppIntegrityGuard.evaluateInstall(this@MainActivity, forceRecheck = true)
+                        if (!liveReport.isAuthentic) {
+                            integrityReport = liveReport
+                            enforceHardFreeze()
+                            break
+                        }
+                    }
+                }
+            }
+
             BugundeDoydukTheme(darkTheme = useDarkTheme) {
                 val report = integrityReport
                 if (report != null && !report.isAuthentic) {
+                    BackHandler(enabled = true) { /* Geri tuşu tamamen kilitli */ }
                     TamperLockScreen(
                         report = report,
                         onOpenOfficialStore = {
@@ -100,7 +151,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         },
-                        onExit = { finishAffinity() }
+                        onExit = { terminateTamperedProcess() }
                     )
                 } else {
                     BugundeDoydukRoot(container = appContainer)
@@ -109,13 +160,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun enforceHardFreeze() {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        runCatching { WorkManager.getInstance(applicationContext).cancelAllWork() }
+    }
+
+    private fun terminateTamperedProcess() {
+        runCatching { WorkManager.getInstance(applicationContext).cancelAllWork() }
+        finishAndRemoveTask()
+        Process.killProcess(Process.myPid())
+    }
+
     override fun onResume() {
         super.onResume()
         val report = AppIntegrityGuard.evaluateInstall(this, forceRecheck = true)
         integrityReport = report
-        if (!report.isAuthentic) return
+        val app = application as BugundeDoydukApp
+        if (!report.isAuthentic || app.isIntegrityLocked) {
+            enforceHardFreeze()
+            return
+        }
 
-        val appContainer = (application as BugundeDoydukApp).container
+        val appContainer = app.container
         // Uygulama ön plana her döndüğünde (15 dk aralıkla, ETag 304 ile ~0 KB) otomatik fiyat kontrolü
         lifecycleScope.launch(Dispatchers.IO) {
             if (appContainer.connectivityObserver.isCurrentlyOnline()) {
@@ -156,14 +222,14 @@ private fun TamperLockScreen(
                     modifier = Modifier.size(56.dp)
                 )
                 Text(
-                    text = "Yetkisiz veya Değiştirilmiş Uygulama",
+                    text = "Uygulama Güvenlik Nedeniyle Donduruldu",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.error,
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "Bu kurulum orijinal geliştirici imzası veya paket bütünlüğü doğrulamasından geçemedi ve güvenlik nedeniyle kilitlendi.",
+                    text = "Bu kurulum orijinal imza, marka bütünlüğü veya çalışma zamanı kanca doğrulamasından geçemedi. Veri erişimi, arka plan servisleri ve ekran görüntüsü tamamen kilitlendi.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center

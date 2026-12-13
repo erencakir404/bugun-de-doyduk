@@ -104,6 +104,10 @@ class SeedManager(
 
     suspend fun seedIfNeeded() = withContext(Dispatchers.IO) {
         mutex.withLock {
+            // Çok noktalı bütünlük kilidi (Split Enforcement): MainActivity baypas edilse bile kasa açılmaz
+            if (!AppIntegrityGuard.isAuthenticInstall(context)) {
+                return@withLock
+            }
             val savedVersion = prefs.getInt(KEY_SEED_VERSION, 0)
             val needsSeed = savedVersion < CURRENT_SEED_VERSION ||
                 priceDao.count() == 0 ||

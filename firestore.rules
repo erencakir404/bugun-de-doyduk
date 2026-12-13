@@ -86,7 +86,8 @@ service cloud.firestore {
           'reason', 'reportedPackage', 'certPrefix', 'installer', 'appVersion', 'createdAt'
         ])
         && data.reason in [
-          'CLONED_PACKAGE', 'CLONED_BRAND', 'DEBUGGABLE_MANIFEST', 'DEBUGGER_ATTACHED', 'HOOK_DETECTED', 'UNAUTHORIZED_SIGNER'
+          'CLONED_PACKAGE', 'CLONED_BRAND', 'DEBUGGABLE_MANIFEST', 'DEBUGGER_ATTACHED',
+          'PTRACE_DETECTED', 'HOOK_DETECTED', 'FRIDA_THREAD_DETECTED', 'UNAUTHORIZED_SIGNER'
         ]
         && data.reportedPackage is string && data.reportedPackage.size() >= 1 && data.reportedPackage.size() <= 80
         && data.certPrefix is string && data.certPrefix.size() >= 1 && data.certPrefix.size() <= 24
