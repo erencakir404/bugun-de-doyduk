@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Debug
 import android.util.Log
 import com.erencakir.bugundedoyduk.BuildConfig
+import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.domain.AppIntegrityPolicy
 import com.erencakir.bugundedoyduk.domain.IntegrityReport
 import com.google.firebase.FirebaseApp
@@ -53,6 +54,7 @@ object AppIntegrityGuard {
             val isDebuggableFlag = (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
             val debuggerAttached = Debug.isDebuggerConnected() || Debug.waitingForDebugger()
             val hookDetected = detectRuntimeHooks()
+            val appLabel = runCatching { appContext.getString(R.string.app_name) }.getOrNull()
             AppIntegrityPolicy.evaluate(
                 packageName = appContext.packageName,
                 isDebugBuild = BuildConfig.DEBUG,
@@ -60,7 +62,8 @@ object AppIntegrityGuard {
                 installerPackageName = installer,
                 isDebuggableFlagSet = isDebuggableFlag,
                 isDebuggerAttached = debuggerAttached,
-                isHookDetected = hookDetected
+                isHookDetected = hookDetected,
+                appLabel = appLabel
             )
         }.getOrElse {
             AppIntegrityPolicy.evaluate(
@@ -136,6 +139,20 @@ object AppIntegrityGuard {
                 .addOnSuccessListener {
                     prefs.edit().putLong(KEY_LAST_ALERT_MS, now).apply()
                 }
+        }
+    }
+
+    /**
+     * Çalışma zamanı kasa (AssetVault) çözümü için gerçek Android OS imza sertifikalarını döndürür.
+     * Release derlemelerinde yalnızca OS'tan okunan gerçek sertifikalar kullanılır; klon/sahte
+     * imzalı APK'da şifreli zarf matematiksel olarak açılamaz.
+     */
+    fun getRuntimeVaultCerts(context: Context): List<String> {
+        val liveCerts = runCatching { readSigningSha256(context.applicationContext) }.getOrDefault(emptyList())
+        return if (BuildConfig.DEBUG) {
+            liveCerts + AppIntegrityPolicy.RELEASE_CERT_SHA256
+        } else {
+            liveCerts
         }
     }
 

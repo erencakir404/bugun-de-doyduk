@@ -281,11 +281,10 @@ class AuthRepository(
         val existing = userAccountDao.findByEmail(email)
             ?: return@withContext AuthResult.Error("Bu e-posta ile kayıtlı hesap bulunamadı. Kayıt olabilir veya doğrulama koduyla katılabilirsiniz.")
 
-        val expectedHash = AuthValidator.hashPassword(email, password)
         if (existing.passwordHash.isBlank()) {
             return@withContext AuthResult.Error("Bu hesap doğrulama koduyla açılmış. Doğrulama kodu sekmesinden giriş yapabilirsiniz.")
         }
-        if (existing.passwordHash != expectedHash) {
+        if (!AuthValidator.verifyPassword(email, password, existing.passwordHash)) {
             return@withContext AuthResult.Error("Şifre hatalı. Tekrar deneyin.")
         }
         saveActiveUid(existing.uid)

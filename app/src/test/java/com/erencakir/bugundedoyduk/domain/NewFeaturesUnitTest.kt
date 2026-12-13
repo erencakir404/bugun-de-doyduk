@@ -30,9 +30,11 @@ class NewFeaturesUnitTest {
 
         val hash1 = AuthValidator.hashPassword("eren@test.com", "parola123")
         val hash2 = AuthValidator.hashPassword("EREN@test.com", "parola123")
-        val hash3 = AuthValidator.hashPassword("eren@test.com", "baska123")
-        assertEquals(hash1, hash2)
-        assertNotEquals(hash1, hash3)
+        // Rastgele tuz: aynı parola bile farklı karma üretir, ama doğrulama tutar
+        assertNotEquals(hash1, hash2)
+        assertTrue(AuthValidator.verifyPassword("EREN@test.com", "parola123", hash1))
+        assertTrue(AuthValidator.verifyPassword("eren@test.com", "parola123", hash2))
+        assertFalse(AuthValidator.verifyPassword("eren@test.com", "baska123", hash1))
     }
 
     @Test

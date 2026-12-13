@@ -1,8 +1,12 @@
 package com.erencakir.bugundedoyduk.domain
 
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+
 enum class IntegrityStatus {
     AUTHENTIC,
     CLONED_PACKAGE,
+    CLONED_BRAND,
     DEBUGGABLE_MANIFEST,
     DEBUGGER_ATTACHED,
     HOOK_DETECTED,
@@ -19,20 +23,28 @@ data class IntegrityReport(
 }
 
 /**
- * Uygulama kimlik, imza bütünlüğü ve anti-tersine mühendislik kural motoru (saf Kotlin).
+ * Uygulama kimlik, marka adı SHA-256 hash, imza bütünlüğü ve anti-tersine mühendislik kural motoru.
  *
  * - Paket adı değiştirilmiş (klonlanmış) APK'ları reddeder.
- * - Release derlemelerinde manifest kurcalanmışsa (android:debuggable="true"), canlı hata
- *   ayıklayıcı bağlıysa veya Frida/Xposed/Substrate kancası tespit edildiyse reddeder.
+ * - `strings.xml` içindeki uygulama adı (`Bugün de Doyduk`) değiştirilmişse SHA-256 hash
+ *   uyuşmazlığıyla (`CLONED_BRAND`) anında reddeder.
+ * - Release derlemelerinde manifest kurcalanmışsa (`debuggable`), canlı debugger bağlıysa
+ *   veya Frida/Xposed/Substrate kancası tespit edildiyse reddeder.
  * - Yalnızca resmi geliştirici yükleme sertifikasını veya resmi Google Play App Signing
- *   SHA-256 sertifikasını kabul eder (paket kurucu adı tek başına yeterli sayılmaz).
+ *   SHA-256 sertifikasını kabul eder.
  */
 object AppIntegrityPolicy {
     const val EXPECTED_PACKAGE_NAME = "com.erencakir.bugundedoyduk"
+    const val EXPECTED_APP_NAME_SHA256 = "8f7f2aa3b0da78a627b6766fb3be733fc0cb98e14c200ee64d81d4622d5fd1ac"
     const val RELEASE_CERT_SHA256 = "8af246ee57a8da8061cf1bdefccc380704e5beb1a394b67a14c44c2e72a49b87"
     const val PLAY_SIGNING_CERT_SHA256 = "2f3c9bce9f9aea89c532212e2c6c2f8535ab660b33e37f2e8044c28e81e24d6a"
     val TRUSTED_RELEASE_CERTS = setOf(RELEASE_CERT_SHA256, PLAY_SIGNING_CERT_SHA256)
     const val PLAY_STORE_INSTALLER = "com.android.vending"
+
+    fun sha256Hex(text: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(text.trim().toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 
     fun evaluate(
         packageName: String,
@@ -41,16 +53,19 @@ object AppIntegrityPolicy {
         installerPackageName: String?,
         isDebuggableFlagSet: Boolean = false,
         isDebuggerAttached: Boolean = false,
-        isHookDetected: Boolean = false
+        isHookDetected: Boolean = false,
+        appLabel: String? = null
     ): IntegrityReport {
         val normalizedCerts = signingCertSha256List.map {
             it.replace(":", "").trim().lowercase()
         }
         val certPrefix = normalizedCerts.firstOrNull()?.take(16) ?: "none"
         val installerClean = installerPackageName?.take(60) ?: "sideload"
+        val brandMismatch = appLabel != null && sha256Hex(appLabel) != EXPECTED_APP_NAME_SHA256
 
         val status = when {
             packageName != EXPECTED_PACKAGE_NAME -> IntegrityStatus.CLONED_PACKAGE
+            brandMismatch -> IntegrityStatus.CLONED_BRAND
             isDebugBuild -> IntegrityStatus.AUTHENTIC
             isDebuggableFlagSet -> IntegrityStatus.DEBUGGABLE_MANIFEST
             isDebuggerAttached -> IntegrityStatus.DEBUGGER_ATTACHED
@@ -74,7 +89,8 @@ object AppIntegrityPolicy {
         installerPackageName: String?,
         isDebuggableFlagSet: Boolean = false,
         isDebuggerAttached: Boolean = false,
-        isHookDetected: Boolean = false
+        isHookDetected: Boolean = false,
+        appLabel: String? = null
     ): Boolean = evaluate(
         packageName = packageName,
         isDebugBuild = isDebugBuild,
@@ -82,6 +98,7 @@ object AppIntegrityPolicy {
         installerPackageName = installerPackageName,
         isDebuggableFlagSet = isDebuggableFlagSet,
         isDebuggerAttached = isDebuggerAttached,
-        isHookDetected = isHookDetected
+        isHookDetected = isHookDetected,
+        appLabel = appLabel
     ).isAuthentic
 }

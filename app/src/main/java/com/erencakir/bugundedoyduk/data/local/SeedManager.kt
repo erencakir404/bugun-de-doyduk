@@ -5,6 +5,7 @@ import com.erencakir.bugundedoyduk.data.model.IngredientItem
 import com.erencakir.bugundedoyduk.data.model.MarketOffer
 import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import com.erencakir.bugundedoyduk.data.model.RecipeSource
+import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
 import com.erencakir.bugundedoyduk.domain.AssetVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -110,14 +111,19 @@ class SeedManager(
 
             if (!needsSeed) return@withLock
 
-            val rawPrices = AssetVault.decrypt(
-                context.assets.open("prices.enc").use { it.readBytes() }
+            val runtimeCerts = AppIntegrityGuard.getRuntimeVaultCerts(context)
+            val rawPrices = AssetVault.decryptForInstall(
+                vaultBytes = context.assets.open("prices.enc").use { it.readBytes() },
+                runtimePackageName = context.packageName,
+                runtimeCertSha256List = runtimeCerts
             )
             val priceDtos = json.decodeFromString<List<MarketPriceDto>>(rawPrices)
             priceDao.insertAll(priceDtos.map { it.toEntity() })
 
-            val rawRecipes = AssetVault.decrypt(
-                context.assets.open("recipes.enc").use { it.readBytes() }
+            val rawRecipes = AssetVault.decryptForInstall(
+                vaultBytes = context.assets.open("recipes.enc").use { it.readBytes() },
+                runtimePackageName = context.packageName,
+                runtimeCertSha256List = runtimeCerts
             )
             val recipeDtos = json.decodeFromString<List<SeedRecipeDto>>(rawRecipes)
             recipeDao.insertAll(
@@ -149,6 +155,6 @@ class SeedManager(
     companion object {
         private const val PREFS_NAME = "bugunde_doyduk_seed"
         private const val KEY_SEED_VERSION = "seed_version"
-        private const val CURRENT_SEED_VERSION = 8
+        private const val CURRENT_SEED_VERSION = 9
     }
 }

@@ -122,19 +122,81 @@ class AppIntegrityPolicyUnitTest {
     }
 
     @Test
-    fun `asset vault encrypts decrypts and rejects bit flip tampering`() {
+    fun `rejects renamed cloned app label via SHA-256 brand hash`() {
+        val ok = AppIntegrityPolicy.evaluate(
+            packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+            isDebugBuild = false,
+            signingCertSha256List = listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256),
+            installerPackageName = null,
+            appLabel = "Bugün de Doyduk"
+        )
+        assertTrue(ok.isAuthentic)
+
+        val cloned = AppIntegrityPolicy.evaluate(
+            packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+            isDebugBuild = false,
+            signingCertSha256List = listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256),
+            installerPackageName = null,
+            appLabel = "Bugün ne Yesek"
+        )
+        assertFalse(cloned.isAuthentic)
+        assertEquals(IntegrityStatus.CLONED_BRAND, cloned.status)
+    }
+
+    @Test
+    fun `asset vault v2 envelope encrypts decrypts for both official certs rejects fake cert and bit flip`() {
         val secret = """{"title":"Ton Balıklı Nohut Salatası","kcal":410}"""
         val encrypted = AssetVault.encrypt(secret)
         assertFalse(String(encrypted).contains("Nohut"))
-        assertEquals(secret, AssetVault.decrypt(encrypted))
 
+        // Yerel upload sertifikası ile çözülür
+        assertEquals(
+            secret,
+            AssetVault.decryptForInstall(
+                encrypted,
+                AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+                listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256)
+            )
+        )
+        // Google Play App Signing sertifikası ile de çözülür
+        assertEquals(
+            secret,
+            AssetVault.decryptForInstall(
+                encrypted,
+                AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+                listOf(AppIntegrityPolicy.PLAY_SIGNING_CERT_SHA256)
+            )
+        )
+        // Sahte/klon sertifika ile MATEMATİKSEL OLARAK AÇILAMAZ
+        try {
+            AssetVault.decryptForInstall(
+                encrypted,
+                AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+                listOf("deadbeef00000000000000000000000000000000000000000000000000000000")
+            )
+            fail("Fake signing cert must never unwrap DEK")
+        } catch (_: SecurityException) {
+            // Expected
+        }
+        // Tek bit kurcalanırsa HMAC-SHA256 mührü reddeder
         val tampered = encrypted.copyOf()
-        tampered[tampered.lastIndex] = (tampered.last().toInt() xor 0x01).toByte()
+        tampered[tampered.size - 40] = (tampered[tampered.size - 40].toInt() xor 0x01).toByte()
         try {
             AssetVault.decrypt(tampered)
-            fail("Tampered ciphertext must fail GCM authentication")
-        } catch (_: Exception) {
-            // Expected AEADBadTagException
+            fail("Tampered ciphertext must fail outer HMAC-SHA256 verification")
+        } catch (_: SecurityException) {
+            // Expected
         }
+    }
+
+    @Test
+    fun `pbkdf2 v2 password hash uses unique salt and constant time verification`() {
+        val h1 = AuthValidator.hashPassword("test@kyk.edu.tr", "gizliSifre123")
+        val h2 = AuthValidator.hashPassword("test@kyk.edu.tr", "gizliSifre123")
+        assertTrue(h1.startsWith("pbkdf2_v2\$65536\$"))
+        assertFalse("Her kayıtta benzersiz tuz üretilmeli", h1 == h2)
+        assertTrue(AuthValidator.verifyPassword("test@kyk.edu.tr", "gizliSifre123", h1))
+        assertTrue(AuthValidator.verifyPassword("TEST@KYK.EDU.TR", "gizliSifre123", h2))
+        assertFalse(AuthValidator.verifyPassword("test@kyk.edu.tr", "yanlisSifre", h1))
     }
 }
