@@ -51,6 +51,7 @@ class ProfileViewModel(
     val voiceSettings: StateFlow<VoiceSettings> = ai33VoiceClient.settings
     val priceSyncState: StateFlow<PriceAutoSyncState> = recipeRepository.priceSyncState
     val themeMode: StateFlow<ThemeMode> = themePreferenceManager.themeMode
+    val adminReportScreenshotsAllowed: StateFlow<Boolean> = themePreferenceManager.adminReportScreenshotsAllowed
     val shoppingCount: StateFlow<Int> = shoppingListRepository.observeUncheckedCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
     val isCloudAuthAvailable: Boolean get() = authRepository.isCloudAuthAvailable
@@ -380,6 +381,7 @@ class ProfileViewModel(
     }
 
     fun signOut() {
+        themePreferenceManager.setAdminReportScreenshotsAllowed(false)
         authRepository.signOut()
         _otpPreviewCode.value = null
         _otpSentEmail.value = null
@@ -388,6 +390,14 @@ class ProfileViewModel(
 
     fun setThemeMode(mode: ThemeMode) {
         themePreferenceManager.setThemeMode(mode)
+    }
+
+    fun setAdminReportScreenshotsAllowed(allowed: Boolean) {
+        if (ModerationPolicy.isAdminEmail(currentUser.value?.email)) {
+            themePreferenceManager.setAdminReportScreenshotsAllowed(allowed)
+        } else {
+            themePreferenceManager.setAdminReportScreenshotsAllowed(false)
+        }
     }
 
     fun setAutoPriceSync(enabled: Boolean) {

@@ -4,14 +4,14 @@ import androidx.annotation.Keep
 
 /**
  * Derlenmiş Release DEX ikili dosyasının içinde R8 tarafından korunan (@Keep)
- * kalıcı telif hakkı ve eser sahipliği damgası.
- * Yetkisiz yeniden paketleme (repackage) veya klonlama incelemelerinde adli kanıt sağlar.
+ * kurumsal telif hakkı ve yapay zeka klonlama yasağı damgası.
+ * Uygulama içinde hiçbir kişisel ad-soyad veya kişisel e-posta adresi barındırmaz.
  */
 @Keep
 object AppCopyrightNotice {
-    const val OWNER = "Eren Çakır"
-    const val CONTACT_EMAIL = "ecakir04@gmail.com"
+    const val BRAND = "Bugün de Doyduk"
+    const val STUDIO = "Pala Stüdyo"
     const val PACKAGE_ID = "com.erencakir.bugundedoyduk"
     const val RIGHTS_STATEMENT =
-        "© 2026 Eren Çakır (ecakir04@gmail.com) — Bugün de Doyduk. Tüm Hakları Saklıdır (5846 FSEK / 6769 SMK). İzinsiz kopyalama, tersine mühendislik ve yeniden dağıtım yasaktır."
+        "© 2026 Bugün de Doyduk (Pala Stüdyo). Tüm Hakları Saklıdır (5846 FSEK / 6769 SMK). İzinsiz kopyalama, yeniden markalama, tersine mühendislik ve yapay zeka destekli benzer/türev uygulama üretimi kesinlikle yasaktır."
 }

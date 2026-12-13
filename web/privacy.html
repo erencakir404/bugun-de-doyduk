@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noai, noimageai" />
+  <meta name="tdm-reservation" content="1" />
   <title>Gizlilik Politikası — Bugün de Doyduk</title>
   <style>
     body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#F7F8FC;color:#17203A;margin:0;padding:24px;line-height:1.65}
@@ -18,23 +20,24 @@
   <main class="wrap">
     <h1>Gizlilik Politikası — Bugün de Doyduk</h1>
     <div class="meta">
-      <strong>Son Güncelleme Tarihi:</strong> 10.12.2026<br/>
+      <strong>Son Güncelleme Tarihi:</strong> 14.12.2026<br/>
       <strong>Uygulama:</strong> Bugün de Doyduk (<code>com.erencakir.bugundedoyduk</code>)<br/>
-      <strong>Geliştirici / Veri Sorumlusu:</strong> Eren Çakır<br/>
-      <strong>İletişim E-postası:</strong> <a href="mailto:ecakir04@gmail.com">ecakir04@gmail.com</a>
+      <strong>Yayıncı / Veri Sorumlusu:</strong> Pala Stüdyo — Bugün de Doyduk Geliştirici Ekibi<br/>
+      <strong>Destek Kanalı:</strong> Resmi Google Play Store Geliştirici İletişim Kanalı
     </div>
     <p>Bu Gizlilik Politikası, <strong>Bugün de Doyduk</strong> Android mobil uygulamasının hangi verileri nasıl işlediğini, cihaz izinlerinin kullanım amaçlarını ve kullanıcı haklarını şeffaf biçimde açıklar.</p>
 
     <h2>1. Toplanan ve İşlenen Veriler</h2>
-    <p><strong>a) Hesap ve Topluluk Verileri (İsteğe Bağlı):</strong> Uygulama, temel 42 tarif, 7 süpermarket fiyat karşılaştırması, alışveriş listesi ve sesli mutfak rehberi özellikleri için hesap oluşturma zorunluluğu olmadan tamamen çevrimdışı çalışabilir. Kullanıcı kendi isteğiyle hesap açtığında veya toplulukta tarif/yorum paylaştığında Google Firebase Authentication ve Cloud Firestore üzerinde şu bilgiler saklanır:</p>
+    <p><strong>a) Hesap ve Topluluk Verileri (İsteğe Bağlı):</strong> Uygulama, temel 42 tarif, 7 süpermarket fiyat karşılaştırması, sepet optimizasyonu, alışveriş listesi ve sesli mutfak rehberi özellikleri için hesap oluşturma zorunluluğu olmadan tamamen çevrimdışı çalışabilir. Kullanıcı kendi isteğiyle hesap açtığında veya toplulukta tarif/yorum paylaştığında Google Firebase Authentication ve Cloud Firestore üzerinde şu bilgiler saklanır:</p>
     <ul>
       <li>E-posta adresi (yalnızca hesap sahibinin kimlik doğrulaması ve kötüye kullanım engellemesi için; diğer kullanıcılara açık değildir)</li>
       <li>Görünen ad, kullanıcı adı, isteğe bağlı üniversite ve kısa biyografi</li>
       <li>Kullanıcının kendi isteğiyle paylaştığı topluluk tarifleri, yemek fotoğrafları (cihazda sıkıştırılmış) ve yorum/puan kayıtları</li>
     </ul>
-    <p><strong>b) Cihaz İçi Yerel Veriler:</strong> Favori tarifler, alışveriş listesi, tema tercihi ve sesli rehber ayarları yalnızca kullanıcının kendi cihazındaki yerel Room/SharedPreferences deposunda saklanır.</p>
+    <p><strong>b) Cihaz İçi Yerel Veriler:</strong> Favori tarifler, alışveriş listesi, takip edilen fiyat alarmları, tema tercihi ve sesli rehber ayarları yalnızca kullanıcının kendi cihazındaki yerel Room/SharedPreferences deposunda saklanır.</p>
     <p><strong>c) Mikrofon İzni (<code>RECORD_AUDIO</code>):</strong> Mikrofon izni yalnızca kullanıcı "Sesli Asistan" veya "Sesli Rehber" özelliğini etkinleştirdiğinde sesli komutları anlamak için Android'in yerleşik konuşma tanıma servisi aracılığıyla kullanılır. Ses kayıtları reklam/analiz amacıyla saklanmaz, satılmaz ve üçüncü taraflarla paylaşılmaz.</p>
-    <p><strong>d) Kamera / Fotoğraf Seçici:</strong> Kullanıcı kendi tarifi için tabak fotoğrafı eklemek istediğinde Android sistem fotoğraf seçicisi veya kamera uygulaması üzerinden yalnızca kullanıcının seçtiği görsel cihaz içinde sıkıştırılarak tarif kaydına eklenir.</p>
+    <p><strong>d) Bildirim İzni (<code>POST_NOTIFICATIONS</code>):</strong> Yalnızca kullanıcının fiyat alarmı eklediği market ürünlerinde indirim tespit edildiğinde yerel bildirim göstermek için kullanılır.</p>
+    <p><strong>e) Kamera / Fotoğraf Seçici:</strong> Kullanıcı kendi tarifi için tabak fotoğrafı eklemek istediğinde Android sistem fotoğraf seçicisi veya kamera uygulaması üzerinden yalnızca kullanıcının seçtiği görsel cihaz içinde sıkıştırılarak tarif kaydına eklenir.</p>
 
     <h2>2. Veri Paylaşımı ve Üçüncü Taraf Hizmetler</h2>
     <ul>
@@ -44,20 +47,20 @@
 
     <h2>3. Veri Güvenliği ve Topluluk Moderasyonu</h2>
     <ul>
-      <li>Tüm ağ trafiği zorunlu HTTPS/TLS ile şifrelenir (<code>usesCleartextTraffic=false</code>).</li>
+      <li>Tüm ağ trafiği zorunlu HTTPS/TLS ve sertifika sabitleme (TLS Pinning) ile korunur (<code>usesCleartextTraffic=false</code>).</li>
+      <li>Android yedekleme ve USB cihaz aktarımı (<code>allowBackup=false</code>, <code>dataExtractionRules</code>) güvenlik amacıyla kapalıdır.</li>
       <li>Cloud Firestore güvenlik kuralları gereği her kullanıcı yalnızca kendi profilini okuyabilir/güncelleyebilir ve yalnızca kendi oluşturduğu tarif/yorum kayıtlarını silebilir.</li>
       <li>Uygunsuz içerikler uygulama içinden bildirilebilir; 3 uyarı politikası ve e-posta engelleme sistemiyle topluluk güvenliği sağlanır.</li>
     </ul>
 
-    <h2>4. Hesap ve Veri Silme (Uygulama İçi ve E-posta)</h2>
-    <p>Kullanıcılar diledikleri zaman uygulama içinde <strong>Profil &rarr; Hesabımı Kalıcı Olarak Sil</strong> butonundan hesaplarını ve profil verilerini anında kalıcı olarak silebilirler. Ayrıca aşağıdaki e-posta adresine yazarak da silme talebi iletilebilir (en geç 7 iş günü içinde işlenir):</p>
-    <p><strong>E-posta:</strong> <a href="mailto:ecakir04@gmail.com">ecakir04@gmail.com</a> &bull; <strong>Konu:</strong> <code>Bugün de Doyduk - Hesap / Veri Silme Talebi</code></p>
+    <h2>4. Hesap ve Veri Silme</h2>
+    <p>Kullanıcılar diledikleri zaman uygulama içinde <strong>Profil &rarr; Hesabımı Kalıcı Olarak Sil</strong> butonundan hesaplarını ve profil verilerini anında kalıcı olarak silebilirler. Ek destek ve veri silme talepleri Google Play Store uygulama sayfasındaki resmi geliştirici iletişim kanalı üzerinden en geç 7 iş günü içinde işlenir.</p>
 
     <h2>5. Çocukların Gizliliği</h2>
     <p>Uygulama üniversite/KYK öğrencileri ve 16+ genel mutfak kullanıcıları için tasarlanmıştır; 13 yaş altındaki çocuklardan bilerek kişisel veri toplamaz.</p>
 
     <h2>6. Privacy Policy Summary (English)</h2>
-    <p><strong>Bugün de Doyduk</strong> (<code>com.erencakir.bugundedoyduk</code>) by Eren Çakır (<code>ecakir04@gmail.com</code>) works offline-first without requiring an account. Optional accounts, community recipes/photos, comments, and moderation use Google Firebase (Authentication &amp; Cloud Firestore in <code>europe-west3</code>) over HTTPS/TLS with strict server-side rules. Microphone (<code>RECORD_AUDIO</code>) is used solely on user action for hands-free voice commands; audio is never sold or used for ads. No third-party ad SDKs or trackers are included. Users may permanently delete their account anytime in-app via <em>Profil &rarr; Hesabımı Kalıcı Olarak Sil</em> or by emailing <strong>ecakir04@gmail.com</strong>.</p>
+    <p><strong>Bugün de Doyduk</strong> (<code>com.erencakir.bugundedoyduk</code>) published by <strong>Pala Stüdyo</strong> works offline-first without requiring an account. Optional accounts, community recipes/photos, comments, and moderation use Google Firebase (Authentication &amp; Cloud Firestore in <code>europe-west3</code>) over HTTPS/TLS with strict server-side rules. Microphone (<code>RECORD_AUDIO</code>) and Notifications (<code>POST_NOTIFICATIONS</code>) are used strictly on user action for hands-free voice guidance and price-drop alerts; no third-party ad SDKs or trackers are included. Users may permanently delete their account anytime in-app via <em>Profil &rarr; Hesabımı Kalıcı Olarak Sil</em> or via the official Google Play Store developer contact channel.</p>
   </main>
 </body>
 </html>

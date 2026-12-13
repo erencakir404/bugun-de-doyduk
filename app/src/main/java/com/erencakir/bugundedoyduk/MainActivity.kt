@@ -52,11 +52,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
 import com.erencakir.bugundedoyduk.domain.IntegrityReport
+import com.erencakir.bugundedoyduk.domain.ModerationPolicy
 import com.erencakir.bugundedoyduk.ui.navigation.BugundeDoydukRoot
 import com.erencakir.bugundedoyduk.ui.theme.BugundeDoydukTheme
 import com.erencakir.bugundedoyduk.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlin.system.exitProcess
 
 class MainActivity : ComponentActivity() {
     private var integrityReport by mutableStateOf<IntegrityReport?>(null)
@@ -80,6 +82,10 @@ class MainActivity : ComponentActivity() {
         if (lockedAtBoot) {
             enforceHardFreeze()
             setContent {
+                LaunchedEffect(Unit) {
+                    delay(2_200L)
+                    terminateTamperedProcess()
+                }
                 BugundeDoydukTheme(darkTheme = true) {
                     BackHandler(enabled = true) { /* Geri tuşu tamamen kilitli */ }
                     TamperLockScreen(
@@ -101,10 +107,20 @@ class MainActivity : ComponentActivity() {
             return
         }
 
+        // Varsayılan Release Ekran Koruması (Anti-AI-Klonlama & Ekran Görüntüsü Engeli)
+        if (!BuildConfig.DEBUG) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+
         val appContainer = app.container
 
         setContent {
             val themeMode by appContainer.themePreferenceManager.themeMode.collectAsStateWithLifecycle()
+            val currentUser by appContainer.authRepository.currentUser.collectAsStateWithLifecycle()
+            val allowAdminScreenshots by appContainer.themePreferenceManager.adminReportScreenshotsAllowed.collectAsStateWithLifecycle()
+            val isAuthorizedAdmin = ModerationPolicy.isAdminEmail(currentUser?.email)
+            val shouldBlockScreenshots = !BuildConfig.DEBUG && !(isAuthorizedAdmin && allowAdminScreenshots)
+
             val systemDark = isSystemInDarkTheme()
             val useDarkTheme = when (themeMode) {
                 ThemeMode.LIGHT -> false
@@ -117,18 +133,25 @@ class MainActivity : ComponentActivity() {
                     val controller = WindowCompat.getInsetsController(window, view)
                     controller.isAppearanceLightStatusBars = !useDarkTheme
                     controller.isAppearanceLightNavigationBars = !useDarkTheme
+                    if (shouldBlockScreenshots) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
                 }
             }
 
-            // Sürekli çalışma zamanı bekçisi (Watchdog): oturum sırasında debugger/ptrace/Frida bağlanırsa anında dondurur
+            // Sürekli çalışma zamanı bekçisi (Watchdog): oturum sırasında debugger/ptrace/Frida bağlanırsa anında dondurur ve sonlandırır
             LaunchedEffect(Unit) {
                 if (!BuildConfig.DEBUG) {
                     while (true) {
-                        delay(8_000L)
+                        delay(5_000L)
                         val liveReport = AppIntegrityGuard.evaluateInstall(this@MainActivity, forceRecheck = true)
                         if (!liveReport.isAuthentic) {
                             integrityReport = liveReport
                             enforceHardFreeze()
+                            delay(1_800L)
+                            terminateTamperedProcess()
                             break
                         }
                     }
@@ -169,6 +192,7 @@ class MainActivity : ComponentActivity() {
         runCatching { WorkManager.getInstance(applicationContext).cancelAllWork() }
         finishAndRemoveTask()
         Process.killProcess(Process.myPid())
+        exitProcess(0)
     }
 
     override fun onResume() {

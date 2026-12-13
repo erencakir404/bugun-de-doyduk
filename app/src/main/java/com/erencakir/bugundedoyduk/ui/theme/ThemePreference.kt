@@ -19,6 +19,11 @@ class ThemePreferenceManager(context: Context) {
     private val _themeMode = MutableStateFlow(loadMode())
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    // Varsayılan olarak KAPALI: Release sürümünde FLAG_SECURE tüm harici kullanıcılar için aktiftir.
+    // Yalnızca doğrulanmış yönetici oturumunda geçici olarak (bellekte) rapor ekran görüntüsü açılabilir.
+    private val _adminReportScreenshotsAllowed = MutableStateFlow(false)
+    val adminReportScreenshotsAllowed: StateFlow<Boolean> = _adminReportScreenshotsAllowed.asStateFlow()
+
     private fun loadMode(): ThemeMode {
         val raw = prefs.getString(KEY_THEME_MODE, ThemeMode.LIGHT.name)
         return runCatching { ThemeMode.valueOf(raw ?: ThemeMode.LIGHT.name) }
@@ -28,6 +33,10 @@ class ThemePreferenceManager(context: Context) {
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
         _themeMode.value = mode
+    }
+
+    fun setAdminReportScreenshotsAllowed(allowed: Boolean) {
+        _adminReportScreenshotsAllowed.value = allowed
     }
 
     companion object {

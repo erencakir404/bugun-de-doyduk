@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   veya yetkisiz anahtarla yeniden imzalanmış APK'ları tespit eder.
  * - MainActivity açılışında tam kilit (Kill-Switch) uygular ve bulut erişimini keser.
  * - İhlal tespit edildiğinde kişisel veri TOPLAMADAN (sıfır PII) teknik ihbarı Firestore
- *   `security_alerts` koleksiyonuna gönderir; yalnızca geliştirici (`ecakir04@gmail.com`) okuyabilir.
+ *   `security_alerts` koleksiyonuna gönderir; yalnızca yetkili yönetici hesabı okuyabilir.
  */
 object AppIntegrityGuard {
     private const val TAG = "AppIntegrity"

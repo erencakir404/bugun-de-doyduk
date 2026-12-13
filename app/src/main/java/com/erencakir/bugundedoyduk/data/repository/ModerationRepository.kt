@@ -194,7 +194,7 @@ class ModerationRepository(context: Context) {
         }.getOrNull()
     }
 
-    // ==================== ADMIN (ecakir04@gmail.com) ====================
+    // ==================== YETKİLİ YÖNETİCİ PANELİ ====================
 
     suspend fun fetchOpenReports(): List<ContentReport> = withContext(Dispatchers.IO) {
         if (!isCloudReady) return@withContext emptyList()

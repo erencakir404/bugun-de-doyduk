@@ -123,9 +123,9 @@ fun ProfileScreen(
 ) {
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val developerEmail = stringResource(R.string.developer_email)
     val privacyPolicyUrl = stringResource(R.string.privacy_policy_url)
     val termsCopyrightUrl = stringResource(R.string.terms_copyright_url)
+    val adminScreenshotsAllowed by viewModel.adminReportScreenshotsAllowed.collectAsStateWithLifecycle()
     val voiceSettings by viewModel.voiceSettings.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val shoppingCount by viewModel.shoppingCount.collectAsStateWithLifecycle()
@@ -605,7 +605,7 @@ fun ProfileScreen(
                 stringResource(R.string.dorm_rule_disclaimer)
         )
 
-        // Geliştirici İletişim & Gizlilik Politikası (Google Play Store uyumlu)
+        // Uygulama, Hukuki Destek & Telif Politikası (kişisel ad-soyad / e-posta içermez)
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -627,7 +627,7 @@ fun ProfileScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Email,
+                            imageVector = Icons.Rounded.Shield,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(20.dp)
@@ -635,19 +635,19 @@ fun ProfileScreen(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Geliştirici & Destek",
+                            text = "Uygulama, Gizlilik & Telif",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Eren Çakır • v${BuildConfig.VERSION_NAME} (${BuildConfig.APP_LAST_UPDATE_DATE})",
+                            text = "Bugün de Doyduk • Pala Stüdyo • v${BuildConfig.VERSION_NAME} (${BuildConfig.APP_LAST_UPDATE_DATE})",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
                 Text(
-                    text = "Görüş, destek, gizlilik, telif ihlali ve hesap/veri silme talepleri için resmi e-posta: $developerEmail",
+                    text = "Gizlilik, telif ihlali, destek ve hesap/veri silme talepleri için resmi politikalarımız ve Google Play geliştirici destek kanalı geçerlidir.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -663,28 +663,13 @@ fun ProfileScreen(
                     OutlinedButton(
                         onClick = {
                             runCatching {
-                                val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                                    data = Uri.parse("mailto:$developerEmail")
-                                    putExtra(Intent.EXTRA_SUBJECT, "Bugün de Doyduk Destek / İhlal Bildirimi")
-                                }
-                                context.startActivity(mailIntent)
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("E-posta", maxLines = 1)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            runCatching {
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(privacyPolicyUrl)))
                             }
                         },
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Gizlilik", maxLines = 1)
+                        Text("Gizlilik Politikası", maxLines = 1)
                     }
                     OutlinedButton(
                         onClick = {
@@ -695,7 +680,7 @@ fun ProfileScreen(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Telif", maxLines = 1)
+                        Text("Telif & Haklar", maxLines = 1)
                     }
                 }
             }
@@ -748,7 +733,7 @@ fun ProfileScreen(
             }
         }
 
-        // Sadece Geliştirici (ecakir04@gmail.com) İçin Moderasyon & E-posta Engelleme Paneli
+        // Yalnızca Doğrulanmış Yönetici Oturumu İçin Moderasyon & Güvenlik Paneli
         if (ModerationPolicy.isAdminEmail(currentUser?.email)) {
             Surface(
                 shape = RoundedCornerShape(22.dp),
@@ -766,12 +751,12 @@ fun ProfileScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Moderasyon & E-posta Engelleme",
+                                text = "Moderasyon & Güvenlik Paneli",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Yalnızca geliştirici hesabı (${ModerationPolicy.ADMIN_EMAIL})",
+                                text = "Yetkili yönetici oturumu doğrulandı (SHA-256)",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -781,6 +766,41 @@ fun ProfileScreen(
                             enabled = !moderationBusy
                         ) {
                             Icon(Icons.Rounded.Refresh, contentDescription = "Yenile")
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Rapor İçin Ekran Görüntüsü İzni",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (adminScreenshotsAllowed) {
+                                        "Geçici olarak açık (oturum kapanınca otomatik kilitlenir)"
+                                    } else {
+                                        "FLAG_SECURE aktif: ekran görüntüsü ve kayıt kilitli"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = adminScreenshotsAllowed,
+                                onCheckedChange = viewModel::setAdminReportScreenshotsAllowed
+                            )
                         }
                     }
 
@@ -1315,7 +1335,7 @@ private fun EmailAuthCard(
                         value = displayName,
                         onValueChange = { displayName = it },
                         label = { Text("Ad Soyad / Görünen Ad") },
-                        placeholder = { Text("Örn. Eren Çakır") },
+                        placeholder = { Text("Örn. Deniz Kaya") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         colors = fieldColors,
@@ -1365,7 +1385,7 @@ private fun EmailAuthCard(
                         value = displayName,
                         onValueChange = { displayName = it },
                         label = { Text("Ad Soyad (yeni hesapsa)") },
-                        placeholder = { Text("Örn. Eren Çakır") },
+                        placeholder = { Text("Örn. Deniz Kaya") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         colors = fieldColors,

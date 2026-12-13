@@ -1,21 +1,20 @@
 ALL RIGHTS RESERVED — PROPRIETARY LICENSE (ACADEMIC REVIEW ONLY)
 
-Copyright (c) 2026 Bugün de Doyduk (Eren Çakır — ecakir04@gmail.com).
+Copyright (c) 2026 Bugün de Doyduk (Pala Stüdyo).
 All Rights Reserved.
 
 1. Scope of Permitted Viewing (Academic Evaluation Only)
 This repository is made publicly visible solely for academic course
-evaluation, commit-history verification, and educational inspection by the
-course instructor.
+evaluation, commit-history verification, and educational inspection.
 
-2. Prohibited Uses
+2. Prohibited Uses (Strict Anti-Cloning & Anti-AI-Derivation)
 Without prior written permission from the copyright holder, you may NOT:
   - Copy, clone, fork for redistribution, rebrand, repackage, or publish
-    this application or any derivative work (in whole or in part);
-  - Use any source code, architecture, UI layout, encrypted datasets
-    (recipes.enc, prices.enc), assets, or screenshots to train, prompt, or
-    generate a competing or look-alike application via AI tools or manual
-    re-implementation;
+    this application or any similar/modified derivative work (in whole or in part);
+  - Feed any source code, architecture, UI layout, encrypted datasets
+    (recipes.enc, prices.enc), assets, or screenshots into any AI model
+    or code-generation tool to recreate an identical, rebranded, or
+    modified derivative application (TDM-Reservation: 1, EU DSM Art. 4);
   - Reverse engineer, decompile, bypass integrity checks, or extract
     bundled datasets from distributed APK/AAB packages.
 
@@ -25,7 +24,8 @@ Industrial Property Law No. 6769 (SMK), and applicable international
 copyright treaties.
 
 4. Cryptographic Provenance
+Brand / Publisher: Bugün de Doyduk (Pala Stüdyo)
 Package ID: com.erencakir.bugundedoyduk
 Official Signing SHA-256 Prefix: 8af246ee57a8da80...
 Official Google Play App Signing Prefix: 2f3c9bce9f9aea89...
-Contact: ecakir04@gmail.com
+Support / Legal Channel: Official Google Play Store Developer Listing

@@ -2,9 +2,11 @@ package com.erencakir.bugundedoyduk.domain
 
 /**
  * Topluluk güvenliği, şikayet/uyarı politikası ve kalıcı e-posta engelleme kuralları (saf Kotlin).
+ * Yönetici kimliği APK içinde düz metin yerine yalnızca SHA-256 özetiyle doğrulanır.
  */
 object ModerationPolicy {
-    const val ADMIN_EMAIL = "ecakir04@gmail.com"
+    private const val ADMIN_EMAIL_SHA256 =
+        "8aa98bd3177e4be603fe0e3f273a157d8016260b886dabbba39c36852fd4cf4c"
     const val MAX_WARNINGS_BEFORE_BAN = 3
 
     val REPORT_REASONS: List<String> = listOf(
@@ -16,14 +18,16 @@ object ModerationPolicy {
 
     fun normalizeEmailKey(email: String): String = email.trim().lowercase()
 
-    fun isAdminEmail(email: String?): Boolean =
-        !email.isNullOrBlank() && normalizeEmailKey(email) == ADMIN_EMAIL
+    fun isAdminEmail(email: String?): Boolean {
+        if (email.isNullOrBlank()) return false
+        return AppIntegrityPolicy.sha256Hex(normalizeEmailKey(email)) == ADMIN_EMAIL_SHA256
+    }
 
     fun shouldAutoBan(warningCount: Int): Boolean = warningCount >= MAX_WARNINGS_BEFORE_BAN
 
     fun formatBanMessage(reason: String?): String {
         val detail = reason?.trim()?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
-        return "Bu e-posta adresi topluluk kuralları ihlali nedeniyle kalıcı olarak engellendi$detail. İtiraz: $ADMIN_EMAIL"
+        return "Bu e-posta adresi topluluk kuralları ihlali nedeniyle kalıcı olarak engellendi$detail. İtiraz için resmi Google Play geliştirici iletişim kanalını kullanın."
     }
 
     fun formatWarningBanner(warningCount: Int, lastReason: String): String {
