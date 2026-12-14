@@ -20,20 +20,14 @@ val keystoreProps = Properties().apply {
         keystorePropsFile.inputStream().use { load(it) }
     }
 }
-val ai33PropsFile = rootProject.file("ai33.properties")
-val ai33Props = Properties().apply {
-    if (ai33PropsFile.exists()) {
-        ai33PropsFile.reader(Charsets.UTF_8).use { load(it) }
-    }
-}
 fun escapeBuildConfig(raw: String): String =
     "\"" + raw.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-val defaultAi33BaseUrl = ai33Props.getProperty("AI33_BASE_URL", "https://api.ai33.pro").trim()
-val defaultAi33ApiKey = ai33Props.getProperty("AI33_API_KEY", "").trim()
-val defaultAi33VoiceId = ai33Props.getProperty("AI33_VOICE_ID", "").trim()
-val defaultAi33VoiceName = ai33Props.getProperty("AI33_VOICE_NAME", "").trim()
-val defaultAi33Speed = ai33Props.getProperty("AI33_SPEED", "1.00").trim()
-val defaultAi33UseRemote = ai33Props.getProperty("AI33_USE_REMOTE", "false").trim().equals("true", ignoreCase = true)
+// AI33 API anahtarı ASLA uygulamaya derlenmez: anahtar yalnızca Cloud Functions secret'ındadır.
+// Uzak sesli rehber, gradle.properties / -P ile kapatılabilir: -Pai33ProxyEnabled=false
+val ai33ProxyEnabled = (findProperty("ai33ProxyEnabled") as String?)?.toBoolean() ?: true
+if (rootProject.file("ai33.properties").exists()) {
+    logger.warn("UYARI: ai33.properties bulundu ama artık kullanılmıyor. AI33 anahtarını bu dosyadan silin; anahtar yalnızca 'firebase functions:secrets:set AI33_API_KEY' ile sunucuda tutulmalı.")
+}
 val appLastUpdateDate: String = LocalDate.now(ZoneId.of("Europe/Istanbul"))
     .format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
 val hasReleaseSigning = keystorePropsFile.exists() &&
@@ -53,12 +47,7 @@ android {
         versionCode = 15
         versionName = "0.15.0"
 
-        buildConfigField("String", "DEFAULT_AI33_BASE_URL", escapeBuildConfig(defaultAi33BaseUrl))
-        buildConfigField("String", "DEFAULT_AI33_API_KEY", escapeBuildConfig(defaultAi33ApiKey))
-        buildConfigField("String", "DEFAULT_AI33_VOICE_ID", escapeBuildConfig(defaultAi33VoiceId))
-        buildConfigField("String", "DEFAULT_AI33_VOICE_NAME", escapeBuildConfig(defaultAi33VoiceName))
-        buildConfigField("String", "DEFAULT_AI33_SPEED", escapeBuildConfig(defaultAi33Speed))
-        buildConfigField("boolean", "DEFAULT_AI33_USE_REMOTE", defaultAi33UseRemote.toString())
+        buildConfigField("boolean", "AI33_PROXY_ENABLED", ai33ProxyEnabled.toString())
         buildConfigField("String", "APP_LAST_UPDATE_DATE", escapeBuildConfig(appLastUpdateDate))
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -128,6 +117,9 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    implementation(libs.firebase.functions)
+    implementation(libs.firebase.appcheck.playintegrity)
+    debugImplementation(libs.firebase.appcheck.debug)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)

@@ -70,6 +70,10 @@ object AuthValidator {
      * Sabit zamanlı (`MessageDigest.isEqual`) parola doğrulama; hem yeni PBKDF2 v2 hem
      * önceki v1 SHA-256 karmalarıyla geriye dönük uyumludur.
      */
+    /** Eski v1 SHA-256 karması mı? Başarılı girişte PBKDF2'ye yükseltilmeli. */
+    fun needsRehash(storedHash: String): Boolean =
+        storedHash.isNotBlank() && !storedHash.startsWith("$PBKDF2_PREFIX\$")
+
     fun verifyPassword(email: String, password: String, storedHash: String): Boolean {
         if (storedHash.isBlank()) return false
         val normalized = normalizeEmail(email)

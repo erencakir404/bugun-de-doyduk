@@ -23,6 +23,13 @@ object ModerationPolicy {
         return AppIntegrityPolicy.sha256Hex(normalizeEmailKey(email)) == ADMIN_EMAIL_SHA256
     }
 
+    /**
+     * Yönetici yetkisi yalnızca Firebase'de oturum açmış ve e-postası doğrulanmış bulut hesabına verilir.
+     * Yerel (cihaz içi) hesaplar, e-posta yönetici adresiyle aynı olsa bile yönetici sayılmaz.
+     */
+    fun isAdminSession(email: String?, isCloudBacked: Boolean, isEmailVerified: Boolean): Boolean =
+        isCloudBacked && isEmailVerified && isAdminEmail(email)
+
     fun shouldAutoBan(warningCount: Int): Boolean = warningCount >= MAX_WARNINGS_BEFORE_BAN
 
     fun formatBanMessage(reason: String?): String {

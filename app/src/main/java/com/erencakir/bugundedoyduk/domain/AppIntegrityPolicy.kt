@@ -44,11 +44,11 @@ object AppIntegrityPolicy {
     const val PLAY_STORE_INSTALLER = "com.android.vending"
 
     private val FRIDA_THREAD_TOKENS = setOf(
-        "gmain",
+        // "gmain" / "gdbus" bazı ROM'larda meşru GLib iş parçacıklarıdır; yanlış pozitifle
+        // gerçek kullanıcıyı kilitlememek için yalnızca Frida'ya özgü adlar sayılır.
         "gum-js-loop",
         "pool-frida",
-        "frida-agent",
-        "gdbus"
+        "frida-agent"
     )
 
     fun sha256Hex(text: String): String =
@@ -76,7 +76,7 @@ object AppIntegrityPolicy {
     fun hasFridaThreadName(threadNames: Collection<String>): Boolean =
         threadNames.any { raw ->
             val lower = raw.trim().lowercase()
-            FRIDA_THREAD_TOKENS.any { token -> lower == token || lower.contains("frida") || lower.contains("gum-js") }
+            FRIDA_THREAD_TOKENS.any { token -> lower == token } || lower.contains("frida") || lower.contains("gum-js")
         }
 
     fun evaluate(

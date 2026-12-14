@@ -2,6 +2,7 @@ package com.erencakir.bugundedoyduk.data.auth
 
 import android.content.Context
 import android.util.Log
+import com.erencakir.bugundedoyduk.BuildConfig
 import com.erencakir.bugundedoyduk.data.local.UserAccountDao
 import com.erencakir.bugundedoyduk.data.local.UserAccountEntity
 import com.erencakir.bugundedoyduk.data.local.toDomain
@@ -294,6 +295,9 @@ class AuthRepository(
         if (!AuthValidator.verifyPassword(email, password, existing.passwordHash)) {
             return@withContext AuthResult.Error("Şifre hatalı. Tekrar deneyin.")
         }
+        if (AuthValidator.needsRehash(existing.passwordHash)) {
+            userAccountDao.upsert(existing.copy(passwordHash = AuthValidator.hashPassword(email, password)))
+        }
         saveActiveUid(existing.uid)
         val profile = existing.toDomain(isCloudBacked = false)
         _currentUser.value = profile
@@ -301,6 +305,13 @@ class AuthRepository(
     }
 
     suspend fun requestEmailOtp(emailRaw: String): OtpRequestResult = withContext(Dispatchers.IO) {
+        // Kod e-postaya gönderilmediği için yerel OTP yalnızca debug derlemede açık;
+        // release'te ekranda gösterilen kod herhangi bir e-postanın "doğrulanmasına" izin veriyordu.
+        if (!BuildConfig.DEBUG) {
+            return@withContext OtpRequestResult.Error(
+                "Kodla giriş şu an kapalı. Lütfen e-posta ve şifrenle giriş yap veya kayıt ol."
+            )
+        }
         AuthValidator.validateEmail(emailRaw)?.let { return@withContext OtpRequestResult.Error(it) }
         val email = AuthValidator.normalizeEmail(emailRaw)
         val code = AuthValidator.generateSixDigitCode()
@@ -330,6 +341,9 @@ class AuthRepository(
         codeInput: String,
         displayNameIfNew: String = ""
     ): AuthResult = withContext(Dispatchers.IO) {
+        if (!BuildConfig.DEBUG) {
+            return@withContext AuthResult.Error("Kodla giriş şu an kapalı.")
+        }
         AuthValidator.validateEmail(emailRaw)?.let { return@withContext AuthResult.Error(it) }
         val email = AuthValidator.normalizeEmail(emailRaw)
         val trimmedCode = codeInput.trim()

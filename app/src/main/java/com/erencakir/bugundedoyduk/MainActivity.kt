@@ -120,7 +120,9 @@ class MainActivity : ComponentActivity() {
             val themeMode by appContainer.themePreferenceManager.themeMode.collectAsStateWithLifecycle()
             val currentUser by appContainer.authRepository.currentUser.collectAsStateWithLifecycle()
             val allowAdminScreenshots by appContainer.themePreferenceManager.adminReportScreenshotsAllowed.collectAsStateWithLifecycle()
-            val isAuthorizedAdmin = ModerationPolicy.isAdminEmail(currentUser?.email)
+            val isAuthorizedAdmin = currentUser?.let {
+                ModerationPolicy.isAdminSession(it.email, it.isCloudBacked, it.isEmailVerified)
+            } ?: false
             val shouldBlockScreenshots = !BuildConfig.DEBUG && !(isAuthorizedAdmin && allowAdminScreenshots)
 
             val systemDark = isSystemInDarkTheme()
@@ -265,7 +267,7 @@ private fun TamperLockScreen(
                     color = MaterialTheme.colorScheme.errorContainer
                 ) {
                     Text(
-                        text = "İhlal Kodu: ${report.status.name} • Paket: ${report.reportedPackage}\n© 2026 Bugün de Doyduk — Tüm Hakları Saklıdır (5846 FSEK / 6769 SMK)",
+                        text = "Güvenlik doğrulaması başarısız.\n© 2026 Bugün de Doyduk — Tüm Hakları Saklıdır (5846 FSEK / 6769 SMK)",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         textAlign = TextAlign.Center,

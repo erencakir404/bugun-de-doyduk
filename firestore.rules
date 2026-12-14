@@ -5,6 +5,7 @@ service cloud.firestore {
     function isAdmin() {
       return request.auth != null
         && 'email' in request.auth.token
+        && request.auth.token.email_verified == true
         && request.auth.token.email.lower() == 'ecakir04@gmail.com';
     }
 
@@ -29,6 +30,12 @@ service cloud.firestore {
         && data.bio is string && data.bio.size() <= 200
         && data.avatarColorIndex is int && data.avatarColorIndex >= 0 && data.avatarColorIndex <= 10
         && data.createdAt is int;
+    }
+
+    // Profil e-postası, oturum açan hesabın gerçek (token) e-postasıyla aynı olmalı
+    function emailMatchesToken(data) {
+      return 'email' in request.auth.token
+        && data.email.lower() == request.auth.token.email.lower();
     }
 
     function isValidRecipeDoc(data, uid) {
@@ -102,13 +109,16 @@ service cloud.firestore {
       allow create, update: if request.auth != null
         && request.auth.uid == uid
         && isNotBanned()
-        && isValidUserDoc(request.resource.data);
+        && isValidUserDoc(request.resource.data)
+        && emailMatchesToken(request.resource.data);
       allow delete: if (request.auth != null && request.auth.uid == uid) || isAdmin();
     }
 
     // Topluluk tarifleri: herkes okuyabilir; engelli hesap paylaşamaz; sahibi veya admin silebilir
     match /recipes/{recipeId} {
-      allow read: if true;
+      // Tekil okuma açık; toplu listeleme sayfa başına en fazla 50 belge (toplu kazıma yavaşlatıcı)
+      allow get: if true;
+      allow list: if request.query.limit <= 50 || isAdmin();
       allow create: if isNotBanned()
         && isValidRecipeDoc(request.resource.data, request.auth.uid);
       allow update: if isNotBanned()
@@ -120,7 +130,8 @@ service cloud.firestore {
 
     // Tarif yorumları: herkes okuyabilir; engelli hesap yazamaz; sahibi veya admin silebilir
     match /recipe_comments/{commentId} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if request.query.limit <= 50 || isAdmin();
       allow create: if isNotBanned()
         && isValidCommentDoc(request.resource.data, request.auth.uid);
       allow update: if false;
@@ -158,6 +169,11 @@ service cloud.firestore {
       allow create: if isValidSecurityAlert(request.resource.data);
       allow read, delete: if isAdmin();
       allow update: if false;
+    }
+
+    // AI33 ses proxy kotası: yalnızca Cloud Function (Admin SDK) yazar/okur, istemciye tamamen kapalı
+    match /ai33_quota/{docId} {
+      allow read, write: if false;
     }
 
     // Tanımlanmamış tüm diğer koleksiyonlara erişim tamamen kapalı
