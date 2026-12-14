@@ -1,0 +1,12 @@
+{
+  "name": "bugun-de-doyduk-functions",
+  "description": "Sunucu-tarafı App Check korumalı TTS Proxy (API anahtarı yalnızca Google Secret Manager'da saklanır)",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.1.0"
+  }
+}

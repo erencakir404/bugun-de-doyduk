@@ -45,4 +45,26 @@ class NetworkSecurityPolicyUnitTest {
             // Expected DoS cap
         }
     }
+
+    @Test
+    fun `allows only HTTPS official voice hosts and blocks SSRF or oversized audio streams`() {
+        assertTrue(NetworkSecurityPolicy.isAllowedVoiceUrl("https://api.ai33.pro/v3/text-to-speech"))
+        assertTrue(NetworkSecurityPolicy.isAllowedVoiceUrl("https://cdn.ai33.pro/audio/abc.mp3"))
+        assertTrue(NetworkSecurityPolicy.isAllowedVoiceUrl("https://media-eu.ai33.pro/task/1.mp3"))
+        assertFalse(NetworkSecurityPolicy.isAllowedVoiceUrl("http://api.ai33.pro/v3/text-to-speech"))
+        assertFalse(NetworkSecurityPolicy.isAllowedVoiceUrl("https://attacker.evil.com/audio.mp3"))
+        assertFalse(NetworkSecurityPolicy.isAllowedVoiceUrl("https://127.0.0.1/v3/text-to-speech"))
+        assertFalse(NetworkSecurityPolicy.isAllowedVoiceUrl("https://leaked:key@api.ai33.pro/v3/voices"))
+
+        val out = java.io.ByteArrayOutputStream()
+        val copied = NetworkSecurityPolicy.copyBoundedBytes(ByteArrayInputStream(ByteArray(512) { 7 }), out, maxBytes = 1024)
+        assertEquals(512L, copied)
+
+        try {
+            NetworkSecurityPolicy.copyBoundedBytes(ByteArrayInputStream(ByteArray(2048)), java.io.ByteArrayOutputStream(), maxBytes = 1024)
+            fail("Oversized audio stream must throw SecurityException")
+        } catch (_: SecurityException) {
+            // Expected
+        }
+    }
 }

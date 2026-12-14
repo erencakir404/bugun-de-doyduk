@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
+import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -109,9 +110,12 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        // Varsayılan Release Ekran Koruması (Anti-AI-Klonlama & Ekran Görüntüsü Engeli)
+        // Varsayılan Release Ekran & USB UI-Ağacı Kazıma Koruması (Anti-AI-Klonlama & Anti-UIAutomator)
         if (!BuildConfig.DEBUG) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
+            }
         }
 
         val appContainer = app.container
@@ -137,8 +141,16 @@ class MainActivity : ComponentActivity() {
                     controller.isAppearanceLightNavigationBars = !useDarkTheme
                     if (shouldBlockScreenshots) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
+                            view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
+                        }
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_NO)
+                            view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_NO)
+                        }
                     }
                 }
             }
@@ -187,6 +199,9 @@ class MainActivity : ComponentActivity() {
 
     private fun enforceHardFreeze() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
+        }
         runCatching { WorkManager.getInstance(applicationContext).cancelAllWork() }
     }
 

@@ -703,8 +703,7 @@ fun ShareScreen(
                         )
                     }
 
-                    // 3-Column Metadata Row (Porsiyon / Ekipman / Seslendirmen)
-                    val portionsCount = draft.portionsText.toIntOrNull()?.coerceIn(1, 12) ?: 1
+                    // 2-Column Metadata Row (Ekipman / Seslendirmen)
                     val equipShort = when (draft.equipment) {
                         EquipmentType.PISIRMESIZ -> "Ekipmansız"
                         EquipmentType.KETTLE -> "Kettle"
@@ -716,60 +715,6 @@ fun ShareScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Porsiyon Stepper
-                        Column(
-                            modifier = Modifier.weight(1.1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Porsiyon",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(38.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "−",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .clickable { viewModel.onAdjustPortions(-1) }
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                    Text(
-                                        text = "$portionsCount kişi",
-                                        style = MaterialTheme.typography.labelMedium.tabular(),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "+",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .clickable { viewModel.onAdjustPortions(+1) }
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-
                         // Ekipman Cycling Pill
                         Column(
                             modifier = Modifier.weight(1f),

@@ -2,6 +2,7 @@ package com.erencakir.bugundedoyduk.domain
 
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.URI
 import java.nio.charset.StandardCharsets
 
@@ -14,10 +15,17 @@ import java.nio.charset.StandardCharsets
  * - Yerel MITM proxy (Burp Suite / Charles / Fiddler / HTTP Toolkit) uçlarını tespit eder.
  */
 object NetworkSecurityPolicy {
-    const val MAX_FEED_BYTES = 512 * 1024 // 512 KB DoS koruma sınırı
+    const val MAX_FEED_BYTES = 512 * 1024 // 512 KB JSON DoS koruma sınırı
+    const val MAX_AUDIO_BYTES = 15 * 1024 * 1024 // 15 MB ses akışı DoS koruma sınırı
 
     val ALLOWED_PRICE_HOSTS = setOf(
         "bugun-de-doyduk.web.app"
+    )
+
+    val ALLOWED_VOICE_EXACT_HOSTS = setOf(
+        "api.ai33.pro",
+        "cdn.ai33.pro",
+        "api.elevenlabs.io"
     )
 
     private val SUSPICIOUS_MITM_HOSTS = setOf(
@@ -39,6 +47,17 @@ object NetworkSecurityPolicy {
         if (host !in ALLOWED_PRICE_HOSTS) return false
         if (uri.port != -1 && uri.port != 443) return false
         return true
+    }
+
+    fun isAllowedVoiceUrl(url: String): Boolean {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty() || trimmed.length > 1024) return false
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return false
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (!uri.userInfo.isNullOrEmpty()) return false
+        val host = uri.host?.lowercase() ?: return false
+        if (uri.port != -1 && uri.port != 443) return false
+        return host in ALLOWED_VOICE_EXACT_HOSTS || host.endsWith(".ai33.pro")
     }
 
     fun isSuspiciousMitmProxy(proxyHost: String?, proxyPort: Int?): Boolean {
@@ -67,5 +86,24 @@ object NetworkSecurityPolicy {
             out.write(buffer, 0, read)
         }
         return out.toString(StandardCharsets.UTF_8.name())
+    }
+
+    fun copyBoundedBytes(
+        input: InputStream,
+        output: OutputStream,
+        maxBytes: Int = MAX_AUDIO_BYTES
+    ): Long {
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) {
+                throw SecurityException("İndirilen medya güvenlik boyut sınırını ($maxBytes bayt) aştı.")
+            }
+            output.write(buffer, 0, read)
+        }
+        return total
     }
 }

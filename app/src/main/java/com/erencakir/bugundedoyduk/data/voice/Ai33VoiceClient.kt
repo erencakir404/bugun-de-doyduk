@@ -2,6 +2,9 @@ package com.erencakir.bugundedoyduk.data.voice
 
 import android.content.Context
 import com.erencakir.bugundedoyduk.BuildConfig
+import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
+import com.erencakir.bugundedoyduk.domain.NetworkSecurityPolicy
+import com.erencakir.bugundedoyduk.domain.RuntimeSecretVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,9 +16,11 @@ import org.json.JSONObject
 import java.io.DataOutputStream
 import java.io.File
 import java.net.HttpURLConnection
+import java.net.Proxy
 import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
+import javax.net.ssl.HttpsURLConnection
 
 data class VoiceSettings(
     val baseUrl: String = DEFAULT_BASE_URL,
@@ -41,7 +46,6 @@ data class VoiceSettings(
         const val DEFAULT_MODEL_ID = "eleven_multilingual_v2"
         const val DEFAULT_SPEED = 1.00f
         val V3_PREFIXES = listOf(
-            "fishaudio_",
             "elevenlabs_",
             "minimax_",
             "clone_",
@@ -92,11 +96,49 @@ class Ai33VoiceClient(context: Context) {
     private val _settings = MutableStateFlow(loadSettings())
     val settings: StateFlow<VoiceSettings> = _settings.asStateFlow()
 
+    private fun resolveVaultSecret(hexVault: String): String {
+        if (hexVault.isBlank()) return ""
+        if (!AppIntegrityGuard.isAuthenticInstall(appContext)) return ""
+        val certs = AppIntegrityGuard.getRuntimeVaultCerts(appContext)
+        return runCatching {
+            RuntimeSecretVault.decryptFromHex(
+                hexVault = hexVault,
+                runtimePackageName = appContext.packageName,
+                runtimeCertSha256List = certs
+            )
+        }.getOrDefault("")
+    }
+
+    private fun openSecureVoiceConnection(endpoint: String): HttpsURLConnection {
+        if (!AppIntegrityGuard.isAuthenticInstall(appContext)) {
+            throw SecurityException("Bütünlük doğrulaması başarısız.")
+        }
+        if (!NetworkSecurityPolicy.isAllowedVoiceUrl(endpoint)) {
+            throw SecurityException("İzin verilmeyen ses sunucusu engellendi.")
+        }
+        val sysHost = System.getProperty("https.proxyHost") ?: System.getProperty("http.proxyHost")
+        val sysPort = (System.getProperty("https.proxyPort") ?: System.getProperty("http.proxyPort"))?.toIntOrNull()
+        val useDirect = NetworkSecurityPolicy.isSuspiciousMitmProxy(sysHost, sysPort)
+        val urlObj = URL(endpoint)
+        val raw = if (useDirect) urlObj.openConnection(Proxy.NO_PROXY) else urlObj.openConnection()
+        return (raw as HttpsURLConnection).apply {
+            instanceFollowRedirects = false
+        }
+    }
+
+    private fun pruneAudioCacheIfNeeded(maxFiles: Int = 40) {
+        runCatching {
+            val files = audioCacheDir.listFiles()?.sortedByDescending { it.lastModified() } ?: return
+            if (files.size > maxFiles) {
+                files.drop(maxFiles).forEach { it.delete() }
+            }
+        }
+    }
+
     private fun loadSettings(): VoiceSettings {
         val defaultBase = BuildConfig.DEFAULT_AI33_BASE_URL.ifBlank { VoiceSettings.DEFAULT_BASE_URL }
-        val defaultKey = BuildConfig.DEFAULT_AI33_API_KEY
-        val defaultVoiceId = BuildConfig.DEFAULT_AI33_VOICE_ID
-            .ifBlank { DEFAULT_FISH_VOICE_ID }
+        val defaultKey = resolveVaultSecret(BuildConfig.DEFAULT_AI33_KEY_VAULT)
+        val defaultVoiceId = resolveVaultSecret(BuildConfig.DEFAULT_AI33_VOICE_VAULT)
         val defaultSpeed = BuildConfig.DEFAULT_AI33_SPEED.toFloatOrNull()?.coerceIn(0.5f, 1.5f)
             ?: VoiceSettings.DEFAULT_SPEED
         val hasBuiltInVoice = BuildConfig.DEFAULT_AI33_USE_REMOTE &&
@@ -137,9 +179,8 @@ class Ai33VoiceClient(context: Context) {
 
     fun saveSettings(updated: VoiceSettings) {
         val defaultBase = BuildConfig.DEFAULT_AI33_BASE_URL.ifBlank { VoiceSettings.DEFAULT_BASE_URL }
-        val defaultKey = BuildConfig.DEFAULT_AI33_API_KEY
-        val defaultVoiceId = BuildConfig.DEFAULT_AI33_VOICE_ID
-            .ifBlank { DEFAULT_FISH_VOICE_ID }
+        val defaultKey = resolveVaultSecret(BuildConfig.DEFAULT_AI33_KEY_VAULT)
+        val defaultVoiceId = resolveVaultSecret(BuildConfig.DEFAULT_AI33_VOICE_VAULT)
         val hasBuiltInVoice = BuildConfig.DEFAULT_AI33_USE_REMOTE &&
             defaultKey.isNotBlank() &&
             defaultVoiceId.isNotBlank()
@@ -173,7 +214,7 @@ class Ai33VoiceClient(context: Context) {
         val key = apiKeyOverride.trim()
         if (base.isBlank() || key.isBlank()) return@withContext null
         runCatching {
-            val conn = (URL("$base/v1/credits").openConnection() as HttpURLConnection).apply {
+            val conn = openSecureVoiceConnection("$base/v1/credits").apply {
                 requestMethod = "GET"
                 connectTimeout = 8_000
                 readTimeout = 8_000
@@ -222,7 +263,7 @@ class Ai33VoiceClient(context: Context) {
             "$base/v1/voices"
         }
         try {
-            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            val conn = openSecureVoiceConnection(endpoint).apply {
                 requestMethod = "GET"
                 connectTimeout = 10_000
                 readTimeout = 12_000
@@ -274,10 +315,11 @@ class Ai33VoiceClient(context: Context) {
 
         val speedStr = String.format(Locale.US, "%.2f", cfg.ai33Speed.coerceIn(0.5f, 1.5f))
         val cacheKey = sha256("${cfg.baseUrl}|${cfg.voiceId}|$speedStr|${cfg.modelId}|$cleanText")
-        val cachedFile = File(audioCacheDir, "$cacheKey.mp3")
+        val cachedFile = File(audioCacheDir, "$cacheKey.bin")
         if (cachedFile.exists() && cachedFile.length() > 1024L) {
             return@withContext Ai33AudioResult.Success(cachedFile, fromCache = true)
         }
+        pruneAudioCacheIfNeeded()
 
         if (cfg.isV3ProviderVoice) {
             synthesizeViaV3Multipart(cfg, cleanText, speedStr, cachedFile)
@@ -295,7 +337,7 @@ class Ai33VoiceClient(context: Context) {
         val boundary = "----BddAi33V3_${System.currentTimeMillis()}"
         return try {
             val endpoint = "${cfg.baseUrl}/v3/text-to-speech"
-            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            val conn = openSecureVoiceConnection(endpoint).apply {
                 requestMethod = "POST"
                 doOutput = true
                 connectTimeout = 12_000
@@ -336,7 +378,7 @@ class Ai33VoiceClient(context: Context) {
                 put("with_transcript", false)
             }.toString()
 
-            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            val conn = openSecureVoiceConnection(endpoint).apply {
                 requestMethod = "POST"
                 doOutput = true
                 connectTimeout = 12_000
@@ -372,7 +414,9 @@ class Ai33VoiceClient(context: Context) {
 
         if (contentType.contains("audio") || contentType.contains("octet-stream")) {
             conn.inputStream.use { input ->
-                cachedFile.outputStream().use { out -> input.copyTo(out) }
+                cachedFile.outputStream().use { out ->
+                    NetworkSecurityPolicy.copyBoundedBytes(input, out)
+                }
             }
             if (cachedFile.length() > 512L) {
                 return Ai33AudioResult.Success(cachedFile, fromCache = false)
@@ -413,7 +457,7 @@ class Ai33VoiceClient(context: Context) {
         val cleanName = voiceName.trim().ifBlank { "Benim Şef Sesim" }
         val boundary = "----BugundeDoydukVoice${System.currentTimeMillis()}"
         try {
-            val conn = (URL("${cfg.baseUrl}/v1/voices/add").openConnection() as HttpURLConnection).apply {
+            val conn = openSecureVoiceConnection("${cfg.baseUrl}/v1/voices/add").apply {
                 requestMethod = "POST"
                 doOutput = true
                 connectTimeout = 15_000
@@ -469,7 +513,7 @@ class Ai33VoiceClient(context: Context) {
     ): Ai33AudioResult {
         repeat(25) {
             delay(1_100L)
-            val conn = (URL("$baseUrl/v1/task/$taskId").openConnection() as HttpURLConnection).apply {
+            val conn = openSecureVoiceConnection("$baseUrl/v1/task/$taskId").apply {
                 requestMethod = "GET"
                 connectTimeout = 10_000
                 readTimeout = 12_000
@@ -505,7 +549,7 @@ class Ai33VoiceClient(context: Context) {
     }
 
     private fun downloadAudioFile(audioUrl: String, targetFile: File): Ai33AudioResult {
-        val conn = (URL(audioUrl).openConnection() as HttpURLConnection).apply {
+        val conn = openSecureVoiceConnection(audioUrl).apply {
             requestMethod = "GET"
             connectTimeout = 12_000
             readTimeout = 20_000
@@ -518,7 +562,9 @@ class Ai33VoiceClient(context: Context) {
                 Ai33AudioResult.Error("Üretilen ses dosyası indirilemedi (HTTP $code).")
             } else {
                 conn.inputStream.use { input ->
-                    targetFile.outputStream().use { out -> input.copyTo(out) }
+                    targetFile.outputStream().use { out ->
+                        NetworkSecurityPolicy.copyBoundedBytes(input, out)
+                    }
                 }
                 if (targetFile.length() > 512L) {
                     Ai33AudioResult.Success(targetFile, fromCache = false)
@@ -601,7 +647,7 @@ class Ai33VoiceClient(context: Context) {
 
     private fun readBody(conn: HttpURLConnection, isSuccess: Boolean): String {
         val stream = if (isSuccess) conn.inputStream else (conn.errorStream ?: conn.inputStream)
-        return stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        return stream?.use { NetworkSecurityPolicy.readBoundedUtf8(it) }.orEmpty()
     }
 
     private fun sha256(input: String): String {
@@ -611,8 +657,7 @@ class Ai33VoiceClient(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "bugunde_doyduk_voice"
-        private const val CURRENT_SCHEMA_VERSION = 4
-        private const val DEFAULT_FISH_VOICE_ID = "fishaudio_a205cf310c7245aa894b092c067aadb2"
+        private const val CURRENT_SCHEMA_VERSION = 5
         private const val KEY_SCHEMA_VERSION = "ai33_schema_version"
         private const val KEY_BASE_URL = "ai33_base_url"
         private const val KEY_API_KEY = "ai33_api_key"

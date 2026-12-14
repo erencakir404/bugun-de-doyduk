@@ -229,4 +229,91 @@ class AppIntegrityPolicyUnitTest {
         assertFalse(fridaReport.isAuthentic)
         assertEquals(IntegrityStatus.FRIDA_THREAD_DETECTED, fridaReport.status)
     }
+
+    @Test
+    fun `detects virtual app cloner containers tampered apk paths and root su`() {
+        // Orijinal Xiaomi / Android kurulum yolları temiz geçmeli
+        assertFalse(
+            AppIntegrityPolicy.isSuspiciousVirtualContainerPath("/data/user/0/com.erencakir.bugundedoyduk")
+        )
+        assertFalse(
+            AppIntegrityPolicy.isTamperedApkSourcePath("/data/app/~~W7Hkkw==/com.erencakir.bugundedoyduk-GMTDF==/base.apk")
+        )
+
+        // Parallel Space / VirtualApp klon konteynerleri yakalanmalı
+        assertTrue(
+            AppIntegrityPolicy.isSuspiciousVirtualContainerPath(
+                "/data/user/0/com.lody.virtual/virtual/data/user/0/com.erencakir.bugundedoyduk"
+            )
+        )
+        assertTrue(
+            AppIntegrityPolicy.isSuspiciousVirtualContainerPath("/data/user/0/com.parallel.space.lite/com.erencakir.bugundedoyduk")
+        )
+
+        // /sdcard veya /data/local/tmp üzerinden enjekte edilen APK yolları yakalanmalı
+        assertTrue(AppIntegrityPolicy.isTamperedApkSourcePath("/sdcard/Download/base.apk"))
+        assertTrue(AppIntegrityPolicy.isTamperedApkSourcePath("/data/local/tmp/com.erencakir.bugundedoyduk.apk"))
+
+        val clonerReport = AppIntegrityPolicy.evaluate(
+            packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+            isDebugBuild = false,
+            signingCertSha256List = listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256),
+            installerPackageName = null,
+            dataDirPath = "/data/user/0/io.va.exposed/virtual/data/user/0/com.erencakir.bugundedoyduk"
+        )
+        assertEquals(IntegrityStatus.VIRTUAL_CONTAINER_DETECTED, clonerReport.status)
+
+        val rootReport = AppIntegrityPolicy.evaluate(
+            packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+            isDebugBuild = false,
+            signingCertSha256List = listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256),
+            installerPackageName = null,
+            isRootDetected = true
+        )
+        assertEquals(IntegrityStatus.ROOT_DETECTED, rootReport.status)
+    }
+
+    @Test
+    fun `runtime secret vault encrypts BuildConfig keys without plaintext and seals preference hmac`() {
+        val fakeKey = "sk_test_secret_voice_key_998877"
+        val hexVault = RuntimeSecretVault.encryptToHex(fakeKey)
+        assertFalse(hexVault.contains("sk_"))
+        assertFalse(hexVault.contains("voice"))
+
+        // Her iki resmi sertifikayla da açılır
+        assertEquals(
+            fakeKey,
+            RuntimeSecretVault.decryptFromHex(
+                hexVault,
+                AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+                listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256)
+            )
+        )
+        assertEquals(
+            fakeKey,
+            RuntimeSecretVault.decryptFromHex(
+                hexVault,
+                AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+                listOf(AppIntegrityPolicy.PLAY_SIGNING_CERT_SHA256)
+            )
+        )
+
+        // Klon/sahte imzayla açılamaz
+        try {
+            RuntimeSecretVault.decryptFromHex(
+                hexVault,
+                AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+                listOf("1111111111111111111111111111111111111111111111111111111111111111")
+            )
+            fail("Unauthorized cert must not unwrap RuntimeSecretVault")
+        } catch (_: SecurityException) {
+            // Expected
+        }
+
+        // Yerel oturum tercihi HMAC mührü kurcalamayı yakalar
+        val certs = listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256)
+        val tag = RuntimeSecretVault.computePreferenceHmac("uid_abc", AppIntegrityPolicy.EXPECTED_PACKAGE_NAME, certs)
+        assertTrue(RuntimeSecretVault.verifyPreferenceHmac("uid_abc", tag, AppIntegrityPolicy.EXPECTED_PACKAGE_NAME, certs))
+        assertFalse(RuntimeSecretVault.verifyPreferenceHmac("uid_hacked_admin", tag, AppIntegrityPolicy.EXPECTED_PACKAGE_NAME, certs))
+    }
 }

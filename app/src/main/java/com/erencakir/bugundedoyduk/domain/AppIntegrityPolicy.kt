@@ -7,11 +7,14 @@ enum class IntegrityStatus {
     AUTHENTIC,
     CLONED_PACKAGE,
     CLONED_BRAND,
+    VIRTUAL_CONTAINER_DETECTED,
+    APK_PATH_TAMPERED,
     DEBUGGABLE_MANIFEST,
     DEBUGGER_ATTACHED,
     PTRACE_DETECTED,
     HOOK_DETECTED,
     FRIDA_THREAD_DETECTED,
+    ROOT_DETECTED,
     UNAUTHORIZED_SIGNER
 }
 
@@ -51,6 +54,52 @@ object AppIntegrityPolicy {
         "gdbus"
     )
 
+    private val CLONER_CONTAINER_TOKENS = listOf(
+        "com.lody.virtual",
+        "io.va.exposed",
+        "parallel",
+        "dualspace",
+        "multispace",
+        "gspace",
+        "appcloner",
+        "virtualapp",
+        "dkplugin",
+        "xposed"
+    )
+
+    fun isSuspiciousVirtualContainerPath(
+        dataDirPath: String?,
+        expectedPackage: String = EXPECTED_PACKAGE_NAME
+    ): Boolean {
+        val raw = dataDirPath?.trim().orEmpty()
+        if (raw.isEmpty()) return false
+        val normalized = raw.replace('\\', '/').trimEnd('/').lowercase()
+        val expectedLower = expectedPackage.lowercase()
+        // Resmi Android kurulumunda dataDir her zaman "/<packageName>" ile biter (örn. /data/user/0/com.erencakir.bugundedoyduk)
+        if (!normalized.endsWith("/$expectedLower")) return true
+        val prefixBeforePkg = normalized.removeSuffix("/$expectedLower")
+        // Sanal klonlayıcılar kendi paket dizinlerinin altına alt klasör açar (örn. /data/user/0/com.lody.virtual/virtual/data/user/0/com.erencakir...)
+        if (CLONER_CONTAINER_TOKENS.any { token -> prefixBeforePkg.contains(token) }) return true
+        if (prefixBeforePkg.count { it == '.' } >= 2) return true
+        return false
+    }
+
+    fun isTamperedApkSourcePath(
+        sourceDirPath: String?,
+        expectedPackage: String = EXPECTED_PACKAGE_NAME
+    ): Boolean {
+        val raw = sourceDirPath?.trim().orEmpty()
+        if (raw.isEmpty()) return false
+        val normalized = raw.replace('\\', '/').lowercase()
+        if (!normalized.endsWith(".apk")) return true
+        if (normalized.contains("/sdcard/") || normalized.contains("/data/local/tmp/") || normalized.contains("/storage/emulated/")) {
+            return true
+        }
+        val validInstallRoot = normalized.startsWith("/data/app/") || normalized.startsWith("/mnt/expand/")
+        if (!validInstallRoot) return true
+        return !normalized.contains(expectedPackage.lowercase())
+    }
+
     fun sha256Hex(text: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(text.trim().toByteArray(StandardCharsets.UTF_8))
@@ -89,6 +138,9 @@ object AppIntegrityPolicy {
         isPtraceDetected: Boolean = false,
         isHookDetected: Boolean = false,
         isFridaThreadDetected: Boolean = false,
+        isRootDetected: Boolean = false,
+        dataDirPath: String? = null,
+        apkSourcePath: String? = null,
         appLabel: String? = null
     ): IntegrityReport {
         val normalizedCerts = signingCertSha256List.map {
@@ -97,16 +149,21 @@ object AppIntegrityPolicy {
         val certPrefix = normalizedCerts.firstOrNull()?.take(16) ?: "none"
         val installerClean = installerPackageName?.take(60) ?: "sideload"
         val brandMismatch = appLabel != null && sha256Hex(appLabel) != EXPECTED_APP_NAME_SHA256
+        val virtualContainer = isSuspiciousVirtualContainerPath(dataDirPath, EXPECTED_PACKAGE_NAME)
+        val tamperedApkPath = !isDebugBuild && isTamperedApkSourcePath(apkSourcePath, EXPECTED_PACKAGE_NAME)
 
         val status = when {
             packageName != EXPECTED_PACKAGE_NAME -> IntegrityStatus.CLONED_PACKAGE
             brandMismatch -> IntegrityStatus.CLONED_BRAND
+            virtualContainer -> IntegrityStatus.VIRTUAL_CONTAINER_DETECTED
+            tamperedApkPath -> IntegrityStatus.APK_PATH_TAMPERED
             isDebugBuild -> IntegrityStatus.AUTHENTIC
             isDebuggableFlagSet -> IntegrityStatus.DEBUGGABLE_MANIFEST
             isDebuggerAttached -> IntegrityStatus.DEBUGGER_ATTACHED
             isPtraceDetected -> IntegrityStatus.PTRACE_DETECTED
             isHookDetected -> IntegrityStatus.HOOK_DETECTED
             isFridaThreadDetected -> IntegrityStatus.FRIDA_THREAD_DETECTED
+            isRootDetected -> IntegrityStatus.ROOT_DETECTED
             normalizedCerts.any { it in TRUSTED_RELEASE_CERTS } -> IntegrityStatus.AUTHENTIC
             else -> IntegrityStatus.UNAUTHORIZED_SIGNER
         }
@@ -129,6 +186,9 @@ object AppIntegrityPolicy {
         isPtraceDetected: Boolean = false,
         isHookDetected: Boolean = false,
         isFridaThreadDetected: Boolean = false,
+        isRootDetected: Boolean = false,
+        dataDirPath: String? = null,
+        apkSourcePath: String? = null,
         appLabel: String? = null
     ): Boolean = evaluate(
         packageName = packageName,
@@ -140,6 +200,9 @@ object AppIntegrityPolicy {
         isPtraceDetected = isPtraceDetected,
         isHookDetected = isHookDetected,
         isFridaThreadDetected = isFridaThreadDetected,
+        isRootDetected = isRootDetected,
+        dataDirPath = dataDirPath,
+        apkSourcePath = apkSourcePath,
         appLabel = appLabel
     ).isAuthentic
 }

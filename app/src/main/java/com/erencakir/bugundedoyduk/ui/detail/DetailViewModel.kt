@@ -110,7 +110,7 @@ class DetailViewModel(
         val current = recipeState.value?.recipe ?: return
         viewModelScope.launch {
             val count = shoppingListRepository.addRecipeIngredients(current)
-            _shoppingFeedback.value = "$count malzeme (${current.portions} porsiyon) Alışveriş Listene eklendi!"
+            _shoppingFeedback.value = "$count malzeme Alışveriş Listene eklendi!"
         }
     }
 
@@ -121,7 +121,7 @@ class DetailViewModel(
             try {
                 when (val result = repository.refreshMarketPrices()) {
                     is PriceSyncResult.Success -> {
-                        _priceSyncMessage.value = "${result.updatedCount} ürünün 7 süpermarket (marka + fiyat) verisi güncellendi."
+                        _priceSyncMessage.value = "${result.updatedCount} ürünün 12 süpermarket (marka + fiyat) verisi güncellendi."
                     }
                     is PriceSyncResult.Error -> {
                         _priceSyncMessage.value = result.message

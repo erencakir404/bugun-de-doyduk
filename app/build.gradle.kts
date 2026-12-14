@@ -20,20 +20,11 @@ val keystoreProps = Properties().apply {
         keystorePropsFile.inputStream().use { load(it) }
     }
 }
-val ai33PropsFile = rootProject.file("ai33.properties")
-val ai33Props = Properties().apply {
-    if (ai33PropsFile.exists()) {
-        ai33PropsFile.reader(Charsets.UTF_8).use { load(it) }
-    }
-}
 fun escapeBuildConfig(raw: String): String =
     "\"" + raw.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-val defaultAi33BaseUrl = ai33Props.getProperty("AI33_BASE_URL", "https://api.ai33.pro").trim()
-val defaultAi33ApiKey = ai33Props.getProperty("AI33_API_KEY", "").trim()
-val defaultAi33VoiceId = ai33Props.getProperty("AI33_VOICE_ID", "").trim()
-val defaultAi33VoiceName = ai33Props.getProperty("AI33_VOICE_NAME", "").trim()
-val defaultAi33Speed = ai33Props.getProperty("AI33_SPEED", "1.00").trim()
-val defaultAi33UseRemote = ai33Props.getProperty("AI33_USE_REMOTE", "false").trim().equals("true", ignoreCase = true)
+// SIFIR-SIR MİMARİSİ (v0.17.0): Hiçbir AI33 API anahtarı veya ses kimliği APK/DEX içine gömülmez!
+// Uzak ses sentezi yalnızca Firebase App Check (Play Integrity) doğrulamalı sunucu proxy'si üzerinden çalışır.
+val defaultTtsProxyUrl = "https://europe-west3-bugun-de-doyduk.cloudfunctions.net/ttsProxy"
 val appLastUpdateDate: String = LocalDate.now(ZoneId.of("Europe/Istanbul"))
     .format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
 val hasReleaseSigning = keystorePropsFile.exists() &&
@@ -50,15 +41,16 @@ android {
         applicationId = "com.erencakir.bugundedoyduk"
         minSdk = 26
         targetSdk = 37
-        versionCode = 15
-        versionName = "0.15.0"
+        versionCode = 14
+        versionName = "0.14.0"
 
-        buildConfigField("String", "DEFAULT_AI33_BASE_URL", escapeBuildConfig(defaultAi33BaseUrl))
-        buildConfigField("String", "DEFAULT_AI33_API_KEY", escapeBuildConfig(defaultAi33ApiKey))
-        buildConfigField("String", "DEFAULT_AI33_VOICE_ID", escapeBuildConfig(defaultAi33VoiceId))
-        buildConfigField("String", "DEFAULT_AI33_VOICE_NAME", escapeBuildConfig(defaultAi33VoiceName))
-        buildConfigField("String", "DEFAULT_AI33_SPEED", escapeBuildConfig(defaultAi33Speed))
-        buildConfigField("boolean", "DEFAULT_AI33_USE_REMOTE", defaultAi33UseRemote.toString())
+        buildConfigField("String", "DEFAULT_AI33_BASE_URL", escapeBuildConfig("https://api.ai33.pro"))
+        buildConfigField("String", "DEFAULT_AI33_KEY_VAULT", escapeBuildConfig(""))
+        buildConfigField("String", "DEFAULT_AI33_VOICE_VAULT", escapeBuildConfig(""))
+        buildConfigField("String", "DEFAULT_AI33_VOICE_NAME", escapeBuildConfig(""))
+        buildConfigField("String", "DEFAULT_AI33_SPEED", escapeBuildConfig("1.00"))
+        buildConfigField("boolean", "DEFAULT_AI33_USE_REMOTE", "false")
+        buildConfigField("String", "TTS_PROXY_URL", escapeBuildConfig(defaultTtsProxyUrl))
         buildConfigField("String", "APP_LAST_UPDATE_DATE", escapeBuildConfig(appLastUpdateDate))
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -128,6 +120,7 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    implementation("com.google.firebase:firebase-appcheck-playintegrity")
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)

@@ -56,6 +56,7 @@ object AppIntegrityGuard {
             val ptraceDetected = detectPtraceTracer()
             val hookDetected = detectRuntimeHooks()
             val fridaThreadDetected = detectFridaThreads()
+            val rootDetected = detectRootBinaries()
             val appLabel = runCatching { appContext.getString(R.string.app_name) }.getOrNull()
             AppIntegrityPolicy.evaluate(
                 packageName = appContext.packageName,
@@ -67,6 +68,9 @@ object AppIntegrityGuard {
                 isPtraceDetected = ptraceDetected,
                 isHookDetected = hookDetected,
                 isFridaThreadDetected = fridaThreadDetected,
+                isRootDetected = rootDetected,
+                dataDirPath = appContext.applicationInfo?.dataDir,
+                apkSourcePath = appContext.applicationInfo?.sourceDir,
                 appLabel = appLabel
             )
         }.getOrElse {
@@ -80,10 +84,35 @@ object AppIntegrityGuard {
 
         if (!report.isAuthentic) {
             Log.w(TAG, "Integrity verification failed: status=${report.status} pkg=${report.reportedPackage}")
+            purgeSensitiveCaches(appContext)
             dispatchTamperCanaryOnce(appContext, report)
         }
         cachedReport = report
         return report
+    }
+
+    private fun purgeSensitiveCaches(appContext: Context) {
+        runCatching {
+            File(appContext.cacheDir, "ai33_tts_cache").listFiles()?.forEach { it.delete() }
+            File(appContext.cacheDir, "camera_photos").listFiles()?.forEach { it.delete() }
+        }
+    }
+
+    private fun detectRootBinaries(): Boolean {
+        if (BuildConfig.DEBUG) return false
+        return runCatching {
+            val suPaths = listOf(
+                "/system/xbin/su",
+                "/system/bin/su",
+                "/sbin/su",
+                "/system/sd/xbin/su",
+                "/system/bin/failsafe/su",
+                "/data/local/su",
+                "/data/local/xbin/su",
+                "/data/local/bin/su"
+            )
+            suPaths.any { path -> File(path).exists() }
+        }.getOrDefault(false)
     }
 
     private fun detectRuntimeHooks(): Boolean {

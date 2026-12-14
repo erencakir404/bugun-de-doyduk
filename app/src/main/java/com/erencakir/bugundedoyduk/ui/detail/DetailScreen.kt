@@ -441,7 +441,7 @@ fun DetailScreen(
                     }
                 }
 
-                // 2. Unified Portion Stepper + Macros Card (Stitch exact layout)
+                // 2. Macros Card
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
@@ -451,80 +451,6 @@ fun DetailScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Porsiyon Sayısı",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Surface(
-                                        onClick = { viewModel.onAdjustPortions(-1) },
-                                        enabled = recipe.portions > 1,
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surfaceContainer,
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = "−",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (recipe.portions > 1) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                                }
-                                            )
-                                        }
-                                    }
-
-                                    Text(
-                                        text = "${recipe.portions} porsiyon",
-                                        style = MaterialTheme.typography.labelLarge.tabular(),
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-
-                                    Surface(
-                                        onClick = { viewModel.onAdjustPortions(+1) },
-                                        enabled = recipe.portions < 12,
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surfaceContainer,
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = "+",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (recipe.portions < 12) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.primaryContainer
@@ -743,7 +669,7 @@ fun DetailScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "Tam paket kasa toplamı • ${recipe.portions} porsiyon",
+                                        text = "Tam paket kasa toplamı",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -778,7 +704,7 @@ fun DetailScreen(
                         }
 
                         val syncStamp = if (priceSyncState.lastSyncEpochMs > 0L) {
-                            "Son güncelleme: ${dateFormatter.format(Date(priceSyncState.lastSyncEpochMs))} • 7 market veri akışı"
+                            "Son güncelleme: ${dateFormatter.format(Date(priceSyncState.lastSyncEpochMs))} • 12 süpermarket veri akışı"
                         } else {
                             cost.priceLabel
                         }
@@ -839,7 +765,7 @@ fun DetailScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Malzemeler (${recipe.portions} porsiyon)",
+                        text = "Malzemeler",
                         style = MaterialTheme.typography.titleLarge.tabular(),
                         color = MaterialTheme.colorScheme.onSurface
                     )

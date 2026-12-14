@@ -12,6 +12,7 @@ import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
 import com.erencakir.bugundedoyduk.domain.AuthValidator
 import com.erencakir.bugundedoyduk.domain.FirebaseErrorMapper
 import com.erencakir.bugundedoyduk.domain.ModerationPolicy
+import com.erencakir.bugundedoyduk.domain.RuntimeSecretVault
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
 import com.google.firebase.auth.FirebaseAuth
@@ -78,7 +79,7 @@ class AuthRepository(
     }
 
     private suspend fun restoreSession() {
-        val activeUid = prefs.getString(KEY_ACTIVE_UID, null)
+        val activeUid = readVerifiedActiveUid()
         if (isCloudAuthAvailable) {
             val fbUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
             if (fbUser != null && !fbUser.isAnonymous && !fbUser.email.isNullOrBlank()) {
@@ -419,7 +420,7 @@ class AuthRepository(
         if (isCloudAuthAvailable) {
             runCatching { FirebaseAuth.getInstance().signOut() }
         }
-        prefs.edit().remove(KEY_ACTIVE_UID).apply()
+        prefs.edit().remove(KEY_ACTIVE_UID).remove(KEY_ACTIVE_UID_HMAC).apply()
         pendingOtp = null
         _currentUser.value = null
     }
@@ -461,7 +462,7 @@ class AuthRepository(
         }
 
         userAccountDao.deleteByUid(current.uid)
-        prefs.edit().remove(KEY_ACTIVE_UID).apply()
+        prefs.edit().remove(KEY_ACTIVE_UID).remove(KEY_ACTIVE_UID_HMAC).apply()
         pendingOtp = null
         _currentUser.value = null
         AuthResult.Success(
@@ -530,12 +531,35 @@ class AuthRepository(
     }
 
     private fun saveActiveUid(uid: String) {
-        prefs.edit().putString(KEY_ACTIVE_UID, uid).apply()
+        val certs = AppIntegrityGuard.getRuntimeVaultCerts(appContext)
+        val hmac = RuntimeSecretVault.computePreferenceHmac(uid, appContext.packageName, certs)
+        prefs.edit()
+            .putString(KEY_ACTIVE_UID, uid)
+            .putString(KEY_ACTIVE_UID_HMAC, hmac)
+            .apply()
+    }
+
+    private fun readVerifiedActiveUid(): String? {
+        val uid = prefs.getString(KEY_ACTIVE_UID, null)?.takeIf { it.isNotBlank() } ?: return null
+        val storedHmac = prefs.getString(KEY_ACTIVE_UID_HMAC, null)
+        val certs = AppIntegrityGuard.getRuntimeVaultCerts(appContext)
+        if (storedHmac.isNullOrBlank()) {
+            // Eski sürümden geçiş: tek seferlik mühürle
+            saveActiveUid(uid)
+            return uid
+        }
+        val ok = RuntimeSecretVault.verifyPreferenceHmac(uid, storedHmac, appContext.packageName, certs)
+        if (!ok) {
+            prefs.edit().remove(KEY_ACTIVE_UID).remove(KEY_ACTIVE_UID_HMAC).apply()
+            return null
+        }
+        return uid
     }
 
     companion object {
         private const val TAG = "AuthRepo"
         private const val PREFS_NAME = "bugunde_doyduk_auth"
+        private const val KEY_ACTIVE_UID_HMAC = "active_uid_hmac"
         private const val KEY_ACTIVE_UID = "active_uid"
         private const val OTP_TTL_MS = 5 * 60 * 1000L
         private const val AUTH_TIMEOUT_MS = 15_000L

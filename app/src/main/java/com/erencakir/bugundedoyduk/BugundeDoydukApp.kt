@@ -5,6 +5,9 @@ import androidx.work.WorkManager
 import com.erencakir.bugundedoyduk.data.price.PriceSyncWorker
 import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
 import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
+import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +37,14 @@ class BugundeDoydukApp : Application() {
 
         // Firestore kalıcı 100 MB disk önbelleğini ilk kullanımdan önce ayarla
         FirebaseBootstrap.configureIfAvailable(this)
+        // Firebase App Check (Play Integrity): İstemci bütünlüğünü Google donanım imzasıyla doğrular
+        runCatching {
+            if (FirebaseApp.getApps(this).isNotEmpty()) {
+                FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+                    PlayIntegrityAppCheckProviderFactory.getInstance()
+                )
+            }
+        }
         container = AppContainer(this)
 
         appScope.launch {
