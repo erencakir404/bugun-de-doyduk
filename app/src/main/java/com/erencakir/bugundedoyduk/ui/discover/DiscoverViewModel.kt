@@ -16,12 +16,14 @@ import com.erencakir.bugundedoyduk.domain.BasketOptimizableItem
 import com.erencakir.bugundedoyduk.domain.BasketOptimizationMode
 import com.erencakir.bugundedoyduk.domain.BasketOptimizationPlan
 import com.erencakir.bugundedoyduk.domain.BasketOptimizer
+import com.erencakir.bugundedoyduk.domain.CityMarketCatalog
 import com.erencakir.bugundedoyduk.domain.MarketBasketGroup
 import com.erencakir.bugundedoyduk.domain.PantryMatchResult
 import com.erencakir.bugundedoyduk.domain.RecipeTools
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.domain.WatchedProductAlert
+import com.erencakir.bugundedoyduk.ui.theme.ThemePreferenceManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +66,8 @@ data class DiscoverUiState(
     val basketPlan: BasketOptimizationPlan? = null,
     val basketGroups: List<MarketBasketGroup> = emptyList(),
     val basketActiveTotalTl: Double = 0.0,
+    val selectedCity: String = CityMarketCatalog.ALL_TURKEY,
+    val activeCityMarkets: List<MarketOption> = MarketOption.CHAINS,
     val watchedAlerts: List<WatchedProductAlert> = emptyList(),
     val alertFeedback: String? = null
 )
@@ -72,7 +76,8 @@ class DiscoverViewModel(
     private val recipeRepository: RecipeRepository,
     private val shoppingListRepository: ShoppingListRepository,
     private val connectivityObserver: ConnectivityObserver,
-    private val priceAlertRepository: PriceAlertRepository
+    private val priceAlertRepository: PriceAlertRepository,
+    private val themePreferenceManager: ThemePreferenceManager
 ) : ViewModel() {
 
     private val selectedIngredientsFlow = MutableStateFlow<Set<String>>(emptySet())
@@ -152,14 +157,21 @@ class DiscoverViewModel(
         shoppingListRepository.observeBasket(),
         selectedBasketMarketFlow,
         basketModeFlow,
-        secondMarketThresholdFlow
-    ) { basket, selectedMarket, mode, threshold ->
+        secondMarketThresholdFlow,
+        themePreferenceManager.selectedCity
+    ) { basket, selectedMarket, mode, threshold, selectedCity ->
+        val activeCityMarkets = CityMarketCatalog.marketsForCity(selectedCity)
+        val effectiveSelectedMarket = if (selectedMarket == MarketOption.EN_UCUZ || selectedMarket in activeCityMarkets) {
+            selectedMarket
+        } else {
+            MarketOption.EN_UCUZ
+        }
         val optimizableItems = basket.entries.map { entry ->
             val pricesMap = LinkedHashMap<MarketOption, Double>()
             val brandsMap = LinkedHashMap<MarketOption, String>()
             val line = entry.costLine
             if (line != null) {
-                MarketOption.CHAINS.forEach { m ->
+                activeCityMarkets.forEach { m ->
                     val p = line.checkoutCostFor(m)
                     if (p != null && p > 0.0) {
                         pricesMap[m] = p
@@ -176,13 +188,23 @@ class DiscoverViewModel(
         }
         val plan = BasketOptimizer.optimize(
             items = optimizableItems,
-            markets = MarketOption.CHAINS,
+            markets = activeCityMarkets,
             secondMarketThresholdTl = threshold
         )
-        val explicitMarket = selectedMarket.takeIf { it != MarketOption.EN_UCUZ }
+        val explicitMarket = effectiveSelectedMarket.takeIf { it != MarketOption.EN_UCUZ }
         val groups = plan?.groupedFor(mode, explicitMarket, optimizableItems).orEmpty()
         val activeTotal = plan?.totalFor(mode, explicitMarket, optimizableItems) ?: 0.0
-        BasketMeta(basket, selectedMarket, mode, threshold, plan, groups, activeTotal)
+        BasketMeta(
+            basket = basket,
+            selectedMarket = effectiveSelectedMarket,
+            mode = mode,
+            threshold = threshold,
+            plan = plan,
+            groups = groups,
+            activeTotal = activeTotal,
+            selectedCity = selectedCity,
+            activeCityMarkets = activeCityMarkets
+        )
     }
 
     private val alertFlow = combine(
@@ -221,6 +243,8 @@ class DiscoverViewModel(
             basketPlan = basketMeta.plan,
             basketGroups = basketMeta.groups,
             basketActiveTotalTl = basketMeta.activeTotal,
+            selectedCity = basketMeta.selectedCity,
+            activeCityMarkets = basketMeta.activeCityMarkets,
             watchedAlerts = alertMeta.watched,
             alertFeedback = alertMeta.feedback
         )
@@ -354,6 +378,11 @@ class DiscoverViewModel(
         alertFeedbackFlow.value = msg
     }
 
+    fun onSelectCity(city: String) {
+        themePreferenceManager.setSelectedCity(city)
+        selectedBasketMarketFlow.value = MarketOption.EN_UCUZ
+    }
+
     private data class PantryMeta(
         val ingredients: List<String>,
         val selected: Set<String>,
@@ -379,7 +408,9 @@ class DiscoverViewModel(
         val threshold: Double,
         val plan: BasketOptimizationPlan?,
         val groups: List<MarketBasketGroup>,
-        val activeTotal: Double
+        val activeTotal: Double,
+        val selectedCity: String,
+        val activeCityMarkets: List<MarketOption>
     )
 
     private data class AlertMeta(
@@ -392,7 +423,8 @@ class DiscoverViewModel(
             recipeRepository: RecipeRepository,
             shoppingListRepository: ShoppingListRepository,
             connectivityObserver: ConnectivityObserver,
-            priceAlertRepository: PriceAlertRepository
+            priceAlertRepository: PriceAlertRepository,
+            themePreferenceManager: ThemePreferenceManager
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -400,7 +432,8 @@ class DiscoverViewModel(
                     recipeRepository = recipeRepository,
                     shoppingListRepository = shoppingListRepository,
                     connectivityObserver = connectivityObserver,
-                    priceAlertRepository = priceAlertRepository
+                    priceAlertRepository = priceAlertRepository,
+                    themePreferenceManager = themePreferenceManager
                 ) as T
         }
     }

@@ -240,6 +240,7 @@ fun DiscoverScreen(
 
             DiscoverTab.SHOPPING -> ShoppingTabContent(
                 uiState = uiState,
+                onSelectCity = viewModel::onSelectCity,
                 onSelectMarket = viewModel::onSelectBasketMarket,
                 onSelectOptimizationMode = viewModel::onSelectBasketOptimizationMode,
                 onSelectThreshold = viewModel::onSelectSecondMarketThreshold,
@@ -1231,6 +1232,7 @@ private fun CommunityPostCard(
 @Composable
 private fun ShoppingTabContent(
     uiState: DiscoverUiState,
+    onSelectCity: (String) -> Unit,
     onSelectMarket: (MarketOption) -> Unit,
     onSelectOptimizationMode: (BasketOptimizationMode) -> Unit,
     onSelectThreshold: (Double) -> Unit,
@@ -1272,6 +1274,12 @@ private fun ShoppingTabContent(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 84.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item(key = "city_selector_empty_view") {
+                com.erencakir.bugundedoyduk.ui.components.CityMarketSelectorCard(
+                    selectedCity = uiState.selectedCity,
+                    onSelectCity = onSelectCity
+                )
+            }
             item(key = "empty_basket_card") {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
@@ -1327,10 +1335,12 @@ private fun ShoppingTabContent(
         return
     }
 
-    val sortedChains = (marketTotals?.availableMarkets ?: MarketOption.CHAINS)
+    val sortedChains = (marketTotals?.availableMarkets ?: uiState.activeCityMarkets)
+        .filter { it in uiState.activeCityMarkets }
+        .ifEmpty { uiState.activeCityMarkets }
         .sortedBy { marketTotals?.checkoutTotalFor(it) ?: Double.MAX_VALUE }
-    val cheapestMarket = marketTotals?.cheapestCheckoutMarket ?: sortedChains.firstOrNull() ?: MarketOption.BIM
-    val cheapestTotal = marketTotals?.cheapestSingleCheckoutTotalTl ?: 0.0
+    val cheapestMarket = plan?.bestSingleMarket ?: sortedChains.firstOrNull() ?: MarketOption.BIM
+    val cheapestTotal = plan?.bestSingleTotalTl ?: marketTotals?.cheapestSingleCheckoutTotalTl ?: 0.0
     val effectiveMarket = if (uiState.selectedBasketMarket == MarketOption.EN_UCUZ) {
         cheapestMarket
     } else {
@@ -1343,6 +1353,13 @@ private fun ShoppingTabContent(
         contentPadding = PaddingValues(top = 2.dp, bottom = 84.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        item(key = "city_selector_shopping") {
+            com.erencakir.bugundedoyduk.ui.components.CityMarketSelectorCard(
+                selectedCity = uiState.selectedCity,
+                onSelectCity = onSelectCity,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
         // 1. Akıllı Çok Marketli Kombinasyon & "2 Markete Gitmeye Değer mi?" Karar Kartı
         if (plan != null) {
             item(key = "basket_optimizer_verdict") {

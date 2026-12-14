@@ -25,12 +25,24 @@ enum class MarketOption(val label: String) {
     SOK("ŞOK"),
     A101("A101"),
     MIGROS("Migros"),
+    CARREFOURSA("CarrefourSA"),
+    TARIM_KREDI("Tarım Kredi"),
     METRO("Metro"),
     FURPA("Furpa"),
-    MUGI("Mugi");
+    OZDILEK("Özdilek"),
+    MUGI("Mugi"),
+    YUNUS("Yunus"),
+    ONUR("Onur");
 
     companion object {
-        val CHAINS: List<MarketOption> = listOf(BIM, SOK, A101, MIGROS, METRO, FURPA, MUGI)
+        val CHAINS: List<MarketOption> = listOf(
+            BIM, SOK, A101, MIGROS, CARREFOURSA, TARIM_KREDI, METRO,
+            FURPA, OZDILEK, MUGI, YUNUS, ONUR
+        )
+
+        val NATIONAL_CORE: List<MarketOption> = listOf(
+            BIM, SOK, A101, MIGROS, CARREFOURSA, TARIM_KREDI
+        )
 
         fun fromKey(key: String): MarketOption? =
             CHAINS.firstOrNull { it.name.equals(key, ignoreCase = true) }

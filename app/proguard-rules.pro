@@ -7,11 +7,12 @@
 -optimizationpasses 5
 -renamesourcefileattribute SourceFile
 
-# Yayın (Release) paketinde ayrıntılı debug/verbose/info loglarını temizle
+# Yayın (Release) paketinde ayrıntılı debug/verbose/info/warning loglarını temizle
 -assumenosideeffects class android.util.Log {
     public static int v(...);
     public static int d(...);
     public static int i(...);
+    public static int w(...);
 }
 
 # Firestore veri modelleri ve @Keep ile işaretlenen sınıflar korunur

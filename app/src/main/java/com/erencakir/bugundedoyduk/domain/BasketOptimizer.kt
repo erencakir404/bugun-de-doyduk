@@ -113,12 +113,15 @@ object BasketOptimizer {
         secondMarketThresholdTl: Double = DEFAULT_SECOND_MARKET_THRESHOLD_TL
     ): BasketOptimizationPlan? {
         if (items.isEmpty() || markets.isEmpty()) return null
+        val activeMarkets = markets
+            .filter { m -> items.any { it.pricesByMarket.containsKey(m) } }
+            .ifEmpty { markets }
         val safeThreshold = secondMarketThresholdTl.coerceAtLeast(0.0)
 
-        // 1. Tek market en ucuz (7 marketin tamamı)
-        var bestSingleMarket = markets.first()
+        // 1. Tek market en ucuz (aktif marketlerin tamamı)
+        var bestSingleMarket = activeMarkets.first()
         var bestSingleTotal = Double.MAX_VALUE
-        for (m in markets) {
+        for (m in activeMarkets) {
             val total = roundTl(items.sumOf { priceAt(it, m) })
             if (total < bestSingleTotal - 0.001) {
                 bestSingleTotal = total
@@ -127,15 +130,15 @@ object BasketOptimizer {
         }
         val singleAssignments = assignAllToSingleMarket(items, bestSingleMarket)
 
-        // 2. Tüm C(N, 2) = 21 ikili market kombinasyonunun eksiksiz global optimizasyonu
+        // 2. Tüm C(N, 2) ikili market kombinasyonlarının eksiksiz global optimizasyonu
         var bestPairMarkets: List<MarketOption> = listOf(bestSingleMarket)
         var bestPairTotal = bestSingleTotal
         var bestPairAssignments = singleAssignments
 
-        for (i in markets.indices) {
-            for (j in i + 1 until markets.size) {
-                val m1 = markets[i]
-                val m2 = markets[j]
+        for (i in activeMarkets.indices) {
+            for (j in i + 1 until activeMarkets.size) {
+                val m1 = activeMarkets[i]
+                val m2 = activeMarkets[j]
                 val pairAssignments = assignToSubset(items, listOf(m1, m2))
                 val pairTotal = roundTl(pairAssignments.sumOf { it.priceTl })
                 val distinctUsed = pairAssignments.map { it.market }.distinct()
@@ -150,8 +153,8 @@ object BasketOptimizer {
             }
         }
 
-        // 3. Sınırsız 7 market karma en ucuz
-        val allMixAssignments = assignToSubset(items, markets)
+        // 3. Sınırsız aktif market karma en ucuz
+        val allMixAssignments = assignToSubset(items, activeMarkets)
         val allMixTotal = roundTl(allMixAssignments.sumOf { it.priceTl })
 
         val twoSavings = roundTl((bestSingleTotal - bestPairTotal).coerceAtLeast(0.0))
@@ -262,7 +265,7 @@ object BasketOptimizer {
     }
 
     private fun priceAt(item: BasketOptimizableItem, market: MarketOption): Double =
-        item.pricesByMarket[market] ?: item.pricesByMarket.values.minOrNull() ?: 0.0
+        item.pricesByMarket[market] ?: item.pricesByMarket.values.maxOrNull() ?: 0.0
 
     internal fun roundTl(value: Double): Double = (value * 100.0).roundToInt() / 100.0
 }

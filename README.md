@@ -1,6 +1,10 @@
-# Bugün de Doyduk (`v0.7.0`, Build 6)
+> **⚠️ PROPRIETARY LICENSE & ANTI-AI-CLONING NOTICE (`TDM-Reservation: 1`)**  
+> **Copyright © 2026 Bugün de Doyduk (Pala Stüdyo). All Rights Reserved (5846 FSEK / 6769 SMK / EU DSM Art. 4).**  
+> This repository is publicly visible **solely for academic course evaluation**. Copying, rebranding, repackaging, or using this source code, architecture, UI, or encrypted datasets (`recipes.enc`, `prices.enc`) to generate identical, similar, or modified applications—manually or via any AI/LLM coding tool—is **strictly prohibited**. See [`LICENSE`](LICENSE).
 
-KYK yurtlarında kalan üniversite öğrencileri için bütçe dostu, yurt kurallarına uygun (yasaklı pişirme cihazı gerektirmeyen), 7 süpermarket fiyat karşılaştırmalı ve **eller serbest sesli komutlu** yemek tarifi uygulaması.
+# Bugün de Doyduk (`v0.14.0`, Build 14)
+
+KYK yurtlarında kalan üniversite öğrencileri için bütçe dostu, yurt kurallarına uygun (yasaklı pişirme cihazı gerektirmeyen), **81 il bölgesel & 12 süpermarket fiyat/marka karşılaştırmalı**, kombinasyonel sepet optimizasyonlu ve **eller serbest sesli asistanlı** yemek tarifi uygulaması.
 
 ## Problem Tanımı
 

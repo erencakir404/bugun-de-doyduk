@@ -46,10 +46,35 @@
         "brand": "Eti Lifalif",
         "packagePriceTl": 60.0,
         "unitPriceTl": 0.12
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 64.0,
+        "unitPriceTl": 0.128
+      },
+      "TARIM_KREDI": {
+        "brand": "Eti Lifalif",
+        "packagePriceTl": 60.5,
+        "unitPriceTl": 0.121
+      },
+      "OZDILEK": {
+        "brand": "Eti Lifalif",
+        "packagePriceTl": 63.5,
+        "unitPriceTl": 0.127
+      },
+      "YUNUS": {
+        "brand": "Eti Lifalif",
+        "packagePriceTl": 60.5,
+        "unitPriceTl": 0.121
+      },
+      "ONUR": {
+        "brand": "Eti Lifalif",
+        "packagePriceTl": 60.0,
+        "unitPriceTl": 0.12
       }
     },
     "kcalPerUnit": 3.79,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Süt",
@@ -59,7 +84,7 @@
     "bimPackagePriceTl": 46.5,
     "sokPackagePriceTl": 48.5,
     "a101PackagePriceTl": 47.5,
-    "unitPriceTl": 0.0455,
+    "unitPriceTl": 0.0445,
     "bimPriceTl": 0.0465,
     "sokPriceTl": 0.0485,
     "a101PriceTl": 0.0475,
@@ -98,10 +123,35 @@
         "brand": "Sütaş",
         "packagePriceTl": 47.0,
         "unitPriceTl": 0.047
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 45.5,
+        "unitPriceTl": 0.0455
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 44.5,
+        "unitPriceTl": 0.0445
+      },
+      "OZDILEK": {
+        "brand": "Sütaş",
+        "packagePriceTl": 45.0,
+        "unitPriceTl": 0.045
+      },
+      "YUNUS": {
+        "brand": "Pınar",
+        "packagePriceTl": 46.5,
+        "unitPriceTl": 0.0465
+      },
+      "ONUR": {
+        "brand": "Sütaş",
+        "packagePriceTl": 45.5,
+        "unitPriceTl": 0.0455
       }
     },
     "kcalPerUnit": 0.61,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Ayran",
@@ -150,10 +200,35 @@
         "brand": "Sütaş",
         "packagePriceTl": 38.5,
         "unitPriceTl": 0.0385
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 40.5,
+        "unitPriceTl": 0.0405
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 39.5,
+        "unitPriceTl": 0.0395
+      },
+      "OZDILEK": {
+        "brand": "Sütaş",
+        "packagePriceTl": 40.5,
+        "unitPriceTl": 0.0405
+      },
+      "YUNUS": {
+        "brand": "Pınar",
+        "packagePriceTl": 39.0,
+        "unitPriceTl": 0.039
+      },
+      "ONUR": {
+        "brand": "Sütaş",
+        "packagePriceTl": 39.5,
+        "unitPriceTl": 0.0395
       }
     },
     "kcalPerUnit": 0.37,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Muz",
@@ -202,10 +277,35 @@
         "brand": "Mugi Manav",
         "packagePriceTl": 16.0,
         "unitPriceTl": 16.0
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour Manav",
+        "packagePriceTl": 18.0,
+        "unitPriceTl": 18.0
+      },
+      "TARIM_KREDI": {
+        "brand": "TK Manav",
+        "packagePriceTl": 17.0,
+        "unitPriceTl": 17.0
+      },
+      "OZDILEK": {
+        "brand": "Özdilek Manav",
+        "packagePriceTl": 18.0,
+        "unitPriceTl": 18.0
+      },
+      "YUNUS": {
+        "brand": "Yunus Manav",
+        "packagePriceTl": 17.0,
+        "unitPriceTl": 17.0
+      },
+      "ONUR": {
+        "brand": "Onur Manav",
+        "packagePriceTl": 17.5,
+        "unitPriceTl": 17.5
       }
     },
     "kcalPerUnit": 105.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Elma",
@@ -254,10 +354,35 @@
         "brand": "Mugi Manav",
         "packagePriceTl": 11.0,
         "unitPriceTl": 11.0
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour Manav",
+        "packagePriceTl": 11.5,
+        "unitPriceTl": 11.5
+      },
+      "TARIM_KREDI": {
+        "brand": "TK Manav",
+        "packagePriceTl": 11.0,
+        "unitPriceTl": 11.0
+      },
+      "OZDILEK": {
+        "brand": "Özdilek Manav",
+        "packagePriceTl": 11.0,
+        "unitPriceTl": 11.0
+      },
+      "YUNUS": {
+        "brand": "Yunus Manav",
+        "packagePriceTl": 11.0,
+        "unitPriceTl": 11.0
+      },
+      "ONUR": {
+        "brand": "Onur Manav",
+        "packagePriceTl": 11.5,
+        "unitPriceTl": 11.5
       }
     },
     "kcalPerUnit": 95.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Çilek",
@@ -306,10 +431,35 @@
         "brand": "Mugi Manav",
         "packagePriceTl": 117.5,
         "unitPriceTl": 0.235
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour Manav",
+        "packagePriceTl": 127.5,
+        "unitPriceTl": 0.255
+      },
+      "TARIM_KREDI": {
+        "brand": "TK Manav",
+        "packagePriceTl": 120.0,
+        "unitPriceTl": 0.24
+      },
+      "OZDILEK": {
+        "brand": "Özdilek Manav",
+        "packagePriceTl": 126.0,
+        "unitPriceTl": 0.252
+      },
+      "YUNUS": {
+        "brand": "Yunus Manav",
+        "packagePriceTl": 120.0,
+        "unitPriceTl": 0.24
+      },
+      "ONUR": {
+        "brand": "Onur Manav",
+        "packagePriceTl": 119.0,
+        "unitPriceTl": 0.238
       }
     },
     "kcalPerUnit": 0.32,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Hurma",
@@ -319,7 +469,7 @@
     "bimPackagePriceTl": 89.5,
     "sokPackagePriceTl": 99.5,
     "a101PackagePriceTl": 94.5,
-    "unitPriceTl": 7.458333,
+    "unitPriceTl": 7.4583,
     "bimPriceTl": 7.458333,
     "sokPriceTl": 8.291667,
     "a101PriceTl": 7.875,
@@ -358,10 +508,35 @@
         "brand": "Mugi Seçme",
         "packagePriceTl": 97.0,
         "unitPriceTl": 8.083333
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 94.0,
+        "unitPriceTl": 7.8333
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 92.0,
+        "unitPriceTl": 7.6667
+      },
+      "OZDILEK": {
+        "brand": "Tadım",
+        "packagePriceTl": 93.0,
+        "unitPriceTl": 7.75
+      },
+      "YUNUS": {
+        "brand": "Tadım",
+        "packagePriceTl": 95.5,
+        "unitPriceTl": 7.9583
+      },
+      "ONUR": {
+        "brand": "Tadım",
+        "packagePriceTl": 94.0,
+        "unitPriceTl": 7.8333
       }
     },
     "kcalPerUnit": 66.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Konserve ton balığı",
@@ -371,7 +546,7 @@
     "bimPackagePriceTl": 99.5,
     "sokPackagePriceTl": 105.0,
     "a101PackagePriceTl": 94.5,
-    "unitPriceTl": 0.578125,
+    "unitPriceTl": 0.5781,
     "bimPriceTl": 0.621875,
     "sokPriceTl": 0.65625,
     "a101PriceTl": 0.590625,
@@ -410,10 +585,35 @@
         "brand": "Dardanel",
         "packagePriceTl": 102.5,
         "unitPriceTl": 0.640625
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 107.5,
+        "unitPriceTl": 0.6719
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 104.5,
+        "unitPriceTl": 0.6531
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 106.5,
+        "unitPriceTl": 0.6656
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 103.5,
+        "unitPriceTl": 0.6469
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 104.5,
+        "unitPriceTl": 0.6531
       }
     },
     "kcalPerUnit": 1.32,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Haşlanmış nohut konserve",
@@ -423,7 +623,7 @@
     "bimPackagePriceTl": 49.5,
     "sokPackagePriceTl": 46.5,
     "a101PackagePriceTl": 48.5,
-    "unitPriceTl": 0.11625,
+    "unitPriceTl": 0.1163,
     "bimPriceTl": 0.12375,
     "sokPriceTl": 0.11625,
     "a101PriceTl": 0.12125,
@@ -462,10 +662,35 @@
         "brand": "Tamek",
         "packagePriceTl": 48.0,
         "unitPriceTl": 0.12
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 51.5,
+        "unitPriceTl": 0.1288
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 48.5,
+        "unitPriceTl": 0.1212
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 51.5,
+        "unitPriceTl": 0.1288
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 49.5,
+        "unitPriceTl": 0.1237
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 50.0,
+        "unitPriceTl": 0.125
       }
     },
     "kcalPerUnit": 1.39,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Haşlanmış fasulye konserve",
@@ -475,7 +700,7 @@
     "bimPackagePriceTl": 52.5,
     "sokPackagePriceTl": 49.5,
     "a101PackagePriceTl": 51.5,
-    "unitPriceTl": 0.12375,
+    "unitPriceTl": 0.1237,
     "bimPriceTl": 0.13125,
     "sokPriceTl": 0.12375,
     "a101PriceTl": 0.12875,
@@ -514,10 +739,35 @@
         "brand": "Tamek",
         "packagePriceTl": 52.0,
         "unitPriceTl": 0.13
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 54.5,
+        "unitPriceTl": 0.1363
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 51.0,
+        "unitPriceTl": 0.1275
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 52.5,
+        "unitPriceTl": 0.1313
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 53.0,
+        "unitPriceTl": 0.1325
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 54.5,
+        "unitPriceTl": 0.1363
       }
     },
     "kcalPerUnit": 1.14,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Haşlanmış mercimek konserve",
@@ -527,7 +777,7 @@
     "bimPackagePriceTl": 49.5,
     "sokPackagePriceTl": 52.5,
     "a101PackagePriceTl": 47.5,
-    "unitPriceTl": 0.11875,
+    "unitPriceTl": 0.1187,
     "bimPriceTl": 0.12375,
     "sokPriceTl": 0.13125,
     "a101PriceTl": 0.11875,
@@ -566,10 +816,35 @@
         "brand": "Tamek",
         "packagePriceTl": 51.0,
         "unitPriceTl": 0.1275
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 53.5,
+        "unitPriceTl": 0.1338
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 50.5,
+        "unitPriceTl": 0.1263
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 53.0,
+        "unitPriceTl": 0.1325
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 50.5,
+        "unitPriceTl": 0.1263
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 50.0,
+        "unitPriceTl": 0.125
       }
     },
     "kcalPerUnit": 1.16,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Haşlanmış mısır konserve",
@@ -579,7 +854,7 @@
     "bimPackagePriceTl": 32.5,
     "sokPackagePriceTl": 34.5,
     "a101PackagePriceTl": 30.5,
-    "unitPriceTl": 0.138636,
+    "unitPriceTl": 0.1386,
     "bimPriceTl": 0.147727,
     "sokPriceTl": 0.156818,
     "a101PriceTl": 0.138636,
@@ -618,10 +893,35 @@
         "brand": "Tamek",
         "packagePriceTl": 33.5,
         "unitPriceTl": 0.152273
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 33.5,
+        "unitPriceTl": 0.1523
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 33.0,
+        "unitPriceTl": 0.15
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 33.5,
+        "unitPriceTl": 0.1523
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 34.5,
+        "unitPriceTl": 0.1568
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 33.5,
+        "unitPriceTl": 0.1523
       }
     },
     "kcalPerUnit": 0.86,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Yoğurt",
@@ -670,10 +970,35 @@
         "brand": "Sütaş",
         "packagePriceTl": 91.5,
         "unitPriceTl": 0.061
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 101.5,
+        "unitPriceTl": 0.0677
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 98.5,
+        "unitPriceTl": 0.0657
+      },
+      "OZDILEK": {
+        "brand": "Sütaş",
+        "packagePriceTl": 100.5,
+        "unitPriceTl": 0.067
+      },
+      "YUNUS": {
+        "brand": "Pınar",
+        "packagePriceTl": 97.5,
+        "unitPriceTl": 0.065
+      },
+      "ONUR": {
+        "brand": "Sütaş",
+        "packagePriceTl": 98.5,
+        "unitPriceTl": 0.0657
       }
     },
     "kcalPerUnit": 0.63,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Süzme yoğurt",
@@ -722,10 +1047,35 @@
         "brand": "Sütaş",
         "packagePriceTl": 93.5,
         "unitPriceTl": 0.187
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 98.0,
+        "unitPriceTl": 0.196
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 92.0,
+        "unitPriceTl": 0.184
+      },
+      "OZDILEK": {
+        "brand": "Sütaş",
+        "packagePriceTl": 98.0,
+        "unitPriceTl": 0.196
+      },
+      "YUNUS": {
+        "brand": "Pınar",
+        "packagePriceTl": 94.0,
+        "unitPriceTl": 0.188
+      },
+      "ONUR": {
+        "brand": "Sütaş",
+        "packagePriceTl": 95.0,
+        "unitPriceTl": 0.19
       }
     },
     "kcalPerUnit": 1.25,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Lor peyniri",
@@ -774,10 +1124,35 @@
         "brand": "İçim",
         "packagePriceTl": 73.5,
         "unitPriceTl": 0.147
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 77.0,
+        "unitPriceTl": 0.154
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 72.5,
+        "unitPriceTl": 0.145
+      },
+      "OZDILEK": {
+        "brand": "Sütaş",
+        "packagePriceTl": 74.5,
+        "unitPriceTl": 0.149
+      },
+      "YUNUS": {
+        "brand": "Pınar",
+        "packagePriceTl": 75.5,
+        "unitPriceTl": 0.151
+      },
+      "ONUR": {
+        "brand": "Sütaş",
+        "packagePriceTl": 77.0,
+        "unitPriceTl": 0.154
       }
     },
     "kcalPerUnit": 1.03,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Beyaz peynir",
@@ -826,10 +1201,35 @@
         "brand": "İçim",
         "packagePriceTl": 160.0,
         "unitPriceTl": 0.32
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 165.5,
+        "unitPriceTl": 0.331
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 156.0,
+        "unitPriceTl": 0.312
+      },
+      "OZDILEK": {
+        "brand": "Sütaş",
+        "packagePriceTl": 164.0,
+        "unitPriceTl": 0.328
+      },
+      "YUNUS": {
+        "brand": "Pınar",
+        "packagePriceTl": 156.0,
+        "unitPriceTl": 0.312
+      },
+      "ONUR": {
+        "brand": "Sütaş",
+        "packagePriceTl": 154.0,
+        "unitPriceTl": 0.308
       }
     },
     "kcalPerUnit": 2.65,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Kaşar peyniri",
@@ -878,10 +1278,35 @@
         "brand": "Sütaş",
         "packagePriceTl": 222.0,
         "unitPriceTl": 0.444
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 226.5,
+        "unitPriceTl": 0.453
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 222.0,
+        "unitPriceTl": 0.444
+      },
+      "OZDILEK": {
+        "brand": "Sütaş",
+        "packagePriceTl": 224.5,
+        "unitPriceTl": 0.449
+      },
+      "YUNUS": {
+        "brand": "Pınar",
+        "packagePriceTl": 231.5,
+        "unitPriceTl": 0.463
+      },
+      "ONUR": {
+        "brand": "Sütaş",
+        "packagePriceTl": 226.5,
+        "unitPriceTl": 0.453
       }
     },
     "kcalPerUnit": 3.55,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Labne",
@@ -891,7 +1316,7 @@
     "bimPackagePriceTl": 54.5,
     "sokPackagePriceTl": 52.5,
     "a101PackagePriceTl": 55.5,
-    "unitPriceTl": 0.291667,
+    "unitPriceTl": 0.2917,
     "bimPriceTl": 0.302778,
     "sokPriceTl": 0.291667,
     "a101PriceTl": 0.308333,
@@ -930,10 +1355,35 @@
         "brand": "İçim",
         "packagePriceTl": 55.0,
         "unitPriceTl": 0.305556
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 58.5,
+        "unitPriceTl": 0.325
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 57.0,
+        "unitPriceTl": 0.3167
+      },
+      "OZDILEK": {
+        "brand": "Sütaş",
+        "packagePriceTl": 58.0,
+        "unitPriceTl": 0.3222
+      },
+      "YUNUS": {
+        "brand": "Pınar",
+        "packagePriceTl": 56.0,
+        "unitPriceTl": 0.3111
+      },
+      "ONUR": {
+        "brand": "Sütaş",
+        "packagePriceTl": 57.0,
+        "unitPriceTl": 0.3167
       }
     },
     "kcalPerUnit": 2.15,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Sıvı krema",
@@ -982,10 +1432,35 @@
         "brand": "İçim",
         "packagePriceTl": 46.0,
         "unitPriceTl": 0.23
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 46.5,
+        "unitPriceTl": 0.2325
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 43.5,
+        "unitPriceTl": 0.2175
+      },
+      "OZDILEK": {
+        "brand": "Sütaş",
+        "packagePriceTl": 46.5,
+        "unitPriceTl": 0.2325
+      },
+      "YUNUS": {
+        "brand": "Pınar",
+        "packagePriceTl": 44.5,
+        "unitPriceTl": 0.2225
+      },
+      "ONUR": {
+        "brand": "Sütaş",
+        "packagePriceTl": 45.0,
+        "unitPriceTl": 0.225
       }
     },
     "kcalPerUnit": 3.4,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Krem şanti",
@@ -1034,10 +1509,35 @@
         "brand": "Kent Boringer",
         "packagePriceTl": 35.5,
         "unitPriceTl": 35.5
+      },
+      "CARREFOURSA": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 36.0,
+        "unitPriceTl": 36.0
+      },
+      "TARIM_KREDI": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 34.0,
+        "unitPriceTl": 34.0
+      },
+      "OZDILEK": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 35.0,
+        "unitPriceTl": 35.0
+      },
+      "YUNUS": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 35.5,
+        "unitPriceTl": 35.5
+      },
+      "ONUR": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 36.0,
+        "unitPriceTl": 36.0
       }
     },
     "kcalPerUnit": 390.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Fıstık ezmesi",
@@ -1086,10 +1586,35 @@
         "brand": "Torku",
         "packagePriceTl": 141.0,
         "unitPriceTl": 7.05
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 150.0,
+        "unitPriceTl": 7.5
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 141.0,
+        "unitPriceTl": 7.05
+      },
+      "OZDILEK": {
+        "brand": "Gold",
+        "packagePriceTl": 148.5,
+        "unitPriceTl": 7.425
+      },
+      "YUNUS": {
+        "brand": "Gold",
+        "packagePriceTl": 141.0,
+        "unitPriceTl": 7.05
+      },
+      "ONUR": {
+        "brand": "Gold",
+        "packagePriceTl": 139.5,
+        "unitPriceTl": 6.975
       }
     },
     "kcalPerUnit": 94.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Fındık kreması",
@@ -1138,10 +1663,35 @@
         "brand": "Torku Banada",
         "packagePriceTl": 110.0,
         "unitPriceTl": 5.0
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 111.0,
+        "unitPriceTl": 5.0455
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 108.5,
+        "unitPriceTl": 4.9318
+      },
+      "OZDILEK": {
+        "brand": "Sütaş",
+        "packagePriceTl": 110.0,
+        "unitPriceTl": 5.0
+      },
+      "YUNUS": {
+        "brand": "Pınar",
+        "packagePriceTl": 113.0,
+        "unitPriceTl": 5.1364
+      },
+      "ONUR": {
+        "brand": "Sütaş",
+        "packagePriceTl": 111.0,
+        "unitPriceTl": 5.0455
       }
     },
     "kcalPerUnit": 81.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Bal",
@@ -1190,10 +1740,35 @@
         "brand": "Muş Çiçek Balı",
         "packagePriceTl": 169.0,
         "unitPriceTl": 2.6
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 187.0,
+        "unitPriceTl": 2.8769
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 182.0,
+        "unitPriceTl": 2.8
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 185.5,
+        "unitPriceTl": 2.8538
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 180.0,
+        "unitPriceTl": 2.7692
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 182.0,
+        "unitPriceTl": 2.8
       }
     },
     "kcalPerUnit": 21.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Pekmez",
@@ -1203,7 +1778,7 @@
     "bimPackagePriceTl": 139.0,
     "sokPackagePriceTl": 145.0,
     "a101PackagePriceTl": 132.5,
-    "unitPriceTl": 2.944444,
+    "unitPriceTl": 2.9444,
     "bimPriceTl": 3.088889,
     "sokPriceTl": 3.222222,
     "a101PriceTl": 2.944444,
@@ -1242,10 +1817,35 @@
         "brand": "Torku",
         "packagePriceTl": 144.0,
         "unitPriceTl": 3.2
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 146.5,
+        "unitPriceTl": 3.2556
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 138.0,
+        "unitPriceTl": 3.0667
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 146.5,
+        "unitPriceTl": 3.2556
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 141.0,
+        "unitPriceTl": 3.1333
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 142.5,
+        "unitPriceTl": 3.1667
       }
     },
     "kcalPerUnit": 58.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Tahin",
@@ -1294,10 +1894,35 @@
         "brand": "Seyidoğlu",
         "packagePriceTl": 171.0,
         "unitPriceTl": 4.885714
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 176.0,
+        "unitPriceTl": 5.0286
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 166.0,
+        "unitPriceTl": 4.7429
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 171.0,
+        "unitPriceTl": 4.8857
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 173.0,
+        "unitPriceTl": 4.9429
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 176.0,
+        "unitPriceTl": 5.0286
       }
     },
     "kcalPerUnit": 89.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "İnce bulgur",
@@ -1346,10 +1971,35 @@
         "brand": "Yayla",
         "packagePriceTl": 44.5,
         "unitPriceTl": 0.0445
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 48.0,
+        "unitPriceTl": 0.048
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 45.0,
+        "unitPriceTl": 0.045
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 47.5,
+        "unitPriceTl": 0.0475
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 45.0,
+        "unitPriceTl": 0.045
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 44.5,
+        "unitPriceTl": 0.0445
       }
     },
     "kcalPerUnit": 3.42,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Kuskus",
@@ -1398,10 +2048,35 @@
         "brand": "Nuhun Ankara",
         "packagePriceTl": 29.0,
         "unitPriceTl": 0.058
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 30.0,
+        "unitPriceTl": 0.06
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 29.5,
+        "unitPriceTl": 0.059
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 29.5,
+        "unitPriceTl": 0.059
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 30.5,
+        "unitPriceTl": 0.061
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 30.0,
+        "unitPriceTl": 0.06
       }
     },
     "kcalPerUnit": 3.6,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Hazır noodle",
@@ -1450,10 +2125,35 @@
         "brand": "Indomie",
         "packagePriceTl": 16.0,
         "unitPriceTl": 16.0
+      },
+      "CARREFOURSA": {
+        "brand": "Indomie",
+        "packagePriceTl": 16.5,
+        "unitPriceTl": 16.5
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 16.0,
+        "unitPriceTl": 16.0
+      },
+      "OZDILEK": {
+        "brand": "Indomie",
+        "packagePriceTl": 16.5,
+        "unitPriceTl": 16.5
+      },
+      "YUNUS": {
+        "brand": "Indomie",
+        "packagePriceTl": 16.0,
+        "unitPriceTl": 16.0
+      },
+      "ONUR": {
+        "brand": "Indomie",
+        "packagePriceTl": 16.0,
+        "unitPriceTl": 16.0
       }
     },
     "kcalPerUnit": 340.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Hazır çorba",
@@ -1502,10 +2202,35 @@
         "brand": "Bizim Mutfak",
         "packagePriceTl": 22.5,
         "unitPriceTl": 22.5
+      },
+      "CARREFOURSA": {
+        "brand": "Knorr",
+        "packagePriceTl": 23.5,
+        "unitPriceTl": 23.5
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 22.0,
+        "unitPriceTl": 22.0
+      },
+      "OZDILEK": {
+        "brand": "Knorr",
+        "packagePriceTl": 23.5,
+        "unitPriceTl": 23.5
+      },
+      "YUNUS": {
+        "brand": "Knorr",
+        "packagePriceTl": 22.5,
+        "unitPriceTl": 22.5
+      },
+      "ONUR": {
+        "brand": "Knorr",
+        "packagePriceTl": 23.0,
+        "unitPriceTl": 23.0
       }
     },
     "kcalPerUnit": 220.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Lavaş",
@@ -1554,10 +2279,35 @@
         "brand": "Mugi Fırın",
         "packagePriceTl": 54.5,
         "unitPriceTl": 6.8125
+      },
+      "CARREFOURSA": {
+        "brand": "Uno",
+        "packagePriceTl": 62.0,
+        "unitPriceTl": 7.75
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 58.5,
+        "unitPriceTl": 7.3125
+      },
+      "OZDILEK": {
+        "brand": "Uno",
+        "packagePriceTl": 60.5,
+        "unitPriceTl": 7.5625
+      },
+      "YUNUS": {
+        "brand": "Uno",
+        "packagePriceTl": 61.0,
+        "unitPriceTl": 7.625
+      },
+      "ONUR": {
+        "brand": "Uno",
+        "packagePriceTl": 62.0,
+        "unitPriceTl": 7.75
       }
     },
     "kcalPerUnit": 185.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Tam buğday ekmek",
@@ -1567,7 +2317,7 @@
     "bimPackagePriceTl": 54.5,
     "sokPackagePriceTl": 58.5,
     "a101PackagePriceTl": 51.5,
-    "unitPriceTl": 3.678571,
+    "unitPriceTl": 3.6786,
     "bimPriceTl": 3.892857,
     "sokPriceTl": 4.178571,
     "a101PriceTl": 3.678571,
@@ -1606,10 +2356,35 @@
         "brand": "Uno",
         "packagePriceTl": 56.0,
         "unitPriceTl": 4.0
+      },
+      "CARREFOURSA": {
+        "brand": "Uno",
+        "packagePriceTl": 58.5,
+        "unitPriceTl": 4.1786
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 55.0,
+        "unitPriceTl": 3.9286
+      },
+      "OZDILEK": {
+        "brand": "Uno",
+        "packagePriceTl": 58.0,
+        "unitPriceTl": 4.1429
+      },
+      "YUNUS": {
+        "brand": "Uno",
+        "packagePriceTl": 55.0,
+        "unitPriceTl": 3.9286
+      },
+      "ONUR": {
+        "brand": "Uno",
+        "packagePriceTl": 54.5,
+        "unitPriceTl": 3.8929
       }
     },
     "kcalPerUnit": 74.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Simit",
@@ -1658,10 +2433,35 @@
         "brand": "Mugi Fırın",
         "packagePriceTl": 17.5,
         "unitPriceTl": 17.5
+      },
+      "CARREFOURSA": {
+        "brand": "Migros Fırın",
+        "packagePriceTl": 21.0,
+        "unitPriceTl": 21.0
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 20.5,
+        "unitPriceTl": 20.5
+      },
+      "OZDILEK": {
+        "brand": "Furpa Fırın",
+        "packagePriceTl": 21.0,
+        "unitPriceTl": 21.0
+      },
+      "YUNUS": {
+        "brand": "Furpa Fırın",
+        "packagePriceTl": 21.5,
+        "unitPriceTl": 21.5
+      },
+      "ONUR": {
+        "brand": "Furpa Fırın",
+        "packagePriceTl": 21.0,
+        "unitPriceTl": 21.0
       }
     },
     "kcalPerUnit": 275.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Zeytin",
@@ -1710,10 +2510,35 @@
         "brand": "Marmarabirlik",
         "packagePriceTl": 136.5,
         "unitPriceTl": 0.273
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 148.5,
+        "unitPriceTl": 0.297
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 144.0,
+        "unitPriceTl": 0.288
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 147.0,
+        "unitPriceTl": 0.294
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 142.5,
+        "unitPriceTl": 0.285
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 144.0,
+        "unitPriceTl": 0.288
       }
     },
     "kcalPerUnit": 1.45,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Domates",
@@ -1762,10 +2587,35 @@
         "brand": "Mugi Manav",
         "packagePriceTl": 8.5,
         "unitPriceTl": 8.5
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour Manav",
+        "packagePriceTl": 10.0,
+        "unitPriceTl": 10.0
+      },
+      "TARIM_KREDI": {
+        "brand": "TK Manav",
+        "packagePriceTl": 9.5,
+        "unitPriceTl": 9.5
+      },
+      "OZDILEK": {
+        "brand": "Özdilek Manav",
+        "packagePriceTl": 10.0,
+        "unitPriceTl": 10.0
+      },
+      "YUNUS": {
+        "brand": "Yunus Manav",
+        "packagePriceTl": 9.5,
+        "unitPriceTl": 9.5
+      },
+      "ONUR": {
+        "brand": "Onur Manav",
+        "packagePriceTl": 10.0,
+        "unitPriceTl": 10.0
       }
     },
     "kcalPerUnit": 22.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Salatalık",
@@ -1814,10 +2664,35 @@
         "brand": "Mugi Manav",
         "packagePriceTl": 7.5,
         "unitPriceTl": 7.5
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour Manav",
+        "packagePriceTl": 9.0,
+        "unitPriceTl": 9.0
+      },
+      "TARIM_KREDI": {
+        "brand": "TK Manav",
+        "packagePriceTl": 8.5,
+        "unitPriceTl": 8.5
+      },
+      "OZDILEK": {
+        "brand": "Özdilek Manav",
+        "packagePriceTl": 9.0,
+        "unitPriceTl": 9.0
+      },
+      "YUNUS": {
+        "brand": "Yunus Manav",
+        "packagePriceTl": 9.0,
+        "unitPriceTl": 9.0
+      },
+      "ONUR": {
+        "brand": "Onur Manav",
+        "packagePriceTl": 9.0,
+        "unitPriceTl": 9.0
       }
     },
     "kcalPerUnit": 22.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Marul",
@@ -1827,7 +2702,7 @@
     "bimPackagePriceTl": 34.5,
     "sokPackagePriceTl": 38.5,
     "a101PackagePriceTl": 32.5,
-    "unitPriceTl": 2.03125,
+    "unitPriceTl": 2.0312,
     "bimPriceTl": 2.15625,
     "sokPriceTl": 2.40625,
     "a101PriceTl": 2.03125,
@@ -1866,10 +2741,35 @@
         "brand": "Mugi Manav",
         "packagePriceTl": 36.5,
         "unitPriceTl": 2.28125
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour Manav",
+        "packagePriceTl": 38.0,
+        "unitPriceTl": 2.375
+      },
+      "TARIM_KREDI": {
+        "brand": "TK Manav",
+        "packagePriceTl": 36.0,
+        "unitPriceTl": 2.25
+      },
+      "OZDILEK": {
+        "brand": "Özdilek Manav",
+        "packagePriceTl": 37.5,
+        "unitPriceTl": 2.3438
+      },
+      "YUNUS": {
+        "brand": "Yunus Manav",
+        "packagePriceTl": 36.0,
+        "unitPriceTl": 2.25
+      },
+      "ONUR": {
+        "brand": "Onur Manav",
+        "packagePriceTl": 35.5,
+        "unitPriceTl": 2.2188
       }
     },
     "kcalPerUnit": 2.5,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Yeşil biber",
@@ -1918,10 +2818,35 @@
         "brand": "Mugi Manav",
         "packagePriceTl": 5.0,
         "unitPriceTl": 5.0
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour Manav",
+        "packagePriceTl": 4.5,
+        "unitPriceTl": 4.5
+      },
+      "TARIM_KREDI": {
+        "brand": "TK Manav",
+        "packagePriceTl": 4.5,
+        "unitPriceTl": 4.5
+      },
+      "OZDILEK": {
+        "brand": "Özdilek Manav",
+        "packagePriceTl": 4.5,
+        "unitPriceTl": 4.5
+      },
+      "YUNUS": {
+        "brand": "Yunus Manav",
+        "packagePriceTl": 5.0,
+        "unitPriceTl": 5.0
+      },
+      "ONUR": {
+        "brand": "Onur Manav",
+        "packagePriceTl": 4.5,
+        "unitPriceTl": 4.5
       }
     },
     "kcalPerUnit": 10.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Limon suyu",
@@ -1931,7 +2856,7 @@
     "bimPackagePriceTl": 49.5,
     "sokPackagePriceTl": 52.5,
     "a101PackagePriceTl": 46.5,
-    "unitPriceTl": 1.409091,
+    "unitPriceTl": 1.4091,
     "bimPriceTl": 1.5,
     "sokPriceTl": 1.590909,
     "a101PriceTl": 1.409091,
@@ -1970,10 +2895,35 @@
         "brand": "Kemal Kükrer",
         "packagePriceTl": 50.0,
         "unitPriceTl": 1.515152
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 53.0,
+        "unitPriceTl": 1.6061
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 51.0,
+        "unitPriceTl": 1.5455
+      },
+      "OZDILEK": {
+        "brand": "Kühne",
+        "packagePriceTl": 52.5,
+        "unitPriceTl": 1.5909
+      },
+      "YUNUS": {
+        "brand": "Kühne",
+        "packagePriceTl": 50.5,
+        "unitPriceTl": 1.5303
+      },
+      "ONUR": {
+        "brand": "Kühne",
+        "packagePriceTl": 51.0,
+        "unitPriceTl": 1.5455
       }
     },
     "kcalPerUnit": 4.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Zeytinyağı",
@@ -1983,7 +2933,7 @@
     "bimPackagePriceTl": 315.0,
     "sokPackagePriceTl": 304.0,
     "a101PackagePriceTl": 319.0,
-    "unitPriceTl": 4.530303,
+    "unitPriceTl": 4.5303,
     "bimPriceTl": 4.772727,
     "sokPriceTl": 4.606061,
     "a101PriceTl": 4.833333,
@@ -2022,10 +2972,35 @@
         "brand": "Komili",
         "packagePriceTl": 312.0,
         "unitPriceTl": 4.727273
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 325.0,
+        "unitPriceTl": 4.9242
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 306.0,
+        "unitPriceTl": 4.6364
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 325.0,
+        "unitPriceTl": 4.9242
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 312.5,
+        "unitPriceTl": 4.7348
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 315.5,
+        "unitPriceTl": 4.7803
       }
     },
     "kcalPerUnit": 119.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Salça",
@@ -2035,7 +3010,7 @@
     "bimPackagePriceTl": 74.5,
     "sokPackagePriceTl": 78.5,
     "a101PackagePriceTl": 71.5,
-    "unitPriceTl": 1.702381,
+    "unitPriceTl": 1.7024,
     "bimPriceTl": 1.77381,
     "sokPriceTl": 1.869048,
     "a101PriceTl": 1.702381,
@@ -2074,10 +3049,35 @@
         "brand": "Öncü",
         "packagePriceTl": 77.5,
         "unitPriceTl": 1.845238
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 78.5,
+        "unitPriceTl": 1.869
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 74.0,
+        "unitPriceTl": 1.7619
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 76.0,
+        "unitPriceTl": 1.8095
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 77.0,
+        "unitPriceTl": 1.8333
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 78.5,
+        "unitPriceTl": 1.869
       }
     },
     "kcalPerUnit": 14.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Nar ekşisi",
@@ -2087,7 +3087,7 @@
     "bimPackagePriceTl": 99.5,
     "sokPackagePriceTl": 105.0,
     "a101PackagePriceTl": 94.5,
-    "unitPriceTl": 5.558824,
+    "unitPriceTl": 5.5588,
     "bimPriceTl": 5.852941,
     "sokPriceTl": 6.176471,
     "a101PriceTl": 5.558824,
@@ -2126,10 +3126,35 @@
         "brand": "Kemal Kükrer",
         "packagePriceTl": 99.5,
         "unitPriceTl": 5.852941
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 107.5,
+        "unitPriceTl": 6.3235
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 101.0,
+        "unitPriceTl": 5.9412
+      },
+      "OZDILEK": {
+        "brand": "Kemal Kükrer",
+        "packagePriceTl": 106.5,
+        "unitPriceTl": 6.2647
+      },
+      "YUNUS": {
+        "brand": "Kemal Kükrer",
+        "packagePriceTl": 101.0,
+        "unitPriceTl": 5.9412
+      },
+      "ONUR": {
+        "brand": "Kemal Kükrer",
+        "packagePriceTl": 100.0,
+        "unitPriceTl": 5.8824
       }
     },
     "kcalPerUnit": 45.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Chia tohumu",
@@ -2139,7 +3164,7 @@
     "bimPackagePriceTl": 64.5,
     "sokPackagePriceTl": 72.5,
     "a101PackagePriceTl": 68.5,
-    "unitPriceTl": 4.03125,
+    "unitPriceTl": 4.0312,
     "bimPriceTl": 4.03125,
     "sokPriceTl": 4.53125,
     "a101PriceTl": 4.28125,
@@ -2178,10 +3203,35 @@
         "brand": "Yayla",
         "packagePriceTl": 69.5,
         "unitPriceTl": 4.34375
+      },
+      "CARREFOURSA": {
+        "brand": "M Life",
+        "packagePriceTl": 69.0,
+        "unitPriceTl": 4.3125
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 67.5,
+        "unitPriceTl": 4.2188
+      },
+      "OZDILEK": {
+        "brand": "Yayla",
+        "packagePriceTl": 68.0,
+        "unitPriceTl": 4.25
+      },
+      "YUNUS": {
+        "brand": "Yayla",
+        "packagePriceTl": 70.0,
+        "unitPriceTl": 4.375
+      },
+      "ONUR": {
+        "brand": "Yayla",
+        "packagePriceTl": 69.0,
+        "unitPriceTl": 4.3125
       }
     },
     "kcalPerUnit": 58.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Kuru üzüm",
@@ -2230,10 +3280,35 @@
         "brand": "Tadım",
         "packagePriceTl": 70.0,
         "unitPriceTl": 0.28
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 73.0,
+        "unitPriceTl": 0.292
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 71.0,
+        "unitPriceTl": 0.284
+      },
+      "OZDILEK": {
+        "brand": "Tadım",
+        "packagePriceTl": 72.5,
+        "unitPriceTl": 0.29
+      },
+      "YUNUS": {
+        "brand": "Tadım",
+        "packagePriceTl": 70.5,
+        "unitPriceTl": 0.282
+      },
+      "ONUR": {
+        "brand": "Tadım",
+        "packagePriceTl": 71.0,
+        "unitPriceTl": 0.284
       }
     },
     "kcalPerUnit": 2.99,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Ceviz içi",
@@ -2243,7 +3318,7 @@
     "bimPackagePriceTl": 109.0,
     "sokPackagePriceTl": 104.5,
     "a101PackagePriceTl": 112.0,
-    "unitPriceTl": 0.663333,
+    "unitPriceTl": 0.6633,
     "bimPriceTl": 0.726667,
     "sokPriceTl": 0.696667,
     "a101PriceTl": 0.746667,
@@ -2282,10 +3357,35 @@
         "brand": "Mugi Kuruyemiş",
         "packagePriceTl": 99.5,
         "unitPriceTl": 0.663333
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 115.0,
+        "unitPriceTl": 0.7667
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 108.5,
+        "unitPriceTl": 0.7233
+      },
+      "OZDILEK": {
+        "brand": "Tadım",
+        "packagePriceTl": 115.0,
+        "unitPriceTl": 0.7667
+      },
+      "YUNUS": {
+        "brand": "Tadım",
+        "packagePriceTl": 110.5,
+        "unitPriceTl": 0.7367
+      },
+      "ONUR": {
+        "brand": "Tadım",
+        "packagePriceTl": 111.5,
+        "unitPriceTl": 0.7433
       }
     },
     "kcalPerUnit": 6.54,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Kakao",
@@ -2334,10 +3434,35 @@
         "brand": "Ülker",
         "packagePriceTl": 65.0,
         "unitPriceTl": 2.6
+      },
+      "CARREFOURSA": {
+        "brand": "Ülker",
+        "packagePriceTl": 68.0,
+        "unitPriceTl": 2.72
+      },
+      "TARIM_KREDI": {
+        "brand": "Ülker",
+        "packagePriceTl": 64.0,
+        "unitPriceTl": 2.56
+      },
+      "OZDILEK": {
+        "brand": "Ülker",
+        "packagePriceTl": 66.0,
+        "unitPriceTl": 2.64
+      },
+      "YUNUS": {
+        "brand": "Ülker",
+        "packagePriceTl": 67.0,
+        "unitPriceTl": 2.68
+      },
+      "ONUR": {
+        "brand": "Ülker",
+        "packagePriceTl": 68.0,
+        "unitPriceTl": 2.72
       }
     },
     "kcalPerUnit": 7.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Tarçın",
@@ -2386,10 +3511,35 @@
         "brand": "Bağdat",
         "packagePriceTl": 33.5,
         "unitPriceTl": 1.34
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 36.0,
+        "unitPriceTl": 1.44
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 34.0,
+        "unitPriceTl": 1.36
+      },
+      "OZDILEK": {
+        "brand": "Bağdat",
+        "packagePriceTl": 36.0,
+        "unitPriceTl": 1.44
+      },
+      "YUNUS": {
+        "brand": "Bağdat",
+        "packagePriceTl": 34.0,
+        "unitPriceTl": 1.36
+      },
+      "ONUR": {
+        "brand": "Bağdat",
+        "packagePriceTl": 33.5,
+        "unitPriceTl": 1.34
       }
     },
     "kcalPerUnit": 6.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Hindistan cevizi",
@@ -2399,7 +3549,7 @@
     "bimPackagePriceTl": 44.5,
     "sokPackagePriceTl": 47.5,
     "a101PackagePriceTl": 41.5,
-    "unitPriceTl": 3.458333,
+    "unitPriceTl": 3.4583,
     "bimPriceTl": 3.708333,
     "sokPriceTl": 3.958333,
     "a101PriceTl": 3.458333,
@@ -2438,10 +3588,35 @@
         "brand": "Bağdat",
         "packagePriceTl": 45.5,
         "unitPriceTl": 3.791667
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 46.0,
+        "unitPriceTl": 3.8333
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 45.0,
+        "unitPriceTl": 3.75
+      },
+      "OZDILEK": {
+        "brand": "Bağdat",
+        "packagePriceTl": 45.5,
+        "unitPriceTl": 3.7917
+      },
+      "YUNUS": {
+        "brand": "Bağdat",
+        "packagePriceTl": 46.5,
+        "unitPriceTl": 3.875
+      },
+      "ONUR": {
+        "brand": "Bağdat",
+        "packagePriceTl": 46.0,
+        "unitPriceTl": 3.8333
       }
     },
     "kcalPerUnit": 52.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Hindi füme",
@@ -2490,10 +3665,35 @@
         "brand": "Pınar",
         "packagePriceTl": 66.0,
         "unitPriceTl": 0.44
+      },
+      "CARREFOURSA": {
+        "brand": "Polonez",
+        "packagePriceTl": 69.0,
+        "unitPriceTl": 0.46
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 67.0,
+        "unitPriceTl": 0.4467
+      },
+      "OZDILEK": {
+        "brand": "Polonez",
+        "packagePriceTl": 68.5,
+        "unitPriceTl": 0.4567
+      },
+      "YUNUS": {
+        "brand": "Polonez",
+        "packagePriceTl": 66.5,
+        "unitPriceTl": 0.4433
+      },
+      "ONUR": {
+        "brand": "Polonez",
+        "packagePriceTl": 67.0,
+        "unitPriceTl": 0.4467
       }
     },
     "kcalPerUnit": 1.1,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Çiğ badem",
@@ -2503,7 +3703,7 @@
     "bimPackagePriceTl": 104.5,
     "sokPackagePriceTl": 99.5,
     "a101PackagePriceTl": 106.5,
-    "unitPriceTl": 0.663333,
+    "unitPriceTl": 0.6633,
     "bimPriceTl": 0.696667,
     "sokPriceTl": 0.663333,
     "a101PriceTl": 0.71,
@@ -2542,10 +3742,35 @@
         "brand": "Tadım",
         "packagePriceTl": 103.5,
         "unitPriceTl": 0.69
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 108.0,
+        "unitPriceTl": 0.72
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 101.5,
+        "unitPriceTl": 0.6767
+      },
+      "OZDILEK": {
+        "brand": "Tadım",
+        "packagePriceTl": 108.0,
+        "unitPriceTl": 0.72
+      },
+      "YUNUS": {
+        "brand": "Tadım",
+        "packagePriceTl": 104.0,
+        "unitPriceTl": 0.6933
+      },
+      "ONUR": {
+        "brand": "Tadım",
+        "packagePriceTl": 105.0,
+        "unitPriceTl": 0.7
       }
     },
     "kcalPerUnit": 5.79,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Petibör bisküvi",
@@ -2594,10 +3819,35 @@
         "brand": "Eti Petibör",
         "packagePriceTl": 29.5,
         "unitPriceTl": 29.5
+      },
+      "CARREFOURSA": {
+        "brand": "Ülker Pötibör",
+        "packagePriceTl": 31.0,
+        "unitPriceTl": 31.0
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 29.5,
+        "unitPriceTl": 29.5
+      },
+      "OZDILEK": {
+        "brand": "Ülker Pötibör",
+        "packagePriceTl": 30.0,
+        "unitPriceTl": 30.0
+      },
+      "YUNUS": {
+        "brand": "Ülker Pötibör",
+        "packagePriceTl": 30.5,
+        "unitPriceTl": 30.5
+      },
+      "ONUR": {
+        "brand": "Ülker Pötibör",
+        "packagePriceTl": 31.0,
+        "unitPriceTl": 31.0
       }
     },
     "kcalPerUnit": 770.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Kedi dili bisküvi",
@@ -2646,10 +3896,35 @@
         "brand": "Bonomi",
         "packagePriceTl": 71.0,
         "unitPriceTl": 71.0
+      },
+      "CARREFOURSA": {
+        "brand": "Uno",
+        "packagePriceTl": 75.5,
+        "unitPriceTl": 75.5
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 71.0,
+        "unitPriceTl": 71.0
+      },
+      "OZDILEK": {
+        "brand": "Uno",
+        "packagePriceTl": 74.5,
+        "unitPriceTl": 74.5
+      },
+      "YUNUS": {
+        "brand": "Uno",
+        "packagePriceTl": 71.0,
+        "unitPriceTl": 71.0
+      },
+      "ONUR": {
+        "brand": "Uno",
+        "packagePriceTl": 70.5,
+        "unitPriceTl": 70.5
       }
     },
     "kcalPerUnit": 760.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Yulaflı bisküvi",
@@ -2698,10 +3973,35 @@
         "brand": "Ülker Saklıköy",
         "packagePriceTl": 35.0,
         "unitPriceTl": 35.0
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 34.5,
+        "unitPriceTl": 34.5
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 34.0,
+        "unitPriceTl": 34.0
+      },
+      "OZDILEK": {
+        "brand": "Eti Burçak",
+        "packagePriceTl": 34.5,
+        "unitPriceTl": 34.5
+      },
+      "YUNUS": {
+        "brand": "Eti Burçak",
+        "packagePriceTl": 35.5,
+        "unitPriceTl": 35.5
+      },
+      "ONUR": {
+        "brand": "Eti Burçak",
+        "packagePriceTl": 34.5,
+        "unitPriceTl": 34.5
       }
     },
     "kcalPerUnit": 605.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Bitter çikolata",
@@ -2711,7 +4011,7 @@
     "bimPackagePriceTl": 51.5,
     "sokPackagePriceTl": 48.5,
     "a101PackagePriceTl": 52.5,
-    "unitPriceTl": 0.60625,
+    "unitPriceTl": 0.6062,
     "bimPriceTl": 0.64375,
     "sokPriceTl": 0.60625,
     "a101PriceTl": 0.65625,
@@ -2750,10 +4050,35 @@
         "brand": "Ülker",
         "packagePriceTl": 51.0,
         "unitPriceTl": 0.6375
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 54.5,
+        "unitPriceTl": 0.6813
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 53.0,
+        "unitPriceTl": 0.6625
+      },
+      "OZDILEK": {
+        "brand": "Eti Karam",
+        "packagePriceTl": 54.0,
+        "unitPriceTl": 0.675
+      },
+      "YUNUS": {
+        "brand": "Eti Karam",
+        "packagePriceTl": 52.5,
+        "unitPriceTl": 0.6562
+      },
+      "ONUR": {
+        "brand": "Eti Karam",
+        "packagePriceTl": 53.0,
+        "unitPriceTl": 0.6625
       }
     },
     "kcalPerUnit": 5.46,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Sütlü çikolata",
@@ -2763,7 +4088,7 @@
     "bimPackagePriceTl": 49.5,
     "sokPackagePriceTl": 46.5,
     "a101PackagePriceTl": 50.5,
-    "unitPriceTl": 0.58125,
+    "unitPriceTl": 0.5813,
     "bimPriceTl": 0.61875,
     "sokPriceTl": 0.58125,
     "a101PriceTl": 0.63125,
@@ -2802,10 +4127,35 @@
         "brand": "Ülker",
         "packagePriceTl": 49.5,
         "unitPriceTl": 0.61875
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 52.0,
+        "unitPriceTl": 0.65
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 48.5,
+        "unitPriceTl": 0.6062
+      },
+      "OZDILEK": {
+        "brand": "Sütaş",
+        "packagePriceTl": 52.0,
+        "unitPriceTl": 0.65
+      },
+      "YUNUS": {
+        "brand": "Pınar",
+        "packagePriceTl": 49.5,
+        "unitPriceTl": 0.6188
+      },
+      "ONUR": {
+        "brand": "Sütaş",
+        "packagePriceTl": 50.0,
+        "unitPriceTl": 0.625
       }
     },
     "kcalPerUnit": 5.35,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Tereyağı",
@@ -2854,10 +4204,35 @@
         "brand": "Sütaş",
         "packagePriceTl": 147.5,
         "unitPriceTl": 0.59
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 149.0,
+        "unitPriceTl": 0.596
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 140.0,
+        "unitPriceTl": 0.56
+      },
+      "OZDILEK": {
+        "brand": "Sütaş",
+        "packagePriceTl": 144.5,
+        "unitPriceTl": 0.578
+      },
+      "YUNUS": {
+        "brand": "Pınar",
+        "packagePriceTl": 146.0,
+        "unitPriceTl": 0.584
+      },
+      "ONUR": {
+        "brand": "Sütaş",
+        "packagePriceTl": 149.0,
+        "unitPriceTl": 0.596
       }
     },
     "kcalPerUnit": 7.17,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Un",
@@ -2867,7 +4242,7 @@
     "bimPackagePriceTl": 34.5,
     "sokPackagePriceTl": 31.5,
     "a101PackagePriceTl": 33.5,
-    "unitPriceTl": 0.39375,
+    "unitPriceTl": 0.3937,
     "bimPriceTl": 0.43125,
     "sokPriceTl": 0.39375,
     "a101PriceTl": 0.41875,
@@ -2906,10 +4281,35 @@
         "brand": "Söke",
         "packagePriceTl": 34.5,
         "unitPriceTl": 0.43125
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 36.5,
+        "unitPriceTl": 0.4562
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 34.5,
+        "unitPriceTl": 0.4313
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 36.0,
+        "unitPriceTl": 0.45
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 34.5,
+        "unitPriceTl": 0.4313
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 34.0,
+        "unitPriceTl": 0.425
       }
     },
     "kcalPerUnit": 36.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Toz şeker",
@@ -2919,7 +4319,7 @@
     "bimPackagePriceTl": 54.5,
     "sokPackagePriceTl": 51.5,
     "a101PackagePriceTl": 53.5,
-    "unitPriceTl": 0.686667,
+    "unitPriceTl": 0.6867,
     "bimPriceTl": 0.726667,
     "sokPriceTl": 0.686667,
     "a101PriceTl": 0.713333,
@@ -2958,10 +4358,35 @@
         "brand": "Türkşeker",
         "packagePriceTl": 53.0,
         "unitPriceTl": 0.706667
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 55.5,
+        "unitPriceTl": 0.74
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 54.5,
+        "unitPriceTl": 0.7267
+      },
+      "OZDILEK": {
+        "brand": "Özdilek",
+        "packagePriceTl": 55.0,
+        "unitPriceTl": 0.7333
+      },
+      "YUNUS": {
+        "brand": "Yunus",
+        "packagePriceTl": 57.0,
+        "unitPriceTl": 0.76
+      },
+      "ONUR": {
+        "brand": "Onur",
+        "packagePriceTl": 55.5,
+        "unitPriceTl": 0.74
       }
     },
     "kcalPerUnit": 48.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Kabartma tozu",
@@ -2971,7 +4396,7 @@
     "bimPackagePriceTl": 22.5,
     "sokPackagePriceTl": 23.5,
     "a101PackagePriceTl": 20.5,
-    "unitPriceTl": 1.708333,
+    "unitPriceTl": 1.7083,
     "bimPriceTl": 1.875,
     "sokPriceTl": 1.958333,
     "a101PriceTl": 1.708333,
@@ -3010,10 +4435,35 @@
         "brand": "Kent Boringer",
         "packagePriceTl": 22.5,
         "unitPriceTl": 1.875
+      },
+      "CARREFOURSA": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 23.5,
+        "unitPriceTl": 1.9583
+      },
+      "TARIM_KREDI": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 23.0,
+        "unitPriceTl": 1.9167
+      },
+      "OZDILEK": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 23.5,
+        "unitPriceTl": 1.9583
+      },
+      "YUNUS": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 23.0,
+        "unitPriceTl": 1.9167
+      },
+      "ONUR": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 23.0,
+        "unitPriceTl": 1.9167
       }
     },
     "kcalPerUnit": 2.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Vanilin",
@@ -3062,10 +4512,35 @@
         "brand": "Kent Boringer",
         "packagePriceTl": 22.5,
         "unitPriceTl": 4.5
+      },
+      "CARREFOURSA": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 23.5,
+        "unitPriceTl": 4.7
+      },
+      "TARIM_KREDI": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 22.0,
+        "unitPriceTl": 4.4
+      },
+      "OZDILEK": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 23.5,
+        "unitPriceTl": 4.7
+      },
+      "YUNUS": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 22.5,
+        "unitPriceTl": 4.5
+      },
+      "ONUR": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 23.0,
+        "unitPriceTl": 4.6
       }
     },
     "kcalPerUnit": 20.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Granül kahve",
@@ -3114,10 +4589,35 @@
         "brand": "Nescafe Classic",
         "packagePriceTl": 144.5,
         "unitPriceTl": 2.89
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 146.0,
+        "unitPriceTl": 2.92
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 137.5,
+        "unitPriceTl": 2.75
+      },
+      "OZDILEK": {
+        "brand": "Nescafe Classic",
+        "packagePriceTl": 142.0,
+        "unitPriceTl": 2.84
+      },
+      "YUNUS": {
+        "brand": "Nescafe Classic",
+        "packagePriceTl": 143.0,
+        "unitPriceTl": 2.86
+      },
+      "ONUR": {
+        "brand": "Nescafe Classic",
+        "packagePriceTl": 146.0,
+        "unitPriceTl": 2.92
       }
     },
     "kcalPerUnit": 2.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Puding tozu",
@@ -3166,10 +4666,35 @@
         "brand": "Kent Boringer",
         "packagePriceTl": 28.5,
         "unitPriceTl": 28.5
+      },
+      "CARREFOURSA": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 31.0,
+        "unitPriceTl": 31.0
+      },
+      "TARIM_KREDI": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 29.5,
+        "unitPriceTl": 29.5
+      },
+      "OZDILEK": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 31.0,
+        "unitPriceTl": 31.0
+      },
+      "YUNUS": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 29.5,
+        "unitPriceTl": 29.5
+      },
+      "ONUR": {
+        "brand": "Dr. Oetker",
+        "packagePriceTl": 29.0,
+        "unitPriceTl": 29.0
       }
     },
     "kcalPerUnit": 465.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Hazır çiğ köfte",
@@ -3179,7 +4704,7 @@
     "bimPackagePriceTl": 84.5,
     "sokPackagePriceTl": 92.5,
     "a101PackagePriceTl": 88.5,
-    "unitPriceTl": 0.21125,
+    "unitPriceTl": 0.2112,
     "bimPriceTl": 0.21125,
     "sokPriceTl": 0.23125,
     "a101PriceTl": 0.22125,
@@ -3218,10 +4743,35 @@
         "brand": "Komagene",
         "packagePriceTl": 89.5,
         "unitPriceTl": 0.22375
+      },
+      "CARREFOURSA": {
+        "brand": "Komagene",
+        "packagePriceTl": 89.0,
+        "unitPriceTl": 0.2225
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 87.0,
+        "unitPriceTl": 0.2175
+      },
+      "OZDILEK": {
+        "brand": "Oses",
+        "packagePriceTl": 88.0,
+        "unitPriceTl": 0.22
+      },
+      "YUNUS": {
+        "brand": "Oses",
+        "packagePriceTl": 90.5,
+        "unitPriceTl": 0.2263
+      },
+      "ONUR": {
+        "brand": "Oses",
+        "packagePriceTl": 89.0,
+        "unitPriceTl": 0.2225
       }
     },
     "kcalPerUnit": 1.85,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Tortilla cips",
@@ -3270,10 +4820,35 @@
         "brand": "Doritos",
         "packagePriceTl": 51.5,
         "unitPriceTl": 51.5
+      },
+      "CARREFOURSA": {
+        "brand": "Doritos",
+        "packagePriceTl": 55.5,
+        "unitPriceTl": 55.5
+      },
+      "TARIM_KREDI": {
+        "brand": "Doritos",
+        "packagePriceTl": 54.0,
+        "unitPriceTl": 54.0
+      },
+      "OZDILEK": {
+        "brand": "Doritos",
+        "packagePriceTl": 55.0,
+        "unitPriceTl": 55.0
+      },
+      "YUNUS": {
+        "brand": "Doritos",
+        "packagePriceTl": 53.0,
+        "unitPriceTl": 53.0
+      },
+      "ONUR": {
+        "brand": "Doritos",
+        "packagePriceTl": 54.0,
+        "unitPriceTl": 54.0
       }
     },
     "kcalPerUnit": 640.0,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Vanilyalı dondurma",
@@ -3322,10 +4897,35 @@
         "brand": "Golf Maraşım",
         "packagePriceTl": 142.5,
         "unitPriceTl": 0.285
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 156.0,
+        "unitPriceTl": 0.312
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 146.5,
+        "unitPriceTl": 0.293
+      },
+      "OZDILEK": {
+        "brand": "Golf Maraşım",
+        "packagePriceTl": 156.0,
+        "unitPriceTl": 0.312
+      },
+      "YUNUS": {
+        "brand": "Golf Maraşım",
+        "packagePriceTl": 149.5,
+        "unitPriceTl": 0.299
+      },
+      "ONUR": {
+        "brand": "Golf Maraşım",
+        "packagePriceTl": 151.0,
+        "unitPriceTl": 0.302
       }
     },
     "kcalPerUnit": 2.07,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Kakaolu dondurma",
@@ -3374,10 +4974,35 @@
         "brand": "Golf Maraşım",
         "packagePriceTl": 147.5,
         "unitPriceTl": 0.295
+      },
+      "CARREFOURSA": {
+        "brand": "Golf Maraşım",
+        "packagePriceTl": 162.5,
+        "unitPriceTl": 0.325
+      },
+      "TARIM_KREDI": {
+        "brand": "Golf Maraşım",
+        "packagePriceTl": 153.0,
+        "unitPriceTl": 0.306
+      },
+      "OZDILEK": {
+        "brand": "Golf Maraşım",
+        "packagePriceTl": 157.5,
+        "unitPriceTl": 0.315
+      },
+      "YUNUS": {
+        "brand": "Golf Maraşım",
+        "packagePriceTl": 159.0,
+        "unitPriceTl": 0.318
+      },
+      "ONUR": {
+        "brand": "Golf Maraşım",
+        "packagePriceTl": 162.5,
+        "unitPriceTl": 0.325
       }
     },
     "kcalPerUnit": 2.16,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   },
   {
     "name": "Çilekli dondurma",
@@ -3426,9 +5051,111 @@
         "brand": "Golf Maraşım",
         "packagePriceTl": 145.5,
         "unitPriceTl": 0.291
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour Manav",
+        "packagePriceTl": 163.0,
+        "unitPriceTl": 0.326
+      },
+      "TARIM_KREDI": {
+        "brand": "TK Manav",
+        "packagePriceTl": 153.5,
+        "unitPriceTl": 0.307
+      },
+      "OZDILEK": {
+        "brand": "Özdilek Manav",
+        "packagePriceTl": 161.0,
+        "unitPriceTl": 0.322
+      },
+      "YUNUS": {
+        "brand": "Yunus Manav",
+        "packagePriceTl": 153.5,
+        "unitPriceTl": 0.307
+      },
+      "ONUR": {
+        "brand": "Onur Manav",
+        "packagePriceTl": 152.0,
+        "unitPriceTl": 0.304
       }
     },
     "kcalPerUnit": 1.92,
-    "updatedLabel": "Aralık 2026 • 7 Süpermarket (BİM/ŞOK/A101/Migros/Metro/Furpa/Mugi) güncel raf fiyatları"
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
+  },
+  {
+    "name": "Yumurta",
+    "unit": "adet",
+    "packageLabel": "15'li (M boy)",
+    "packageUnits": 15.0,
+    "bimPackagePriceTl": 79.5,
+    "sokPackagePriceTl": 82.5,
+    "a101PackagePriceTl": 81.0,
+    "unitPriceTl": 5.3,
+    "bimPriceTl": 5.3,
+    "sokPriceTl": 5.5,
+    "a101PriceTl": 5.4,
+    "offers": {
+      "BIM": {
+        "brand": "Bili Bili",
+        "packagePriceTl": 79.5,
+        "unitPriceTl": 5.3
+      },
+      "SOK": {
+        "brand": "Anadolu Çiftliği",
+        "packagePriceTl": 82.5,
+        "unitPriceTl": 5.5
+      },
+      "A101": {
+        "brand": "Flotty",
+        "packagePriceTl": 81.0,
+        "unitPriceTl": 5.4
+      },
+      "MIGROS": {
+        "brand": "Migros",
+        "packagePriceTl": 85.5,
+        "unitPriceTl": 5.7
+      },
+      "METRO": {
+        "brand": "Aro",
+        "packagePriceTl": 84.0,
+        "unitPriceTl": 5.6
+      },
+      "FURPA": {
+        "brand": "Keskinoğlu",
+        "packagePriceTl": 80.5,
+        "unitPriceTl": 5.367
+      },
+      "MUGI": {
+        "brand": "Keskinoğlu",
+        "packagePriceTl": 83.0,
+        "unitPriceTl": 5.533
+      },
+      "CARREFOURSA": {
+        "brand": "Carrefour",
+        "packagePriceTl": 81.5,
+        "unitPriceTl": 5.4333
+      },
+      "TARIM_KREDI": {
+        "brand": "Tarım Kredi KOOP",
+        "packagePriceTl": 80.0,
+        "unitPriceTl": 5.3333
+      },
+      "OZDILEK": {
+        "brand": "Keskinoğlu",
+        "packagePriceTl": 81.0,
+        "unitPriceTl": 5.4
+      },
+      "YUNUS": {
+        "brand": "C.P. Yumurta",
+        "packagePriceTl": 83.5,
+        "unitPriceTl": 5.5667
+      },
+      "ONUR": {
+        "brand": "Keskinoğlu",
+        "packagePriceTl": 81.5,
+        "unitPriceTl": 5.4333
+      }
+    },
+    "kcalPerUnit": 72.0,
+    "updatedLabel": "Aralık 2026 • 12 Süpermarket (81 İl Ulusal + Bölgesel) güncel raf fiyatları"
   }
 ]

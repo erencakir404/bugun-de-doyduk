@@ -51,6 +51,7 @@ class ProfileViewModel(
     val voiceSettings: StateFlow<VoiceSettings> = ai33VoiceClient.settings
     val priceSyncState: StateFlow<PriceAutoSyncState> = recipeRepository.priceSyncState
     val themeMode: StateFlow<ThemeMode> = themePreferenceManager.themeMode
+    val selectedCity: StateFlow<String> = themePreferenceManager.selectedCity
     val adminReportScreenshotsAllowed: StateFlow<Boolean> = themePreferenceManager.adminReportScreenshotsAllowed
     val shoppingCount: StateFlow<Int> = shoppingListRepository.observeUncheckedCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
@@ -390,6 +391,10 @@ class ProfileViewModel(
 
     fun setThemeMode(mode: ThemeMode) {
         themePreferenceManager.setThemeMode(mode)
+    }
+
+    fun setSelectedCity(city: String) {
+        themePreferenceManager.setSelectedCity(city)
     }
 
     fun setAdminReportScreenshotsAllowed(allowed: Boolean) {

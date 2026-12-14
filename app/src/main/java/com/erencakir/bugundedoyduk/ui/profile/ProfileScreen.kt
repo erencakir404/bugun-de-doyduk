@@ -128,6 +128,7 @@ fun ProfileScreen(
     val adminScreenshotsAllowed by viewModel.adminReportScreenshotsAllowed.collectAsStateWithLifecycle()
     val voiceSettings by viewModel.voiceSettings.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val selectedCity by viewModel.selectedCity.collectAsStateWithLifecycle()
     val shoppingCount by viewModel.shoppingCount.collectAsStateWithLifecycle()
     val favoriteCount by viewModel.favoriteCount.collectAsStateWithLifecycle()
     val myRecipes by viewModel.myRecipes.collectAsStateWithLifecycle()
@@ -496,7 +497,13 @@ fun ProfileScreen(
             }
         }
 
-        // 7 Süpermarket bilgisi ve otomatik fiyat güncelleme kartı
+        // 81 İl Bölgesel Süpermarket Seçici
+        com.erencakir.bugundedoyduk.ui.components.CityMarketSelectorCard(
+            selectedCity = selectedCity,
+            onSelectCity = viewModel::setSelectedCity
+        )
+
+        // 12 Süpermarket bilgisi ve otomatik fiyat güncelleme kartı
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1306,6 +1313,10 @@ private fun EmailAuthCard(
                         onValueChange = { password = it },
                         label = { Text("Şifre") },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            autoCorrectEnabled = false
+                        ),
                         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             IconButton(onClick = { showPassword = !showPassword }) {
@@ -1346,6 +1357,10 @@ private fun EmailAuthCard(
                         onValueChange = { password = it },
                         label = { Text("Şifre (en az 6 karakter)") },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            autoCorrectEnabled = false
+                        ),
                         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                         trailingIcon = {
                             IconButton(onClick = { showPassword = !showPassword }) {

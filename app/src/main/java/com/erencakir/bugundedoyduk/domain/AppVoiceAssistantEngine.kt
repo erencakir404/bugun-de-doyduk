@@ -19,6 +19,7 @@ enum class AppVoiceTab {
 data class VoiceAssistantContext(
     val recipes: List<RecipeWithCost>,
     val prices: List<IngredientPrice>,
+    val selectedCity: String = CityMarketCatalog.ALL_TURKEY,
     val activeRecipe: RecipeWithCost? = null,
     val lastSuggestedRecipe: RecipeWithCost? = null,
     val shoppingItemNames: List<String> = emptyList(),
@@ -28,6 +29,11 @@ data class VoiceAssistantContext(
 
 sealed interface AppVoiceAction {
     val spokenReply: String
+
+    data class ChangeCity(
+        val city: String,
+        override val spokenReply: String
+    ) : AppVoiceAction
 
     data class NavigateTab(
         val tab: AppVoiceTab,
@@ -120,6 +126,24 @@ object AppVoiceAssistantEngine {
             return AppVoiceAction.GoBack("Önceki ekrana dönüldü.")
         }
 
+        // 2b. Şehir / Bölge değiştirme ("Bursa'da yaşıyorum", "Şehrimi Ankara yap")
+        val spokenCity = CityMarketCatalog.detectCityInSpeech(folded)
+        val isCitySetOnly = spokenCity != null && containsAny(
+            folded,
+            "sehrimi", "sehri", "ilimi", "bolgem", "konumumu", "yasiyorum", "yasamaktayim", "dayim", "deyim"
+        )
+        val mentionedProductsEarly = findAllMentionedProducts(folded, tokens, ctx.prices)
+        if (isCitySetOnly && mentionedProductsEarly.isEmpty() && !containsAny(folded, "fiyat", "ucuz", "almak", "alacagim", "tarif")) {
+            val activeList = CityMarketCatalog.marketsForCity(spokenCity!!)
+            return AppVoiceAction.ChangeCity(
+                city = spokenCity,
+                spokenReply = "Şehrin $spokenCity olarak ayarlandı. $spokenCity için ${activeList.size} aktif süpermarket karşılaştırılıyor: ${activeList.joinToString(", ") { it.label }}."
+            )
+        }
+
+        val effectiveCity = spokenCity ?: ctx.selectedCity
+        val effectiveMarkets = CityMarketCatalog.marketsForCity(effectiveCity)
+
         val focusRecipe = findMentionedRecipe(folded, tokens, ctx.recipes)
             ?: ctx.activeRecipe
             ?: ctx.lastSuggestedRecipe
@@ -200,20 +224,44 @@ object AppVoiceAssistantEngine {
             }
         }
 
-        // 7. Ürün & 7 Süpermarket Fiyat / Marka Soruları (66 ürün × 7 market)
+        // 7. Çoklu Ürün Alışveriş Sepeti & Şehre Özel Süpermarket Karşılaştırması
+        // Örn: "Bursa'da yaşıyorum menemen için süt domates yumurta biber alacağım en ucuz nerede?"
         val mentionedMarket = detectMarket(folded, tokens)
-        val isPriceOrMarketQuery = mentionedMarket != null || containsAny(
+        val wantsProductInfo = containsAny(
+            folded,
+            "hakkinda bilgi", "bilgi ver", "nasil saklanir", "nasil tuketilir",
+            "tuketimi", "yapimi", "markasi ne", "hangi marka", "ozelligi"
+        )
+        val isPriceOrMarketQuery = mentionedMarket != null || wantsProductInfo || containsAny(
             folded,
             "kac lira", "kac tl", "ne kadar", "fiyat", "en ucuz", "hangi market",
-            "nerede ucuz", "marka", "maliyet", "tutar", "ucret"
+            "nerede ucuz", "marka", "maliyet", "tutar", "ucret", "almak istiyorum",
+            "alacagim", "nereden alayim", "nerden alayim", "tek market", "sepet"
         )
         val isRecipeCostIntent = containsAny(folded, "bu tarif", "tarif kac", "tarifin fiyati", "tarif maliyeti", "yemegin maliyeti")
 
+        if (mentionedProductsEarly.size >= 2 && (isPriceOrMarketQuery || containsAny(folded, "icin", "lazim", "almak", "alacagim", "listele"))) {
+            return AppVoiceAction.SpeakAnswer(
+                spokenReply = buildMultiProductBasketAnswer(
+                    products = mentionedProductsEarly,
+                    city = effectiveCity,
+                    allowedMarkets = effectiveMarkets
+                )
+            )
+        }
+
+        // 7b. Tekil Ürün & Şehre Özel Süpermarket Fiyat / Marka / Bilgi Soruları
         if (isPriceOrMarketQuery && !isRecipeCostIntent) {
-            val matchedProduct = findMentionedProduct(folded, tokens, ctx.prices)
+            val matchedProduct = mentionedProductsEarly.firstOrNull() ?: findMentionedProduct(folded, tokens, ctx.prices)
             if (matchedProduct != null) {
                 return AppVoiceAction.SpeakAnswer(
-                    spokenReply = buildProductPriceAnswer(matchedProduct, mentionedMarket)
+                    spokenReply = buildProductPriceAnswer(
+                        product = matchedProduct,
+                        requestedMarket = mentionedMarket,
+                        city = effectiveCity,
+                        allowedMarkets = effectiveMarkets,
+                        includeKnowledge = wantsProductInfo
+                    )
                 )
             }
         }
@@ -338,8 +386,13 @@ object AppVoiceAssistantEngine {
 
         // 12. Uygulama bilgisi / yardım soruları
         if (containsAny(folded, "hangi marketler", "kac market")) {
+            val cityLabel = if (effectiveCity == CityMarketCatalog.ALL_TURKEY) {
+                "Türkiye genelinde ${effectiveMarkets.size} süpermarket"
+            } else {
+                "$effectiveCity için ${effectiveMarkets.size} aktif süpermarket"
+            }
             return AppVoiceAction.SpeakAnswer(
-                "Uygulamada yedi süpermarket karşılaştırılıyor: BİM, ŞOK, A101, Migros, Metro, Furpa ve Mugi."
+                "$cityLabel karşılaştırılıyor: ${effectiveMarkets.joinToString(", ") { it.label }}."
             )
         }
         if (containsAny(folded, "kac tarif var", "toplam tarif")) {
@@ -398,11 +451,17 @@ object AppVoiceAssistantEngine {
             )
         }
 
-        // 16. Sadece ürün adı söylendiyse doğrudan fiyat/market özeti ver
-        val bareProduct = findMentionedProduct(folded, tokens, ctx.prices)
+        // 16. Sadece ürün adı söylendiyse doğrudan şehre özel fiyat/market özeti ver
+        val bareProduct = mentionedProductsEarly.firstOrNull() ?: findMentionedProduct(folded, tokens, ctx.prices)
         if (bareProduct != null) {
             return AppVoiceAction.SpeakAnswer(
-                spokenReply = buildProductPriceAnswer(bareProduct, mentionedMarket)
+                spokenReply = buildProductPriceAnswer(
+                    product = bareProduct,
+                    requestedMarket = mentionedMarket,
+                    city = effectiveCity,
+                    allowedMarkets = effectiveMarkets,
+                    includeKnowledge = wantsProductInfo
+                )
             )
         }
 
@@ -433,36 +492,121 @@ object AppVoiceAssistantEngine {
         return "${r.title}, ${r.equipment.label} ile ${r.prepMinutes} dakikada hazırlanır. Porsiyon başına ${item.cost.perPortionKcal} kalori, ${macros.proteinGrams} gram protein, yaklaşık ${macros.carbGrams} gram karbonhidrat ve ${macros.fatGrams} gram yağ içerir."
     }
 
-    private fun buildProductPriceAnswer(product: IngredientPrice, requestedMarket: MarketOption?): String {
-        val chains = product.activeChains()
+    private fun buildMultiProductBasketAnswer(
+        products: List<IngredientPrice>,
+        city: String,
+        allowedMarkets: List<MarketOption>
+    ): String {
+        val scoped = products.take(6)
+        val cityPrefix = if (city == CityMarketCatalog.ALL_TURKEY) {
+            "Türkiye geneli marketlerine göre"
+        } else {
+            "$city marketlerine göre"
+        }
+
+        // 1. Ürün ürün en ucuz market + gerçek marka + paket fiyatı
+        val perItemLines = scoped.map { prod ->
+            val chains = prod.activeChains().filter { it in allowedMarkets }.ifEmpty { prod.activeChains() }
+            val best = chains.minByOrNull { prod.packagePriceFor(it) } ?: MarketOption.BIM
+            val brand = prod.brandFor(best)
+            val brandText = if (brand.isNotBlank()) " ($brand)" else ""
+            "${prod.name} en ucuz ${best.label}'de$brandText ${formatTlSpoken(prod.packagePriceFor(best))}"
+        }
+
+        // 2. Tüm ürünleri tek marketten ve 2 marketten alma optimizasyonu
+        val optimizable = scoped.map { prod ->
+            val chains = prod.activeChains().filter { it in allowedMarkets }.ifEmpty { prod.activeChains() }
+            BasketOptimizableItem(
+                key = prod.name,
+                name = prod.name,
+                pricesByMarket = chains.associateWith { prod.packagePriceFor(it) },
+                brandsByMarket = chains.associateWith { prod.brandFor(it) }
+            )
+        }
+
+        val singleMarketRanking = allowedMarkets
+            .filter { m -> optimizable.all { it.pricesByMarket.containsKey(m) } }
+            .map { m -> m to optimizable.sumOf { it.pricesByMarket[m] ?: 0.0 } }
+            .sortedBy { it.second }
+
+        val plan = BasketOptimizer.optimize(
+            items = optimizable,
+            markets = allowedMarkets
+        )
+
+        val sb = StringBuilder()
+        sb.append("$cityPrefix tek tek en ucuz ürünler: ${perItemLines.joinToString("; ")}.")
+        if (plan != null) {
+            sb.append(" Tek tek farklı marketlerden alırsan toplam ${formatTlSpoken(plan.allMixTotalTl)}.")
+        }
+        if (singleMarketRanking.isNotEmpty()) {
+            val top3 = singleMarketRanking.take(3).mapIndexed { idx, (m, total) ->
+                "${idx + 1}. ${m.label} ${formatTlSpoken(total)}"
+            }.joinToString(", ")
+            sb.append(" Hepsini tek marketten alacaksan en ucuz sıralama: $top3.")
+        }
+        if (plan != null && plan.isTwoMarketWorthIt && plan.bestTwoMarkets.size >= 2) {
+            val pairName = plan.bestTwoMarkets.joinToString(" ve ") { it.label }
+            sb.append(" En iyi 2 market kombinasyonu $pairName ile ${formatTlSpoken(plan.bestTwoTotalTl)} tutar, tek markete göre ${formatTlSpoken(plan.twoMarketSavingsTl)} tasarruf edersin.")
+        }
+        return sb.toString()
+    }
+
+    private fun buildProductPriceAnswer(
+        product: IngredientPrice,
+        requestedMarket: MarketOption?,
+        city: String = CityMarketCatalog.ALL_TURKEY,
+        allowedMarkets: List<MarketOption> = MarketOption.CHAINS,
+        includeKnowledge: Boolean = false
+    ): String {
+        val chains = product.activeChains().filter { it in allowedMarkets }.ifEmpty { product.activeChains() }
         val ranked = chains.map { m ->
             Triple(m, product.packagePriceFor(m), product.brandFor(m))
         }.sortedBy { it.second }
 
-        if (requestedMarket != null && requestedMarket != MarketOption.EN_UCUZ) {
+        val cityTag = if (city == CityMarketCatalog.ALL_TURKEY) "" else "$city için "
+        val best = ranked.firstOrNull() ?: return "${product.name} için güncel market fiyatı bulunamadı."
+
+        val baseAnswer = if (requestedMarket != null && requestedMarket != MarketOption.EN_UCUZ) {
             val exact = ranked.firstOrNull { it.first == requestedMarket }
-            val cheapest = ranked.firstOrNull()
+                ?: product.activeChains().firstOrNull { it == requestedMarket }?.let {
+                    Triple(it, product.packagePriceFor(it), product.brandFor(it))
+                }
             if (exact != null) {
                 val brandPart = if (exact.third.isNotBlank()) "${exact.third} markasıyla " else ""
-                val comparePart = if (cheapest != null && cheapest.first != requestedMarket && cheapest.second + 0.05 < exact.second) {
-                    " En ucuz ise ${cheapest.first.label} marketinde ${formatTlSpoken(cheapest.second)}."
+                val comparePart = if (best.first != requestedMarket && best.second + 0.05 < exact.second) {
+                    val bestBrand = if (best.third.isNotBlank()) "${best.third} " else ""
+                    " $cityTag en ucuz ise ${best.first.label} marketinde ${bestBrand}${formatTlSpoken(best.second)}."
                 } else {
                     " Şu an en ucuz seçenek bu."
                 }
-                return "${product.name} (${product.resolvedPackageLabel()}) ${requestedMarket.label} marketinde ${brandPart}${formatTlSpoken(exact.second)}.$comparePart"
+                "${product.name} (${product.resolvedPackageLabel()}) ${requestedMarket.label} marketinde ${brandPart}${formatTlSpoken(exact.second)}.$comparePart"
+            } else {
+                ""
             }
-        }
-
-        val best = ranked.firstOrNull() ?: return "${product.name} için güncel market fiyatı bulunamadı."
-        val second = ranked.getOrNull(1)
-        val bestBrand = if (best.third.isNotBlank()) "${best.third} markasıyla " else ""
-        val secondPart = if (second != null) {
-            val secBrand = if (second.third.isNotBlank()) "${second.third} " else ""
-            " İkinci en ucuz ${second.first.label} marketinde ${secBrand}${formatTlSpoken(second.second)}."
         } else {
             ""
         }
-        return "${product.name} (${product.resolvedPackageLabel()}) en ucuz ${best.first.label} marketinde ${bestBrand}${formatTlSpoken(best.second)}.$secondPart"
+
+        val priceSummary = baseAnswer.ifBlank {
+            val top3Text = ranked.take(3).mapIndexed { index, (market, price, brand) ->
+                val rankWord = when (index) {
+                    0 -> "1. en ucuz"
+                    1 -> "2."
+                    else -> "3."
+                }
+                val brandPart = if (brand.isNotBlank()) "$brand markasıyla " else ""
+                "$rankWord ${market.label} marketinde ${brandPart}${formatTlSpoken(price)}"
+            }.joinToString("; ")
+            "${cityTag}${product.name} (${product.resolvedPackageLabel()}) sıralaması: $top3Text."
+        }
+
+        return if (includeKnowledge) {
+            val guide = ProductKnowledgeCatalog.buildFullProductBrief(product, best.first, best.third)
+            "$priceSummary $guide"
+        } else {
+            priceSummary
+        }
     }
 
     private fun buildShoppingBasketAnswer(ctx: VoiceAssistantContext): AppVoiceAction {
@@ -483,11 +627,54 @@ object AppVoiceAssistantEngine {
             tokens.any { it == "sok" || it.startsWith("sokta") || it.startsWith("soktan") || it.startsWith("sokun") } -> MarketOption.SOK
             folded.contains("a101") || folded.contains("a 101") || folded.contains("yuz bir") -> MarketOption.A101
             folded.contains("migros") -> MarketOption.MIGROS
+            folded.contains("carrefour") || folded.contains("karfur") -> MarketOption.CARREFOURSA
+            folded.contains("tarim kredi") || folded.contains("koop") -> MarketOption.TARIM_KREDI
             folded.contains("metro") -> MarketOption.METRO
             folded.contains("furpa") -> MarketOption.FURPA
+            folded.contains("ozdilek") -> MarketOption.OZDILEK
             folded.contains("mugi") -> MarketOption.MUGI
+            folded.contains("yunus") -> MarketOption.YUNUS
+            tokens.any { it == "onur" || it.startsWith("onurda") || it.startsWith("onurdan") } -> MarketOption.ONUR
             else -> null
         }
+    }
+
+    private fun findAllMentionedProducts(
+        folded: String,
+        tokens: List<String>,
+        prices: List<IngredientPrice>
+    ): List<IngredientPrice> {
+        val meaningful = tokens.filter { it.length >= 3 && it !in STOP_WORDS }
+        if (meaningful.isEmpty()) return emptyList()
+
+        val matches = mutableListOf<Pair<Int, IngredientPrice>>()
+        for (item in prices) {
+            val pFolded = foldClean(item.name)
+            if (pFolded.isBlank()) continue
+            val directIdx = folded.indexOf(pFolded)
+            if (directIdx >= 0) {
+                matches.add(directIdx to item)
+                continue
+            }
+            val pTokens = pFolded.split(" ").filter { it.length >= 3 }
+            // Kısa tek kelimelik ürünler ("sut", "muz", "bal", "un") ve özel bileşikler ("biber" -> "yesil biber")
+            val primaryToken = pTokens.lastOrNull() ?: continue
+            val tokenMatchIdx = tokens.indexOfFirst { ut ->
+                ut == primaryToken ||
+                    (primaryToken.length >= 4 && ut.startsWith(primaryToken)) ||
+                    (pTokens.size == 1 && ut.startsWith(primaryToken) && ut.length <= primaryToken.length + 3)
+            }
+            if (tokenMatchIdx >= 0 && (pTokens.size == 1 || primaryToken in setOf("biber", "yumurta", "peynir", "yulaf", "bulgur", "nohut", "fasulye", "mercimek", "misir", "ton"))) {
+                // "süzme yoğurt" vs "yoğurt" veya "beyaz peynir" vs "kaşar peyniri" çakışmasını önle
+                if (primaryToken == "peynir" && !folded.contains(pTokens.first())) continue
+                if (primaryToken == "yogurt" && pTokens.size > 1 && !folded.contains(pTokens.first())) continue
+                matches.add((tokenMatchIdx * 10) to item)
+            }
+        }
+        return matches
+            .sortedBy { it.first }
+            .map { it.second }
+            .distinctBy { it.name }
     }
 
     private fun findMentionedProduct(

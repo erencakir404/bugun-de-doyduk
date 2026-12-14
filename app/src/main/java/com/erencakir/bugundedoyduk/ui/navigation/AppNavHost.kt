@@ -163,6 +163,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val basketSummary by remember { container.shoppingListRepository.observeBasket() }
         .collectAsStateWithLifecycle(initialValue = null)
+    val selectedCity by container.themePreferenceManager.selectedCity.collectAsStateWithLifecycle()
     val isSpeaking by container.voiceGuideManager.isSpeaking.collectAsStateWithLifecycle()
     val isLoadingAudio by container.voiceGuideManager.isLoadingAudio.collectAsStateWithLifecycle()
 
@@ -198,6 +199,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
         val assistantCtx = VoiceAssistantContext(
             recipes = allRecipes,
             prices = allPrices,
+            selectedCity = selectedCity,
             activeRecipe = activeRecipe,
             lastSuggestedRecipe = lastSuggestedRecipe,
             shoppingItemNames = basketSummary?.entries?.map { it.name }.orEmpty(),
@@ -214,6 +216,12 @@ fun BugundeDoydukRoot(container: AppContainer) {
         }
 
         when (action) {
+            is AppVoiceAction.ChangeCity -> {
+                container.themePreferenceManager.setSelectedCity(action.city)
+                lastAssistantReply = action.spokenReply
+                showAssistantCard = true
+                container.voiceGuideManager.speak(action.spokenReply)
+            }
             is AppVoiceAction.NavigateTab -> {
                 when (action.tab) {
                     AppVoiceTab.HOME -> navigateToTab(Routes.HOME)
@@ -417,7 +425,8 @@ fun BugundeDoydukRoot(container: AppContainer) {
                             recipeRepository = container.recipeRepository,
                             shoppingListRepository = container.shoppingListRepository,
                             connectivityObserver = container.connectivityObserver,
-                            priceAlertRepository = container.priceAlertRepository
+                            priceAlertRepository = container.priceAlertRepository,
+                            themePreferenceManager = container.themePreferenceManager
                         )
                     )
                     DiscoverScreen(

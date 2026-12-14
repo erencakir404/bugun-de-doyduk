@@ -72,6 +72,8 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
+        // Tapjacking / görünmez katman (overlay) tıklama hırsızlığı engeli (OWASP MASVS-PLATFORM-3)
+        window.decorView.filterTouchesWhenObscured = true
 
         // Çalışma zamanı bütünlük kontrolü — yetkisiz klon/yeniden paketlenmiş APK'larda anında dondurma + Kill-Switch
         val bootReport = AppIntegrityGuard.evaluateInstall(this, forceRecheck = true)

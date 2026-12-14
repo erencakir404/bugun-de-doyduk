@@ -8,6 +8,7 @@ import com.erencakir.bugundedoyduk.data.local.toDomain
 import com.erencakir.bugundedoyduk.data.model.UserProfile
 import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
 import com.erencakir.bugundedoyduk.data.repository.ModerationRepository
+import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
 import com.erencakir.bugundedoyduk.domain.AuthValidator
 import com.erencakir.bugundedoyduk.domain.FirebaseErrorMapper
 import com.erencakir.bugundedoyduk.domain.ModerationPolicy
@@ -125,6 +126,9 @@ class AuthRepository(
         displayNameRaw: String,
         universityRaw: String
     ): AuthResult = withContext(Dispatchers.IO) {
+        if (!AppIntegrityGuard.isAuthenticInstall(appContext)) {
+            return@withContext AuthResult.Error("Güvenlik doğrulaması başarısız; yetkisiz sürümde kayıt engellendi.")
+        }
         AuthValidator.validateEmail(emailRaw)?.let { return@withContext AuthResult.Error(it) }
         AuthValidator.validatePassword(password)?.let { return@withContext AuthResult.Error(it) }
         AuthValidator.validateDisplayName(displayNameRaw)?.let { return@withContext AuthResult.Error(it) }
@@ -230,6 +234,9 @@ class AuthRepository(
         emailRaw: String,
         password: String
     ): AuthResult = withContext(Dispatchers.IO) {
+        if (!AppIntegrityGuard.isAuthenticInstall(appContext)) {
+            return@withContext AuthResult.Error("Güvenlik doğrulaması başarısız; yetkisiz sürümde oturum açma engellendi.")
+        }
         AuthValidator.validateEmail(emailRaw)?.let { return@withContext AuthResult.Error(it) }
         AuthValidator.validatePassword(password)?.let { return@withContext AuthResult.Error(it) }
 
