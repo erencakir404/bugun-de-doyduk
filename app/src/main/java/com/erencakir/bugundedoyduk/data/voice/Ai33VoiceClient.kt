@@ -5,11 +5,14 @@ import com.erencakir.bugundedoyduk.BuildConfig
 import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
 import com.erencakir.bugundedoyduk.domain.NetworkSecurityPolicy
 import com.erencakir.bugundedoyduk.domain.RuntimeSecretVault
+import com.google.firebase.FirebaseApp
+import com.google.firebase.functions.FirebaseFunctions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -305,26 +308,60 @@ class Ai33VoiceClient(context: Context) {
         settingsOverride: VoiceSettings = _settings.value
     ): Ai33AudioResult = withContext(Dispatchers.IO) {
         val cfg = settingsOverride
-        if (!cfg.isAi33Configured) {
-            return@withContext Ai33AudioResult.Error("Sesli rehber yapılandırması bulunamadı.")
-        }
         val cleanText = text.trim()
         if (cleanText.isBlank()) {
             return@withContext Ai33AudioResult.Error("Okunacak metin boş.")
         }
 
-        val speedStr = String.format(Locale.US, "%.2f", cfg.ai33Speed.coerceIn(0.5f, 1.5f))
-        val cacheKey = sha256("${cfg.baseUrl}|${cfg.voiceId}|$speedStr|${cfg.modelId}|$cleanText")
+        val speedStr = String.format(Locale.US, "%.2f", cfg.ai33Speed.coerceIn(0.7f, 1.3f))
+        val cacheKey = sha256("${if (cfg.isAi33Configured) cfg.baseUrl else "proxy"}|${cfg.voiceId}|$speedStr|${cfg.modelId}|$cleanText")
         val cachedFile = File(audioCacheDir, "$cacheKey.bin")
         if (cachedFile.exists() && cachedFile.length() > 1024L) {
             return@withContext Ai33AudioResult.Success(cachedFile, fromCache = true)
         }
         pruneAudioCacheIfNeeded()
 
+        // SIFIR-SIR SUNUCU PROXY'Sİ: İstemcide API anahtarı yoksa App Check korumalı Cloud Function (ttsProxy) kullanılır
+        if (!cfg.isAi33Configured) {
+            return@withContext synthesizeViaServerProxy(cleanText, cfg.ai33Speed.coerceIn(0.7f, 1.3f), cachedFile)
+        }
+
         if (cfg.isV3ProviderVoice) {
             synthesizeViaV3Multipart(cfg, cleanText, speedStr, cachedFile)
         } else {
             synthesizeViaLegacyV1Json(cfg, cleanText, cachedFile)
+        }
+    }
+
+    private suspend fun synthesizeViaServerProxy(
+        cleanText: String,
+        speed: Float,
+        cachedFile: File
+    ): Ai33AudioResult {
+        if (!AppIntegrityGuard.isAuthenticInstall(appContext)) {
+            return Ai33AudioResult.Error("Bütünlük doğrulaması başarısız.")
+        }
+        if (FirebaseApp.getApps(appContext).isEmpty()) {
+            return Ai33AudioResult.Error("Sunucu ses servisi yapılandırılmamış.")
+        }
+        return runCatching {
+            val payload = hashMapOf(
+                "text" to cleanText.take(600),
+                "speed" to speed.toDouble()
+            )
+            val result = FirebaseFunctions.getInstance("europe-west3")
+                .getHttpsCallable("ttsProxy")
+                .call(payload)
+                .await()
+            val data = result.getData() as? Map<*, *>
+            val audioUrl = data?.get("audioUrl")?.toString()?.trim().orEmpty()
+            if (audioUrl.isBlank()) {
+                Ai33AudioResult.Error("Sunucu ses adresi alınamadı.")
+            } else {
+                downloadAudioFile(audioUrl, cachedFile)
+            }
+        }.getOrElse {
+            Ai33AudioResult.Error("Sunucu ses proxy bağlantısı şu an aktif değil.")
         }
     }
 

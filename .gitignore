@@ -32,3 +32,5 @@ app/google-services.json
 Thumbs.db
 *.log
 *.tmp
+
+functions/node_modules/
