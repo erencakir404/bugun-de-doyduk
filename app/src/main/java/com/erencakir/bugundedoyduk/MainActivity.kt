@@ -120,7 +120,9 @@ class MainActivity : ComponentActivity() {
             val themeMode by appContainer.themePreferenceManager.themeMode.collectAsStateWithLifecycle()
             val currentUser by appContainer.authRepository.currentUser.collectAsStateWithLifecycle()
             val allowAdminScreenshots by appContainer.themePreferenceManager.adminReportScreenshotsAllowed.collectAsStateWithLifecycle()
-            val isAuthorizedAdmin = ModerationPolicy.isAdminEmail(currentUser?.email)
+            val isAuthorizedAdmin = currentUser?.let {
+                ModerationPolicy.isAdminSession(it.email, it.isCloudBacked, it.isEmailVerified)
+            } ?: false
             val shouldBlockScreenshots = !BuildConfig.DEBUG && !(isAuthorizedAdmin && allowAdminScreenshots)
 
             val systemDark = isSystemInDarkTheme()

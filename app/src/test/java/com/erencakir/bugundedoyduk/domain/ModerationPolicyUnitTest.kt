@@ -34,4 +34,12 @@ class ModerationPolicyUnitTest {
         assertTrue(warnMsg.contains("2/3"))
         assertTrue(warnMsg.contains("Spam"))
     }
+
+    @Test
+    fun adminSessionRequiresVerifiedCloudAccount() {
+        assertTrue(ModerationPolicy.isAdminSession("ecakir04@gmail.com", isCloudBacked = true, isEmailVerified = true))
+        assertFalse(ModerationPolicy.isAdminSession("ecakir04@gmail.com", isCloudBacked = false, isEmailVerified = true))
+        assertFalse(ModerationPolicy.isAdminSession("ecakir04@gmail.com", isCloudBacked = true, isEmailVerified = false))
+        assertFalse(ModerationPolicy.isAdminSession("someone@gmail.com", isCloudBacked = true, isEmailVerified = true))
+    }
 }

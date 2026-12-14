@@ -128,7 +128,7 @@ class ProfileViewModel(
                     _securityAlerts.value = emptyList()
                 } else {
                     _userWarning.value = moderationRepository.fetchUserWarning(user.uid)
-                    if (ModerationPolicy.isAdminEmail(user.email)) {
+                    if (isAdmin(user)) {
                         refreshModerationPanel()
                     }
                 }
@@ -158,7 +158,7 @@ class ProfileViewModel(
 
     fun refreshModerationPanel() {
         val user = currentUser.value ?: return
-        if (!ModerationPolicy.isAdminEmail(user.email)) return
+        if (!isAdmin(user)) return
         if (!_moderationBusy.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
@@ -397,8 +397,11 @@ class ProfileViewModel(
         themePreferenceManager.setSelectedCity(city)
     }
 
+    private fun isAdmin(user: UserProfile): Boolean =
+        ModerationPolicy.isAdminSession(user.email, user.isCloudBacked, user.isEmailVerified)
+
     fun setAdminReportScreenshotsAllowed(allowed: Boolean) {
-        if (ModerationPolicy.isAdminEmail(currentUser.value?.email)) {
+        if (currentUser.value?.let(::isAdmin) == true) {
             themePreferenceManager.setAdminReportScreenshotsAllowed(allowed)
         } else {
             themePreferenceManager.setAdminReportScreenshotsAllowed(false)

@@ -741,7 +741,7 @@ fun ProfileScreen(
         }
 
         // Yalnızca Doğrulanmış Yönetici Oturumu İçin Moderasyon & Güvenlik Paneli
-        if (ModerationPolicy.isAdminEmail(currentUser?.email)) {
+        if (currentUser?.let { ModerationPolicy.isAdminSession(it.email, it.isCloudBacked, it.isEmailVerified) } == true) {
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
