@@ -171,6 +171,11 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // AI33 ses proxy kotası: yalnızca Cloud Function (Admin SDK) yazar/okur, istemciye tamamen kapalı
+    match /ai33_quota/{docId} {
+      allow read, write: if false;
+    }
+
     // Tanımlanmamış tüm diğer koleksiyonlara erişim tamamen kapalı
     match /{document=**} {
       allow read, write: if false;

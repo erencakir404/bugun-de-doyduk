@@ -2,7 +2,7 @@
 
 ## 1. Gizli Anahtar, Kriptografi ve İmza Güvenliği
 - **Keystore ve İmza Bilgileri:** Release imzalama anahtarı (`*.jks`, `keystore.properties`) hiçbir zaman Git deposuna eklenmez (`.gitignore` ile korunur) ve yalnızca hak sahibinin yerel cihazında saklanır.
-- **API Anahtarları:** Harici ses sentezi (`ai33.properties`) ve Firebase (`app/google-services.json`) yapılandırma dosyaları depodan hariç tutulmuştur.
+- **API Anahtarları:** AI33 ses anahtarı uygulamaya hiç derlenmez; yalnızca sunucu tarafındaki `ai33Tts` Cloud Function secret'ında (Secret Manager) tutulur ve fonksiyon Firebase App Check (Play Integrity) ister. Firebase yapılandırması (`app/google-services.json`) depodan hariç tutulmuştur. Kurulum: [docs/GUVENLIK_KURULUMU.md](docs/GUVENLIK_KURULUMU.md).
 - **Çift Katmanlı İmza-Bağımlı Şifreleme (`BDDV2` — `AssetVault`):** Tarif ve market fiyat kasaları (`assets/recipes.enc`, `assets/prices.enc`) GZIP + rastgele 256-bit DEK AES-256-GCM + 20.000 turlu PBKDF2-HMAC-SHA256 sertifika sarmalama + dış HMAC-SHA256 mührüyle korunur.
 - **Kod Koruma (R8 / ProGuard):** Tüm yayın paketleri (`APK` / `AAB`) 5-geçişli R8 kod karartma (`-repackageclasses 'o'`), kaynak temizleme ve `Log.v/d/i/w` temizliği açık olarak üretilir.
 - **Çalışma Zamanı Klon / Tersine Mühendislik Koruması (`AppIntegrityGuard`):** Yayın sürümünde paket kimliği, marka adı SHA-256 özeti (`CLONED_BRAND`), resmi imza sertifikası, `debuggable`, canlı debugger, Linux `TracerPid` (`ptrace`), Frida/Xposed/LSPosed modül ve iş parçacığı taraması yapılır; ihlal tespitinde uygulama anında dondurulur ve otomatik sonlandırılır.

@@ -77,5 +77,5 @@ Keystore oluşturma, `keystore.properties` (Git'e eklenmez) ve Google Play Conso
 ## Telif Hakkı, Lisans ve Güvenlik
 
 - **Lisans:** `© 2026 Bugün de Doyduk (Pala Stüdyo) — Tüm Hakları Saklıdır (All Rights Reserved)`. Bu proje açık kaynak **değildir**; eğitmen incelemesi ve ders değerlendirmesi dışında izinsiz kopyalama, dağıtma, AI destekli türev üretme veya ticari kullanım yasaktır. Ayrıntılar için [LICENSE](LICENSE) ve [SECURITY.md](SECURITY.md) dosyalarına bakın.
-- **Güvenlik:** Keystore (`*.jks`, `keystore.properties`), API anahtarları (`ai33.properties`) ve Firebase yapılandırması (`app/google-services.json`) `.gitignore` ile depodan tamamen hariç tutulmuştur; tüm release paketleri 5-geçişli R8 + `BDDV2` çift şifreleme + TLS Pinning + `FLAG_SECURE` korumalı olarak imzalanır.
+- **Güvenlik:** Keystore (`*.jks`, `keystore.properties`), AI33 anahtarı (yalnızca sunucu secret'ında, APK'da yok) ve Firebase yapılandırması (`app/google-services.json`) `.gitignore` ile depodan tamamen hariç tutulmuştur; tüm release paketleri 5-geçişli R8 + `BDDV2` çift şifreleme + TLS Pinning + `FLAG_SECURE` korumalı olarak imzalanır.
 - **Gizlilik Politikası & Telif:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) • [TERMS_AND_COPYRIGHT.md](TERMS_AND_COPYRIGHT.md) • https://bugun-de-doyduk.web.app/privacy.html
