@@ -7,7 +7,7 @@ Bu belge, Android Studio üzerinden imzalı `.aab` (Google Play) ve `.apk` (demo
 1. Android Studio'da projeyi açın: **Build > Generate Signed App Bundle / APK**.
 2. **Android App Bundle** seçip **Next** deyin.
 3. **Key store path** alanında **Create new...** seçin:
-   - Örnek dosya yolu: proje dışındaki güvenli bir klasör (örn. `C:\Users\ecaki\keystore\bugundedoyduk-release.jks`).
+   - Örnek dosya yolu: proje dışındaki güvenli bir klasör (örn. `<PROJE_DISI_GUVENLI_KLASOR>\bugundedoyduk-release.jks`).
    - Alias: `bugundedoyduk`
    - Güçlü bir keystore ve key şifresi belirleyin; geçerlilik süresini en az 25 yıl bırakın.
 4. **ÖNEMLİ:** `.jks` dosyasını ve şifrelerini güvenli bir yere (şifre yöneticisi / yedek disk) yedekleyin. **Asla Git deposuna koymayın** (`.gitignore` otomatik olarak `*.jks`, `*.keystore` ve `keystore.properties` dosyalarını dışlar).
@@ -17,7 +17,7 @@ Bu belge, Android Studio üzerinden imzalı `.aab` (Google Play) ve `.apk` (demo
 Proje kök dizininde (`Bu Günde Doyduk\keystore.properties`) şu dosyayı oluşturduğunuzda `.\gradlew.bat bundleRelease assembleRelease` otomatik olarak imzalı sürüm üretir (bu dosya `.gitignore` içindedir):
 
 ```properties
-storeFile=C:\\Users\\ecaki\\keystore\\bugundedoyduk-release.jks
+storeFile=<PROJE_DISI_GUVENLI_KLASOR>\\bugundedoyduk-release.jks
 storePassword=BURAYA_KEYSTORE_SIFRENIZ
 keyAlias=bugundedoyduk
 keyPassword=BURAYA_KEY_SIFRENIZ

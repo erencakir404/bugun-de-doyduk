@@ -295,6 +295,9 @@ class AuthRepository(
         if (!AuthValidator.verifyPassword(email, password, existing.passwordHash)) {
             return@withContext AuthResult.Error("Şifre hatalı. Tekrar deneyin.")
         }
+        if (AuthValidator.needsRehash(existing.passwordHash)) {
+            userAccountDao.upsert(existing.copy(passwordHash = AuthValidator.hashPassword(email, password)))
+        }
         saveActiveUid(existing.uid)
         val profile = existing.toDomain(isCloudBacked = false)
         _currentUser.value = profile

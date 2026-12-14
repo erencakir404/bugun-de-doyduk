@@ -71,7 +71,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -331,9 +334,13 @@ fun BugundeDoydukRoot(container: AppContainer) {
     val isGuidedOpen = quickGuideItem != null || detailGuidedSheetOpen
 
     // GuidedCookingSheet, başka bir mikrofon işlemi veya konuşma aktifken global mikrofonu askıya al
-    LaunchedEffect(isSpeaking, isLoadingAudio, isGuidedOpen, externalMicBusy, currentRoute) {
+    // Uygulama arka plana geçince (ON_STOP) mikrofonu da kesin olarak askıya al
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val isAppInForeground = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    LaunchedEffect(isSpeaking, isLoadingAudio, isGuidedOpen, externalMicBusy, currentRoute, isAppInForeground) {
         globalVoiceListener.setSuspended(
-            isSpeaking || isLoadingAudio || isGuidedOpen || externalMicBusy || currentRoute == Routes.SPLASH
+            isSpeaking || isLoadingAudio || isGuidedOpen || externalMicBusy ||
+                currentRoute == Routes.SPLASH || !isAppInForeground
         )
     }
 

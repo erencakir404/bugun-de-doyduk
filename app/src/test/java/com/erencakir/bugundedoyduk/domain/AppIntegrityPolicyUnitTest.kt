@@ -229,4 +229,17 @@ class AppIntegrityPolicyUnitTest {
         assertFalse(fridaReport.isAuthentic)
         assertEquals(IntegrityStatus.FRIDA_THREAD_DETECTED, fridaReport.status)
     }
+
+    @Test
+    fun genericGlibThreadNamesAreNotTreatedAsFrida() {
+        assertFalse(AppIntegrityPolicy.hasFridaThreadName(listOf("gmain", "gdbus", "main")))
+        assertTrue(AppIntegrityPolicy.hasFridaThreadName(listOf("gmain", "frida-helper")))
+    }
+
+    @Test
+    fun legacySha256PasswordHashNeedsRehash() {
+        assertTrue(AuthValidator.needsRehash("ab".repeat(32)))
+        assertFalse(AuthValidator.needsRehash(AuthValidator.hashPassword("a@b.co", "guclu123")))
+        assertFalse(AuthValidator.needsRehash(""))
+    }
 }
