@@ -1,0 +1,15 @@
+{
+  "name": "bugun-de-doyduk-functions",
+  "private": true,
+  "description": "Sunucu tarafı AI33 ses proxy'si (App Check zorunlu). AI33 anahtarı yalnızca Secret Manager'da tutulur.",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "deploy": "firebase deploy --only functions"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.6.0",
+    "firebase-functions": "^7.4.0"
+  }
+}
