@@ -12,6 +12,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.content.ContextCompat
+import com.erencakir.bugundedoyduk.domain.SpeechUtteranceBuffer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,8 +20,9 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Uygulama geneli eller serbest Türkçe sesli asistan dinleyicisi.
  * - Uygulama konuşurken veya adım adım GuidedCookingSheet açıkken mikrofonu otomatik askıya alır (yankı ve çakışma önleme).
- * - Konuşma bitiminde 500 ms sonra otomatik '● Dinliyor...' durumuna döner.
- * - Tam N-best Türkçe konuşma adaylarını AppVoiceAssistantEngine'e iletir.
+ * - Kullanıcının konuşması yarıda kesilmesin diye parça biriktirme tamponu kullanır: kullanıcı konuşmayı bitirdikten
+ *   tam 5 saniye (5.000 ms) sessizlik geçtikten sonra tüm cümleyi tek seferde yanıtlar.
+ * - "Durdur / Sus / Dinlemeyi kapat" komutlarını beklemeden anında işler.
  */
 class GlobalVoiceListener(
     context: Context,
@@ -28,6 +30,7 @@ class GlobalVoiceListener(
 ) {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val utteranceBuffer = SpeechUtteranceBuffer()
 
     private var recognizer: SpeechRecognizer? = null
     private var enabled = false
@@ -36,10 +39,37 @@ class GlobalVoiceListener(
     private var preferOfflineFallback = false
     private var consecutiveErrors = 0
     private var lastDispatchElapsedMs = 0L
+    private var userActivelySpeaking = false
 
     private val restartRunnable = Runnable {
         if (enabled && !suspended && !released) {
             startSessionOnMain()
+        }
+    }
+
+    private val flushBufferRunnable = Runnable {
+        if (!enabled || suspended || released) {
+            utteranceBuffer.clear()
+            return@Runnable
+        }
+        // Kullanıcı hâlâ konuşuyorsa kesme; konuşma bitince tekrar 5 sn say
+        if (userActivelySpeaking) {
+            scheduleFlush(SpeechUtteranceBuffer.POST_SPEECH_WAIT_MS)
+            return@Runnable
+        }
+        val candidates = utteranceBuffer.flushCandidates()
+        if (candidates.isNotEmpty()) {
+            mainHandler.removeCallbacks(restartRunnable)
+            cancelSessionOnMain()
+            _isListening.value = false
+            _rmsLevel.value = 0f
+            _partialTranscript.value = candidates.first()
+            _statusText.value = "Yanıtlanıyor…"
+            lastDispatchElapsedMs = SystemClock.elapsedRealtime()
+            onUtterance(candidates)
+            if (enabled && !suspended) {
+                scheduleRestart(800L)
+            }
         }
     }
 
@@ -75,21 +105,26 @@ class GlobalVoiceListener(
                 }
                 enabled = true
                 consecutiveErrors = 0
+                userActivelySpeaking = false
+                utteranceBuffer.clear()
                 _isEnabled.value = true
                 if (suspended) {
                     _statusText.value = "Yanıtlanıyor…"
                 } else {
-                    _statusText.value = "Dinliyor... Tarif, ürün veya market sorabilirsin"
+                    _statusText.value = "Dinliyor... Konuşman bitince 5 sn sonra yanıtlanacak"
                     scheduleRestart(250L)
                 }
             } else {
                 enabled = false
+                userActivelySpeaking = false
+                utteranceBuffer.clear()
                 _isEnabled.value = false
                 _isListening.value = false
                 _rmsLevel.value = 0f
                 _partialTranscript.value = ""
                 _statusText.value = "Sesli Asistan kapalı"
                 mainHandler.removeCallbacks(restartRunnable)
+                mainHandler.removeCallbacks(flushBufferRunnable)
                 cancelSessionOnMain()
             }
         }
@@ -101,14 +136,17 @@ class GlobalVoiceListener(
             suspended = shouldSuspend
             if (!enabled) return@post
             if (shouldSuspend) {
+                userActivelySpeaking = false
+                utteranceBuffer.clear()
                 mainHandler.removeCallbacks(restartRunnable)
+                mainHandler.removeCallbacks(flushBufferRunnable)
                 cancelSessionOnMain()
                 _isListening.value = false
                 _rmsLevel.value = 0f
                 _partialTranscript.value = ""
                 _statusText.value = "Yanıtlanıyor…"
             } else {
-                _statusText.value = "Dinliyor... Tarif, ürün veya market sorabilirsin"
+                _statusText.value = "Dinliyor... Konuşman bitince 5 sn sonra yanıtlanacak"
                 scheduleRestart(500L)
             }
         }
@@ -118,10 +156,13 @@ class GlobalVoiceListener(
         mainHandler.post {
             released = true
             enabled = false
+            userActivelySpeaking = false
+            utteranceBuffer.clear()
             _isEnabled.value = false
             _isListening.value = false
             _rmsLevel.value = 0f
             mainHandler.removeCallbacks(restartRunnable)
+            mainHandler.removeCallbacks(flushBufferRunnable)
             destroyRecognizerOnMain()
         }
     }
@@ -129,6 +170,11 @@ class GlobalVoiceListener(
     private fun scheduleRestart(delayMs: Long) {
         mainHandler.removeCallbacks(restartRunnable)
         mainHandler.postDelayed(restartRunnable, delayMs)
+    }
+
+    private fun scheduleFlush(delayMs: Long) {
+        mainHandler.removeCallbacks(flushBufferRunnable)
+        mainHandler.postDelayed(flushBufferRunnable, delayMs)
     }
 
     private fun ensureRecognizerOnMain(): SpeechRecognizer? {
@@ -151,15 +197,24 @@ class GlobalVoiceListener(
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "tr-TR")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 2200L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+            // Uzun cümlelerin erken kesilmemesi için 5 saniyelik sessizlik toleransı
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 6_000L)
+            putExtra(
+                RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,
+                SpeechUtteranceBuffer.POST_SPEECH_WAIT_MS
+            )
+            putExtra(
+                RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,
+                SpeechUtteranceBuffer.POST_SPEECH_WAIT_MS
+            )
             if (preferOfflineFallback) {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
         }
         runCatching {
-            _partialTranscript.value = ""
+            if (utteranceBuffer.isEmpty()) {
+                _partialTranscript.value = ""
+            }
             sr.startListening(intent)
         }.onFailure {
             destroyRecognizerOnMain()
@@ -185,10 +240,17 @@ class GlobalVoiceListener(
             }
             consecutiveErrors = 0
             _isListening.value = true
-            _statusText.value = "Dinliyor... Tarif, ürün veya market sorabilirsin"
+            _statusText.value = if (utteranceBuffer.isEmpty()) {
+                "Dinliyor... Tarif, ürün veya market sorabilirsin"
+            } else {
+                "Devam edebilirsin… (sessizlikte 5 sn sonra yanıtlanacak)"
+            }
         }
 
         override fun onBeginningOfSpeech() {
+            userActivelySpeaking = true
+            // Kullanıcı konuşmaya devam ediyor; bekleyen yanıt sayacını iptal et
+            mainHandler.removeCallbacks(flushBufferRunnable)
             _statusText.value = "Seni dinliyorum…"
         }
 
@@ -201,11 +263,13 @@ class GlobalVoiceListener(
         override fun onBufferReceived(buffer: ByteArray?) = Unit
 
         override fun onEndOfSpeech() {
+            userActivelySpeaking = false
             _isListening.value = false
             _rmsLevel.value = 0f
         }
 
         override fun onError(error: Int) {
+            userActivelySpeaking = false
             _isListening.value = false
             _rmsLevel.value = 0f
             if (!enabled || suspended || released) return
@@ -213,12 +277,16 @@ class GlobalVoiceListener(
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> setEnabled(false)
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                    _statusText.value = "Dinliyor... Tarif, ürün veya market sorabilirsin"
-                    scheduleRestart(350L)
+                    _statusText.value = if (utteranceBuffer.isEmpty()) {
+                        "Dinliyor... Tarif, ürün veya market sorabilirsin"
+                    } else {
+                        "Konuşman alındı, 5 sn sessizlik bekleniyor…"
+                    }
+                    scheduleRestart(250L)
                 }
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
                     cancelSessionOnMain()
-                    scheduleRestart(750L)
+                    scheduleRestart(600L)
                 }
                 SpeechRecognizer.ERROR_NETWORK,
                 SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> {
@@ -235,6 +303,7 @@ class GlobalVoiceListener(
         }
 
         override fun onResults(results: Bundle?) {
+            userActivelySpeaking = false
             _isListening.value = false
             _rmsLevel.value = 0f
             if (!enabled || suspended || released) return
@@ -245,15 +314,31 @@ class GlobalVoiceListener(
                 .filter { it.isNotBlank() }
 
             if (matches.isNotEmpty()) {
-                val now = SystemClock.elapsedRealtime()
-                if (now - lastDispatchElapsedMs >= 1_000L) {
-                    lastDispatchElapsedMs = now
-                    _partialTranscript.value = matches.first()
-                    onUtterance(matches)
+                val first = matches.first()
+                // Acil durdurma/kapatma komutlarını 5 sn beklemeden anında uygula
+                if (utteranceBuffer.isEmpty() && SpeechUtteranceBuffer.isInstantStopCommand(first)) {
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastDispatchElapsedMs >= 800L) {
+                        lastDispatchElapsedMs = now
+                        mainHandler.removeCallbacks(flushBufferRunnable)
+                        _partialTranscript.value = first
+                        onUtterance(matches)
+                    }
+                    if (enabled && !suspended) {
+                        scheduleRestart(600L)
+                    }
+                    return
                 }
+
+                // Konuşma parçasını tampona ekle ve tam 5 saniye sessizlik bekle
+                utteranceBuffer.append(matches)
+                _partialTranscript.value = utteranceBuffer.previewText()
+                _statusText.value = "Konuşmaya devam edebilirsin… (5 sn sessizlikte yanıtlanır)"
+                scheduleFlush(SpeechUtteranceBuffer.POST_SPEECH_WAIT_MS)
             }
+
             if (enabled && !suspended) {
-                scheduleRestart(750L)
+                scheduleRestart(200L)
             }
         }
 
@@ -264,7 +349,11 @@ class GlobalVoiceListener(
                 ?.firstOrNull()
                 .orEmpty()
             if (preview.isNotBlank()) {
-                _partialTranscript.value = preview
+                userActivelySpeaking = true
+                // Kullanıcı konuşmaya devam ederken 5 sn sayacını sıfırla (asla sözünü kesme)
+                mainHandler.removeCallbacks(flushBufferRunnable)
+                val existing = utteranceBuffer.previewText()
+                _partialTranscript.value = if (existing.isBlank()) preview else "$existing $preview"
             }
         }
 

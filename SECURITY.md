@@ -1,12 +1,14 @@
 # Güvenlik ve Fikri Mülkiyet Politikası – Bugün de Doyduk
 
-## 1. Gizli Anahtar ve İmza Güvenliği
+## 1. Gizli Anahtar, Kriptografi ve İmza Güvenliği
 - **Keystore ve İmza Bilgileri:** Release imzalama anahtarı (`*.jks`, `keystore.properties`) hiçbir zaman Git deposuna eklenmez (`.gitignore` ile korunur) ve yalnızca hak sahibinin yerel cihazında saklanır.
 - **API Anahtarları:** Harici ses sentezi (`ai33.properties`) ve Firebase (`app/google-services.json`) yapılandırma dosyaları depodan hariç tutulmuştur.
-- **Kod Koruma (R8 / ProGuard):** Tüm yayın paketleri (`APK` / `AAB`) R8 kod küçültme, paket düzleştirme (`-repackageclasses`), kaynak temizleme ve debug log temizliği (`isMinifyEnabled = true`, `isShrinkResources = true`) açık olarak üretilir.
-- **Çalışma Zamanı Klon / İmza Koruması (`AppIntegrityGuard`):** Yayın sürümünde paket kimliği (`com.erencakir.bugundedoyduk`) ve resmi imza sertifikası SHA-256 parmak izi (veya Google Play App Signing kurulumu) doğrulanır; sahte/yeniden imzalanmış klon APK'ların Firebase bulut erişimi otomatik kesilir.
-- **Ağ ve Cihaz Veri Güvenliği:** `android:allowBackup="false"` ile `adb backup` veri çekilmesi engellenir; `network_security_config.xml` + `usesCleartextTraffic="false"` ile tüm trafik %100 şifreli HTTPS/TLS'ye kilitlenir.
-- **Veritabanı Güvenliği:** Cloud Firestore kuralları (`firestore.rules`) kimlik doğrulaması, `keys().hasOnly` katı şema beyaz listesi (veri şişirme/spoofing koruması), e-posta gizliliği (`users/{uid}` yalnızca kendine açık) ve değişmez yazar sahipliği uygular.
+- **Çift Katmanlı İmza-Bağımlı Şifreleme (`BDDV2` — `AssetVault`):** Tarif ve market fiyat kasaları (`assets/recipes.enc`, `assets/prices.enc`) GZIP + rastgele 256-bit DEK AES-256-GCM + 20.000 turlu PBKDF2-HMAC-SHA256 sertifika sarmalama + dış HMAC-SHA256 mührüyle korunur.
+- **Kod Koruma (R8 / ProGuard):** Tüm yayın paketleri (`APK` / `AAB`) 5-geçişli R8 kod karartma (`-repackageclasses 'o'`), kaynak temizleme ve `Log.v/d/i/w` temizliği açık olarak üretilir.
+- **Çalışma Zamanı Klon / Tersine Mühendislik Koruması (`AppIntegrityGuard`):** Yayın sürümünde paket kimliği, marka adı SHA-256 özeti (`CLONED_BRAND`), resmi imza sertifikası, `debuggable`, canlı debugger, Linux `TracerPid` (`ptrace`), Frida/Xposed/LSPosed modül ve iş parçacığı taraması yapılır; ihlal tespitinde uygulama anında dondurulur ve otomatik sonlandırılır.
+- **Ekran, Ses ve Arayüz Koruması:** Varsayılan `FLAG_SECURE` ekran görüntüsü/kayıt kilidi, `allowAudioPlaybackCapture="false"`, Tapjacking engeli (`filterTouchesWhenObscured=true`) ve şifre alanlarında `autoCorrectEnabled=false` uygulanır.
+- **Ağ ve Cihaz Veri Güvenliği:** `allowBackup="false"`, `fullBackupContent="false"`, Android 12+ `dataExtractionRules`, `usesCleartextTraffic="false"` ve `network_security_config.xml` üzerinden 3 canlı SPKI SHA-256 sertifika sabitlemesi (TLS Pinning) etkindir.
+- **Veritabanı Güvenliği:** Cloud Firestore kuralları (`firestore.rules`) kimlik doğrulaması, `keys().hasOnly` katı şema beyaz listesi, e-posta gizliliği ve sunucu tarafı kalıcı engelleme uygular.
 
 ## 2. Telif Hakkı ve İzinsiz Kullanım Bildirimi
-Bu proje açık kaynak değildir; tüm hakları [LICENSE](LICENSE) uyarınca Eren Çakır'a aittir. Depo, ders değerlendirmesi süresince eğitmen erişimi için herkese açık tutulmaktadır. İzinsiz kopyalama, güvenlik açığı veya telif ihlali bildirimi için **ecakir04@gmail.com** adresinden veya GitHub üzerinden `@erencakir404` hesabıyla iletişime geçilebilir.
+Bu proje açık kaynak değildir; tüm hakları [LICENSE](LICENSE) uyarınca **Bugün de Doyduk (Pala Stüdyo)**'ya aittir (`TDM-Reservation: 1`, 5846 FSEK / 6769 SMK). Depo yalnızca akademik ders değerlendirmesi için görünür tutulmaktadır. İzinsiz kopyalama, güvenlik açığı veya telif ihlali bildirimleri resmi **Google Play Store Geliştirici İletişim Kanalı** üzerinden iletilebilir.
