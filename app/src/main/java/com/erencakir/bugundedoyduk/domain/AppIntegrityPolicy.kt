@@ -42,8 +42,13 @@ object AppIntegrityPolicy {
     const val EXPECTED_PACKAGE_NAME = "com.erencakir.bugundedoyduk"
     const val EXPECTED_APP_NAME_SHA256 = "8f7f2aa3b0da78a627b6766fb3be733fc0cb98e14c200ee64d81d4622d5fd1ac"
     const val RELEASE_CERT_SHA256 = "8af246ee57a8da8061cf1bdefccc380704e5beb1a394b67a14c44c2e72a49b87"
-    const val PLAY_SIGNING_CERT_SHA256 = "2f3c9bce9f9aea89c532212e2c6c2f8535ab660b33e37f2e8044c28e81e24d6a"
-    val TRUSTED_RELEASE_CERTS = setOf(RELEASE_CERT_SHA256, PLAY_SIGNING_CERT_SHA256)
+    const val PLAY_SIGNING_CERT_SHA256 = "5b01217e8cf0bde6c6fec5be01b9c353dce60ca1cfb3b7b435a93200ce95121d"
+    const val PLAY_SIGNING_CERT_LEGACY_SHA256 = "2f3c9bce9f9aea89c532212e2c6c2f8535ab660b33e37f2e8044c28e81e24d6a"
+    val TRUSTED_RELEASE_CERTS = setOf(
+        RELEASE_CERT_SHA256,
+        PLAY_SIGNING_CERT_SHA256,
+        PLAY_SIGNING_CERT_LEGACY_SHA256
+    )
     const val PLAY_STORE_INSTALLER = "com.android.vending"
 
     private val FRIDA_THREAD_TOKENS = setOf(
