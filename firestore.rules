@@ -68,15 +68,16 @@ service cloud.firestore {
     function isValidReportDoc(data, uid) {
       return data.keys().hasOnly([
           'targetType', 'targetId', 'targetTitle', 'targetAuthorUid',
-          'targetAuthorName', 'reason', 'reporterUid', 'status', 'createdAt'
+          'targetAuthorName', 'reason', 'reporterUid', 'reporterEmailHash', 'status', 'createdAt'
         ])
         && data.reporterUid == uid
+        && (!('reporterEmailHash' in data) || (data.reporterEmailHash is string && data.reporterEmailHash.size() <= 40))
         && data.targetType in ['RECIPE', 'COMMENT', 'USER']
         && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 140
         && data.targetTitle is string && data.targetTitle.size() <= 160
         && data.targetAuthorUid is string && data.targetAuthorUid.size() <= 120
         && data.targetAuthorName is string && data.targetAuthorName.size() <= 80
-        && data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 300
+        && data.reason is string && data.reason.size() >= 12 && data.reason.size() <= 300
         && data.status == 'OPEN'
         && data.createdAt is int && data.createdAt >= 1700000000000;
     }
@@ -95,6 +96,29 @@ service cloud.firestore {
         && data.installer is string && data.installer.size() >= 1 && data.installer.size() <= 60
         && data.appVersion is string && data.appVersion.size() >= 1 && data.appVersion.size() <= 30
         && data.createdAt is int && data.createdAt >= 1700000000000;
+    }
+
+    // 1 defaya mahsus ban özür & itiraz başvurusu (yalnızca admin onaylar/reddeder)
+    match /ban_appeals/{emailKey} {
+      allow create: if !exists(/databases/$(database)/documents/ban_appeals/$(emailKey))
+        && request.resource.data.keys().hasOnly(['email', 'apologyMessage', 'status', 'createdAt'])
+        && request.resource.data.email is string && request.resource.data.email.size() >= 5 && request.resource.data.email.size() <= 120
+        && request.resource.data.apologyMessage is string && request.resource.data.apologyMessage.size() >= 20 && request.resource.data.apologyMessage.size() <= 600
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.createdAt is int;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Benzersiz kullanıcı adı rezervasyonu (e-posta içermez — diğer kullanıcılara anonimdir)
+    match /usernames/{handle} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && isNotBanned()
+        && !exists(/databases/$(database)/documents/usernames/$(handle))
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt is int;
+      allow delete: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
     }
 
     // Kullanıcı profilleri: sahibi veya moderatör okuyabilir/silebilir; engelli hesap yazamaz

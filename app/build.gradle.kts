@@ -41,8 +41,8 @@ android {
         applicationId = "com.erencakir.bugundedoyduk"
         minSdk = 26
         targetSdk = 37
-        versionCode = 15
-        versionName = "0.15.0"
+        versionCode = 16
+        versionName = "0.16.0"
 
         buildConfigField("String", "DEFAULT_AI33_BASE_URL", escapeBuildConfig("https://api.ai33.pro"))
         buildConfigField("String", "DEFAULT_AI33_KEY_VAULT", escapeBuildConfig(""))

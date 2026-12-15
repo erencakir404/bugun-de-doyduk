@@ -8,13 +8,46 @@ object ModerationPolicy {
     private const val ADMIN_EMAIL_SHA256 =
         "8aa98bd3177e4be603fe0e3f273a157d8016260b886dabbba39c36852fd4cf4c"
     const val MAX_WARNINGS_BEFORE_BAN = 3
+    const val MIN_DISTINCT_REPORTERS_FOR_AUTO_BAN = 3
+    const val MIN_REPORT_DETAIL_LENGTH = 12
+    const val MIN_APPEAL_MESSAGE_LENGTH = 20
+    const val MAX_BAN_APPEALS_PER_EMAIL = 1
+
+    fun validateBanAppeal(emailRaw: String, apologyMessage: String): String? {
+        val email = normalizeEmailKey(emailRaw)
+        if (!email.contains("@") || email.length < 5) {
+            return "Geçerli bir e-posta adresi girin."
+        }
+        val clean = apologyMessage.trim()
+        if (clean.length < MIN_APPEAL_MESSAGE_LENGTH) {
+            return "Özür ve bir daha tekrarlamama taahhüdünüz en az $MIN_APPEAL_MESSAGE_LENGTH karakter olmalıdır."
+        }
+        return null
+    }
 
     val REPORT_REASONS: List<String> = listOf(
-        "Uygunsuz veya hakaret içeren dil",
-        "Spam, reklam veya alakasız içerik",
-        "Yanıltıcı veya yurt kurallarına aykırı içerik",
-        "Kötü niyetli veya rahatsız edici davranış"
+        "Yemek tarifi dışı alakasız, spam veya reklam paylaşımı",
+        "Hakaret, küfür, nefret söylemi veya tehdit",
+        "KYK yurt kurallarına aykırı veya yanıltıcı/tehlikeli içerik",
+        "Taciz, kötü niyetli veya rahatsız edici davranış"
     )
+
+    fun validateReportEvidence(reason: String, details: String): String? {
+        if (reason.isBlank()) return "Lütfen yemek dışı olumsuz davranış nedenini seçin."
+        val clean = details.trim()
+        if (clean.length < MIN_REPORT_DETAIL_LENGTH) {
+            return "Şikayetin kanıt niteliği taşıması için en az $MIN_REPORT_DETAIL_LENGTH karakter açıklama/sebep yazmalısınız."
+        }
+        return null
+    }
+
+    fun shouldAutoBanByDistinctReporters(distinctReporterEmails: Set<String>): Boolean {
+        val uniqueNormalized = distinctReporterEmails
+            .map { normalizeEmailKey(it) }
+            .filter { it.contains("@") }
+            .toSet()
+        return uniqueNormalized.size >= MIN_DISTINCT_REPORTERS_FOR_AUTO_BAN
+    }
 
     fun normalizeEmailKey(email: String): String = email.trim().lowercase()
 

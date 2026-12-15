@@ -76,6 +76,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -90,6 +91,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.BuildConfig
 import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.data.model.UserProfile
+import com.erencakir.bugundedoyduk.domain.ChefRankPolicy
+import com.erencakir.bugundedoyduk.domain.ChefTier
 import com.erencakir.bugundedoyduk.domain.ModerationPolicy
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
@@ -145,6 +148,7 @@ fun ProfileScreen(
     val openReports by viewModel.openReports.collectAsStateWithLifecycle()
     val bannedEmails by viewModel.bannedEmails.collectAsStateWithLifecycle()
     val securityAlerts by viewModel.securityAlerts.collectAsStateWithLifecycle()
+    val pendingBanAppeals by viewModel.pendingBanAppeals.collectAsStateWithLifecycle()
     val moderationBusy by viewModel.moderationBusy.collectAsStateWithLifecycle()
     val moderationFeedback by viewModel.moderationFeedback.collectAsStateWithLifecycle()
     val blockedAuthors by viewModel.blockedAuthorCount.collectAsStateWithLifecycle()
@@ -298,6 +302,12 @@ fun ProfileScreen(
                 commentCount = myCommentCount,
                 favoriteCount = favoriteCount,
                 onEditClick = { showEditProfileSheet = true }
+            )
+            ChefRankAndSecurityCard(
+                user = user,
+                uniqueRecipeCount = myRecipes.size,
+                isBusy = authBusy,
+                onChangePassword2FA = viewModel::changePasswordWithTwoFactor
             )
         }
 
@@ -979,6 +989,62 @@ fun ProfileScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                     Text(
+                        text = "Ban Özür & İtiraz Başvuruları (${pendingBanAppeals.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (pendingBanAppeals.isEmpty()) {
+                        Text(
+                            text = "Bekleyen ban itirazı yok.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        pendingBanAppeals.forEach { appeal ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = appeal.email,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = appeal.apologyMessage,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(
+                                            onClick = { viewModel.adminApproveBanAppeal(appeal.email) },
+                                            enabled = !moderationBusy
+                                        ) {
+                                            Text("Onayla & Banı Kaldır (Son Şans)")
+                                        }
+                                        TextButton(
+                                            onClick = { viewModel.adminRejectBanAppeal(appeal.email) },
+                                            enabled = !moderationBusy
+                                        ) {
+                                            Text("Reddet", color = MaterialTheme.colorScheme.error)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Text(
                         text = "Klon & Tersine Mühendislik Alarmları (${securityAlerts.size})",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.error
@@ -1114,7 +1180,9 @@ fun ProfileScreen(
                     onLogin = viewModel::signIn,
                     onRegister = viewModel::register,
                     onRequestOtp = viewModel::requestOtp,
-                    onVerifyOtp = viewModel::verifyOtp
+                    onVerifyOtp = viewModel::verifyOtp,
+                    onSendPasswordReset = viewModel::sendPasswordReset,
+                    onSubmitBanAppeal = viewModel::submitBanAppeal
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -1226,7 +1294,9 @@ private fun EmailAuthCard(
     onLogin: (String, String) -> Unit,
     onRegister: (String, String, String, String) -> Unit,
     onRequestOtp: (String) -> Unit,
-    onVerifyOtp: (String, String, String) -> Unit
+    onVerifyOtp: (String, String, String) -> Unit,
+    onSendPasswordReset: (String) -> Unit,
+    onSubmitBanAppeal: (String, String) -> Unit
 ) {
     var selectedTab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     var email by rememberSaveable { mutableStateOf("") }
@@ -1338,6 +1408,53 @@ private fun EmailAuthCard(
                     ) {
                         if (isBusy) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         else Text("E-posta ile Giriş Yap")
+                    }
+                    TextButton(
+                        onClick = { onSendPasswordReset(email) },
+                        enabled = !isBusy,
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text(
+                            text = "Şifremi Unuttum (E-posta ile Yenile)",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                    var showAppealForm by rememberSaveable { mutableStateOf(false) }
+                    var appealMsg by rememberSaveable { mutableStateOf("") }
+                    TextButton(
+                        onClick = { showAppealForm = !showAppealForm },
+                        enabled = !isBusy,
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text(
+                            text = "Banlı Hesap? 1 Defaya Mahsus Özür / İtiraz",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (showAppealForm) {
+                        OutlinedTextField(
+                            value = appealMsg,
+                            onValueChange = { appealMsg = it.take(500) },
+                            label = { Text("Özür & Bir Daha Tekrarlamama Taahhüdü (en az 20 krk)") },
+                            minLines = 2,
+                            maxLines = 4,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = {
+                                onSubmitBanAppeal(email, appealMsg)
+                                appealMsg = ""
+                                showAppealForm = false
+                            },
+                            enabled = !isBusy && email.contains("@") && appealMsg.trim().length >= ModerationPolicy.MIN_APPEAL_MESSAGE_LENGTH,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("1 Defaya Mahsus İtirazı Gönder")
+                        }
                     }
                 }
 
@@ -1518,14 +1635,22 @@ private fun UserProfileCard(
                 }
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
+                    val chefBadge = remember(recipeCount) { ChefRankPolicy.evaluate(recipeCount) }
+                    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                    val rankAccentColor = Color(
+                        if (isDarkTheme) chefBadge.tier.darkAccentColorHex else chefBadge.tier.accentColorHex
+                    )
+                    val rankBgColor = Color(
+                        if (isDarkTheme) chefBadge.tier.darkBadgeBgHex else chefBadge.tier.badgeBgHex
+                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = user.displayName,
+                            text = "${chefBadge.tier.symbol} ${user.displayName}",
                             style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = if (chefBadge.tier.minUniqueRecipes >= 5) rankAccentColor else MaterialTheme.colorScheme.onSurface
                         )
                         if (user.isEmailVerified) {
                             Icon(
@@ -1536,9 +1661,32 @@ private fun UserProfileCard(
                             )
                         }
                     }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "@${user.username}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = rankAccentColor
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = rankBgColor
+                        ) {
+                            Text(
+                                text = chefBadge.displayLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = rankAccentColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                     Text(
-                        text = "@${user.username} • ${user.email}",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = "${user.email} • (E-postan diğer kullanıcılara gizlidir)",
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (user.university.isNotBlank()) {
@@ -1844,6 +1992,123 @@ private fun InfoFeatureCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChefRankAndSecurityCard(
+    user: UserProfile,
+    uniqueRecipeCount: Int,
+    isBusy: Boolean,
+    onChangePassword2FA: (currentPassword: String, newPassword: String) -> Unit
+) {
+    val badge = remember(uniqueRecipeCount) { ChefRankPolicy.evaluate(uniqueRecipeCount) }
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    var showPasswordForm by rememberSaveable { mutableStateOf(false) }
+    var currentPw by rememberSaveable { mutableStateOf("") }
+    var newPw by rememberSaveable { mutableStateOf("") }
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Şef Rütbeleri & Hesap Güvenliği",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Yalnızca daha önce paylaşılmamış özgün tarifler rütbeye sayılır (kopya/tekrar tarifler otomatik reddedilir). Mevcut rütben: ${badge.displayLabel} ($uniqueRecipeCount özgün tarif).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ChefTier.entries.filter { it.minUniqueRecipes > 0 }.forEach { tier ->
+                    val tierColor = Color(if (isDark) tier.darkAccentColorHex else tier.accentColorHex)
+                    val reached = uniqueRecipeCount >= tier.minUniqueRecipes
+                    Text(
+                        text = "${if (reached) "✓" else "•"} ${tier.symbol} ${tier.title} (${tier.minUniqueRecipes}+ tarif): ${tier.shortBenefit}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (reached) FontWeight.Bold else FontWeight.Normal,
+                        color = if (reached) tierColor else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Çift Doğrulamalı Şifre Değiştir",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (user.isEmailVerified) {
+                            "1/2 E-posta doğrulandı ✓ • 2/2 Mevcut şifre onayı gerekli"
+                        } else {
+                            "1/2 E-posta onayı + 2/2 Mevcut şifre doğrulaması gerekir"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = { showPasswordForm = !showPasswordForm }) {
+                    Text(if (showPasswordForm) "Gizle" else "Değiştir")
+                }
+            }
+
+            if (showPasswordForm) {
+                OutlinedTextField(
+                    value = currentPw,
+                    onValueChange = { currentPw = it },
+                    label = { Text("Mevcut Şifren") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        autoCorrectEnabled = false
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = newPw,
+                    onValueChange = { newPw = it },
+                    label = { Text("Yeni Şifre (en az 6 karakter)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        autoCorrectEnabled = false
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        onChangePassword2FA(currentPw, newPw)
+                        currentPw = ""
+                        newPw = ""
+                    },
+                    enabled = !isBusy && currentPw.isNotBlank() && newPw.length >= 6,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Çift Doğrulama ile Şifreyi Güncelle")
+                }
             }
         }
     }

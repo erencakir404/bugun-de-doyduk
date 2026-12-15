@@ -15,6 +15,7 @@ import com.erencakir.bugundedoyduk.domain.ModerationPolicy
 import com.erencakir.bugundedoyduk.domain.RuntimeSecretVault
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
@@ -146,11 +147,43 @@ class AuthRepository(
 
         if (isCloudAuthAvailable) {
             return@withContext try {
+                // 1. Benzersiz kullanıcı adı denetimi (anonim `usernames/{handle}` — e-posta içermez)
+                val normalizedHandle = username.trim().lowercase().removePrefix("@")
+                if (normalizedHandle.isNotBlank()) {
+                    val handleDoc = withTimeout(AUTH_TIMEOUT_MS) {
+                        FirebaseFirestore.getInstance()
+                            .collection(COLLECTION_USERNAMES)
+                            .document(normalizedHandle)
+                            .get()
+                            .await()
+                    }
+                    if (handleDoc.exists()) {
+                        return@withContext AuthResult.Error(
+                            "@$normalizedHandle kullanıcı adı zaten başka bir hesapta kullanılıyor. Lütfen farklı bir görünen ad seçin."
+                        )
+                    }
+                }
                 val auth = FirebaseAuth.getInstance()
                 val res = withTimeout(AUTH_TIMEOUT_MS) {
                     auth.createUserWithEmailAndPassword(email, password).await()
                 }
                 val fbUser = res.user ?: return@withContext AuthResult.Error("Hesap oluşturulamadı.")
+                if (normalizedHandle.isNotBlank()) {
+                    runCatching {
+                        withTimeout(AUTH_TIMEOUT_MS) {
+                            FirebaseFirestore.getInstance()
+                                .collection(COLLECTION_USERNAMES)
+                                .document(normalizedHandle)
+                                .set(
+                                    mapOf(
+                                        "uid" to fbUser.uid,
+                                        "createdAt" to System.currentTimeMillis()
+                                    )
+                                )
+                                .await()
+                        }
+                    }
+                }
                 runCatching {
                     withTimeout(AUTH_TIMEOUT_MS) {
                         fbUser.updateProfile(
@@ -299,6 +332,116 @@ class AuthRepository(
         val profile = existing.toDomain(isCloudBacked = false)
         _currentUser.value = profile
         AuthResult.Success(profile, "Tekrar hoş geldin ${profile.displayName}!")
+    }
+
+    /**
+     * Şifremi Unuttum: Kullanıcının kayıtlı e-posta kutusuna resmi Firebase şifre sıfırlama bağlantısı yollar.
+     */
+    suspend fun sendPasswordReset(emailRaw: String): AuthResult = withContext(Dispatchers.IO) {
+        if (!AppIntegrityGuard.isAuthenticInstall(appContext)) {
+            return@withContext AuthResult.Error("Güvenlik doğrulaması başarısız.")
+        }
+        AuthValidator.validateEmail(emailRaw)?.let { return@withContext AuthResult.Error(it) }
+        val email = AuthValidator.normalizeEmail(emailRaw)
+        if (!isCloudAuthAvailable) {
+            return@withContext AuthResult.Error("Şifre sıfırlama bağlantısı için internet ve bulut bağlantısı gereklidir.")
+        }
+        try {
+            withTimeout(AUTH_TIMEOUT_MS) {
+                FirebaseAuth.getInstance().sendPasswordResetEmail(email).await()
+            }
+            val current = _currentUser.value ?: UserProfile(
+                uid = "",
+                email = email,
+                displayName = "",
+                username = "",
+                university = "",
+                bio = "",
+                avatarColorIndex = 0,
+                isEmailVerified = false,
+                createdAt = System.currentTimeMillis()
+            )
+            AuthResult.Success(
+                profile = current,
+                infoMessage = "Şifre yenileme bağlantısı $email adresine gönderildi. Gelen kutunuzu (ve spam klasörünü) kontrol edin."
+            )
+        } catch (e: TimeoutCancellationException) {
+            AuthResult.Error("Sunucu yanıt vermedi. İnternet bağlantınızı kontrol edip tekrar deneyin.")
+        } catch (e: Exception) {
+            val code = (e as? FirebaseAuthException)?.errorCode
+            AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode(code, isRegistration = false, rawMessage = e.message))
+        }
+    }
+
+    /**
+     * Çift Doğrulamalı (2FA) Şifre Değiştirme:
+     * 1. Faktör: E-posta adresinin doğrulanmış olması (doğrulanmadıysa doğrulama bağlantısı yollar).
+     * 2. Faktör: Mevcut şifre ile Firebase `reauthenticate` kanıtı.
+     */
+    suspend fun changePasswordWithTwoFactor(
+        currentPassword: String,
+        newPassword: String
+    ): AuthResult = withContext(Dispatchers.IO) {
+        if (!AppIntegrityGuard.isAuthenticInstall(appContext)) {
+            return@withContext AuthResult.Error("Güvenlik doğrulaması başarısız.")
+        }
+        if (currentPassword.isBlank()) {
+            return@withContext AuthResult.Error("Çift doğrulama için mevcut şifrenizi girin.")
+        }
+        AuthValidator.validatePassword(newPassword)?.let { return@withContext AuthResult.Error(it) }
+        if (currentPassword == newPassword) {
+            return@withContext AuthResult.Error("Yeni şifre mevcut şifreden farklı olmalıdır.")
+        }
+        if (!isCloudAuthAvailable) {
+            return@withContext AuthResult.Error("Çift doğrulamalı şifre değişikliği için internet bağlantısı gereklidir.")
+        }
+        val fbUser = FirebaseAuth.getInstance().currentUser
+            ?: return@withContext AuthResult.Error("Şifre değiştirmek için önce hesabınıza giriş yapın.")
+        val email = fbUser.email?.trim().orEmpty()
+        if (email.isBlank()) {
+            return@withContext AuthResult.Error("Hesap e-postası bulunamadı.")
+        }
+        try {
+            withTimeout(AUTH_TIMEOUT_MS) { fbUser.reload().await() }
+            if (!fbUser.isEmailVerified) {
+                runCatching { withTimeout(AUTH_TIMEOUT_MS) { fbUser.sendEmailVerification().await() } }
+                return@withContext AuthResult.Error(
+                    "Çift doğrulama (1/2): Önce $email adresine gönderilen doğrulama bağlantısına tıklayın, ardından tekrar deneyin."
+                )
+            }
+            val credential = EmailAuthProvider.getCredential(email, currentPassword)
+            withTimeout(AUTH_TIMEOUT_MS) {
+                fbUser.reauthenticate(credential).await()
+                fbUser.updatePassword(newPassword).await()
+            }
+            val current = _currentUser.value?.copy(isEmailVerified = true)
+            if (current != null) _currentUser.value = current
+            AuthResult.Success(
+                profile = current ?: UserProfile(
+                    uid = fbUser.uid,
+                    email = email,
+                    displayName = fbUser.displayName.orEmpty(),
+                    username = AuthValidator.deriveUsername(fbUser.displayName.orEmpty(), email),
+                    university = "",
+                    bio = "",
+                    avatarColorIndex = 0,
+                    isEmailVerified = true,
+                    createdAt = System.currentTimeMillis()
+                ),
+                infoMessage = "Çift doğrulama (E-posta + Mevcut Şifre) onaylandı ve şifreniz güvenle güncellendi."
+            )
+        } catch (e: TimeoutCancellationException) {
+            AuthResult.Error("İşlem zaman aşımına uğradı. Lütfen tekrar deneyin.")
+        } catch (e: Exception) {
+            val code = (e as? FirebaseAuthException)?.errorCode
+            AuthResult.Error(
+                if (code == "ERROR_WRONG_PASSWORD" || code == "ERROR_INVALID_CREDENTIAL") {
+                    "Mevcut şifreniz hatalı. Çift doğrulama başarısız oldu."
+                } else {
+                    FirebaseErrorMapper.mapAuthErrorCode(code, isRegistration = false, rawMessage = e.message)
+                }
+            )
+        }
     }
 
     suspend fun requestEmailOtp(emailRaw: String): OtpRequestResult = withContext(Dispatchers.IO) {
@@ -558,6 +701,7 @@ class AuthRepository(
 
     companion object {
         private const val TAG = "AuthRepo"
+        private const val COLLECTION_USERNAMES = "usernames"
         private const val PREFS_NAME = "bugunde_doyduk_auth"
         private const val KEY_ACTIVE_UID_HMAC = "active_uid_hmac"
         private const val KEY_ACTIVE_UID = "active_uid"

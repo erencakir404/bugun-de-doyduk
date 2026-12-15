@@ -15,6 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,20 +39,22 @@ fun ReportContentDialog(
     onSubmit: (reason: String, blockAuthor: Boolean) -> Unit
 ) {
     var selectedReason by remember { mutableStateOf(ModerationPolicy.REPORT_REASONS.first()) }
+    var evidenceText by remember { mutableStateOf("") }
+    var evidenceError by remember { mutableStateOf<String?>(null) }
     var blockAuthor by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "İçeriği Bildir / Şikayet Et",
+                text = "Yemek Dışı Olumsuz Davranış Bildir",
                 style = MaterialTheme.typography.titleLarge
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "$targetLabel (${authorName.ifBlank { "Kullanıcı" }}) hakkında bildirim nedenini seç. Bildirilen içerik senin ekranından anında gizlenir ve geliştirici incelemesine düşer.",
+                    text = "$targetLabel (${authorName.ifBlank { "Kullanıcı" }}) için yalnızca yemek tarifleri dışı olumsuz davranışları sebep/kanıt belirterek bildirebilirsin. En az ${ModerationPolicy.MIN_DISTINCT_REPORTERS_FOR_AUTO_BAN} farklı e-posta hesabından kanıtlı şikayet gelince hesap otomatik banlanır.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -92,6 +95,26 @@ fun ReportContentDialog(
                     }
                 }
 
+                OutlinedTextField(
+                    value = evidenceText,
+                    onValueChange = {
+                        evidenceText = it.take(200)
+                        evidenceError = null
+                    },
+                    label = { Text("Kanıt / Sebep Açıklaması (zorunlu)") },
+                    placeholder = { Text("Örn: Yemek tarifi dışında hakaret / reklam içeriyor...") },
+                    isError = evidenceError != null,
+                    supportingText = {
+                        Text(
+                            evidenceError
+                                ?: "En az ${ModerationPolicy.MIN_REPORT_DETAIL_LENGTH} karakter yazılmalıdır (${evidenceText.trim().length}/${ModerationPolicy.MIN_REPORT_DETAIL_LENGTH}+)"
+                        )
+                    },
+                    minLines = 2,
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 if (canBlockAuthor) {
                     Row(
                         modifier = Modifier
@@ -115,13 +138,21 @@ fun ReportContentDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onSubmit(selectedReason, blockAuthor) },
+                onClick = {
+                    val err = ModerationPolicy.validateReportEvidence(selectedReason, evidenceText)
+                    if (err != null) {
+                        evidenceError = err
+                    } else {
+                        val combined = "$selectedReason — Kanıt/Sebep: ${evidenceText.trim()}"
+                        onSubmit(combined, blockAuthor)
+                    }
+                },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError
                 )
             ) {
-                Text("Şikayet Et & Gizle")
+                Text("Kanıtlı Şikayet Et")
             }
         },
         dismissButton = {

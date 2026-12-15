@@ -14,6 +14,7 @@ import com.erencakir.bugundedoyduk.data.network.ConnectivityObserver
 import com.erencakir.bugundedoyduk.data.remote.CommunityResult
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
 import com.erencakir.bugundedoyduk.domain.RecipeDraftGenerator
+import com.erencakir.bugundedoyduk.domain.RecipeDuplicateDetector
 import com.erencakir.bugundedoyduk.domain.RecipeFilter
 import com.erencakir.bugundedoyduk.domain.RecipeSectionDraft
 import com.erencakir.bugundedoyduk.domain.RecipeValidator
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -375,6 +377,22 @@ class ShareViewModel(
                 )
                 viewModelScope.launch {
                     try {
+                        // Özgünlük denetimi: daha önce paylaşılmış veya %80+ aynı malzemeli tarifleri kesin engelle
+                        val existingRecipes = runCatching {
+                            val local = repository.observeCatalogRecipes().first().map { it.recipe }
+                            val community = repository.observeCommunityRecipes().first().map { it.recipe }
+                            local + community
+                        }.getOrDefault(emptyList())
+                        val dup = RecipeDuplicateDetector.checkDuplicate(
+                            candidateTitle = recipeToSave.title,
+                            candidateIngredients = recipeToSave.ingredients,
+                            existingRecipes = existingRecipes
+                        )
+                        if (dup.isDuplicate) {
+                            submitErrorFlow.value = dup.reason
+                                ?: "Bu tarif daha önce paylaşılmış. Yalnızca özgün yeni tarifler kabul edilir."
+                            return@launch
+                        }
                         when (val result = repository.shareRecipe(recipeToSave)) {
                             is CommunityResult.Success -> {
                                 val reset = RecipeDraftGenerator.defaultShowcaseDraft()

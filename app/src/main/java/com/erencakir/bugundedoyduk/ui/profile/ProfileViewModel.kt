@@ -110,6 +110,9 @@ class ProfileViewModel(
     private val _securityAlerts = MutableStateFlow<List<SecurityAlertEntry>>(emptyList())
     val securityAlerts: StateFlow<List<SecurityAlertEntry>> = _securityAlerts.asStateFlow()
 
+    private val _pendingBanAppeals = MutableStateFlow<List<com.erencakir.bugundedoyduk.data.repository.BanAppealEntry>>(emptyList())
+    val pendingBanAppeals: StateFlow<List<com.erencakir.bugundedoyduk.data.repository.BanAppealEntry>> = _pendingBanAppeals.asStateFlow()
+
     private val _moderationBusy = MutableStateFlow(false)
     val moderationBusy: StateFlow<Boolean> = _moderationBusy.asStateFlow()
 
@@ -126,12 +129,43 @@ class ProfileViewModel(
                     _openReports.value = emptyList()
                     _bannedEmails.value = emptyList()
                     _securityAlerts.value = emptyList()
+                    _pendingBanAppeals.value = emptyList()
                 } else {
                     _userWarning.value = moderationRepository.fetchUserWarning(user.uid)
                     if (ModerationPolicy.isAdminEmail(user.email)) {
                         refreshModerationPanel()
                     }
                 }
+            }
+        }
+    }
+
+    fun sendPasswordReset(email: String) {
+        if (!_authBusy.compareAndSet(false, true)) return
+        clearAuthFeedback()
+        viewModelScope.launch {
+            try {
+                when (val res = authRepository.sendPasswordReset(email)) {
+                    is AuthResult.Success -> _authMessage.value = res.infoMessage
+                    is AuthResult.Error -> _authError.value = res.message
+                }
+            } finally {
+                _authBusy.value = false
+            }
+        }
+    }
+
+    fun changePasswordWithTwoFactor(currentPassword: String, newPassword: String) {
+        if (!_authBusy.compareAndSet(false, true)) return
+        clearAuthFeedback()
+        viewModelScope.launch {
+            try {
+                when (val res = authRepository.changePasswordWithTwoFactor(currentPassword, newPassword)) {
+                    is AuthResult.Success -> _authMessage.value = res.infoMessage
+                    is AuthResult.Error -> _authError.value = res.message
+                }
+            } finally {
+                _authBusy.value = false
             }
         }
     }
@@ -165,6 +199,55 @@ class ProfileViewModel(
                 _openReports.value = moderationRepository.fetchOpenReports()
                 _bannedEmails.value = moderationRepository.fetchBannedEmails()
                 _securityAlerts.value = moderationRepository.fetchSecurityAlerts()
+                _pendingBanAppeals.value = moderationRepository.fetchPendingBanAppeals()
+            } finally {
+                _moderationBusy.value = false
+            }
+        }
+    }
+
+    fun submitBanAppeal(email: String, apologyMessage: String) {
+        if (!_authBusy.compareAndSet(false, true)) return
+        clearAuthFeedback()
+        viewModelScope.launch {
+            try {
+                when (val res = moderationRepository.submitBanAppeal(email, apologyMessage)) {
+                    is ModerationResult.Success -> _authMessage.value = res.message
+                    is ModerationResult.Error -> _authError.value = res.message
+                }
+            } finally {
+                _authBusy.value = false
+            }
+        }
+    }
+
+    fun adminApproveBanAppeal(email: String) {
+        if (!_moderationBusy.compareAndSet(false, true)) return
+        _moderationFeedback.value = null
+        viewModelScope.launch {
+            try {
+                when (val res = moderationRepository.adminApproveBanAppeal(email)) {
+                    is ModerationResult.Success -> _moderationFeedback.value = res.message
+                    is ModerationResult.Error -> _moderationFeedback.value = res.message
+                }
+                _pendingBanAppeals.value = moderationRepository.fetchPendingBanAppeals()
+                _bannedEmails.value = moderationRepository.fetchBannedEmails()
+            } finally {
+                _moderationBusy.value = false
+            }
+        }
+    }
+
+    fun adminRejectBanAppeal(email: String) {
+        if (!_moderationBusy.compareAndSet(false, true)) return
+        _moderationFeedback.value = null
+        viewModelScope.launch {
+            try {
+                when (val res = moderationRepository.adminRejectBanAppeal(email)) {
+                    is ModerationResult.Success -> _moderationFeedback.value = res.message
+                    is ModerationResult.Error -> _moderationFeedback.value = res.message
+                }
+                _pendingBanAppeals.value = moderationRepository.fetchPendingBanAppeals()
             } finally {
                 _moderationBusy.value = false
             }

@@ -3,6 +3,7 @@ package com.erencakir.bugundedoyduk.data.repository
 import android.content.Context
 import android.util.Log
 import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
+import com.erencakir.bugundedoyduk.domain.AppIntegrityPolicy
 import com.erencakir.bugundedoyduk.domain.AuthValidator
 import com.erencakir.bugundedoyduk.domain.FirebaseErrorMapper
 import com.erencakir.bugundedoyduk.domain.ModerationPolicy
@@ -18,6 +19,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+
+data class BanAppealEntry(
+    val email: String,
+    val apologyMessage: String,
+    val status: String,
+    val createdAt: Long
+)
 
 data class ContentReport(
     val id: String,
@@ -102,8 +110,19 @@ class ModerationRepository(context: Context) {
         targetAuthorUid: String,
         targetAuthorName: String,
         reason: String,
+        evidenceDetail: String = "",
         alsoBlockAuthor: Boolean = false
     ): ModerationResult = withContext(Dispatchers.IO) {
+        val combinedReason = if (evidenceDetail.isNotBlank()) {
+            "${reason.trim()} — Kanıt/Sebep: ${evidenceDetail.trim()}"
+        } else {
+            reason.trim()
+        }
+        if (evidenceDetail.isNotBlank()) {
+            ModerationPolicy.validateReportEvidence(reason, evidenceDetail)?.let { err ->
+                return@withContext ModerationResult.Error(err)
+            }
+        }
         hideContentLocally(targetId)
         if (alsoBlockAuthor && targetAuthorUid.isNotBlank()) {
             blockAuthorLocally(targetAuthorUid)
@@ -115,11 +134,20 @@ class ModerationRepository(context: Context) {
         }
         try {
             val auth = FirebaseAuth.getInstance()
-            val uid = auth.currentUser?.uid
-                ?: withTimeout(TIMEOUT_MS) { auth.signInAnonymously().await() }.user?.uid
+            val fbUser = auth.currentUser
+                ?: withTimeout(TIMEOUT_MS) { auth.signInAnonymously().await() }.user
                 ?: return@withContext ModerationResult.Success(
                     "İçerik senin ekranından gizlendi."
                 )
+            val uid = fbUser.uid
+            val reporterEmail = fbUser.email?.trim()?.lowercase().orEmpty()
+            val reporterHash = if (reporterEmail.contains("@")) {
+                AppIntegrityPolicy.sha256Hex(reporterEmail).take(20)
+            } else {
+                "anon_${uid.take(12)}"
+            }
+            // Aynı e-posta hesabı aynı hedef kullanıcıyı yalnızca 1 kez şikayet edebilir
+            val docId = "${targetAuthorUid.ifBlank { targetId }.take(40)}_$reporterHash"
 
             val payload = mapOf(
                 "targetType" to targetType.uppercase().take(20),
@@ -127,21 +155,23 @@ class ModerationRepository(context: Context) {
                 "targetTitle" to targetTitle.take(160),
                 "targetAuthorUid" to targetAuthorUid.take(120),
                 "targetAuthorName" to targetAuthorName.ifBlank { "Kullanıcı" }.take(80),
-                "reason" to reason.trim().ifBlank { "Uygunsuz içerik" }.take(300),
+                "reason" to combinedReason.ifBlank { "Uygunsuz içerik" }.take(300),
                 "reporterUid" to uid,
+                "reporterEmailHash" to reporterHash,
                 "status" to "OPEN",
                 "createdAt" to System.currentTimeMillis()
             )
             withTimeout(TIMEOUT_MS) {
                 FirebaseFirestore.getInstance()
                     .collection(COLLECTION_REPORTS)
-                    .add(payload)
+                    .document(docId)
+                    .set(payload)
                     .await()
             }
             val msg = if (alsoBlockAuthor) {
-                "Şikayetin moderasyona iletildi ve kullanıcı senin için engellendi."
+                "Kanıtlı şikayetin moderasyona iletildi ve kullanıcı engellendi. (En az ${ModerationPolicy.MIN_DISTINCT_REPORTERS_FOR_AUTO_BAN} farklı e-posta hesabından şikayet gelince hesap otomatik banlanır.)"
             } else {
-                "Şikayetin moderasyona iletildi ve içerik gizlendi. Teşekkürler!"
+                "Kanıtlı şikayetin moderasyona iletildi ve içerik gizlendi. (${ModerationPolicy.MIN_DISTINCT_REPORTERS_FOR_AUTO_BAN} farklı e-posta şikayetinde otomatik ban uygulanır.)"
             }
             ModerationResult.Success(msg)
         } catch (e: TimeoutCancellationException) {
@@ -450,6 +480,113 @@ class ModerationRepository(context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    /**
+     * Banlanmış hesap için yalnızca 1 defaya mahsus özür & itiraz başvurusu.
+     * `ban_appeals/{emailKey}` dokümanı yalnızca 1 kez oluşturulabilir (Firestore rules: !exists).
+     */
+    suspend fun submitBanAppeal(
+        emailRaw: String,
+        apologyMessage: String
+    ): ModerationResult = withContext(Dispatchers.IO) {
+        ModerationPolicy.validateBanAppeal(emailRaw, apologyMessage)?.let {
+            return@withContext ModerationResult.Error(it)
+        }
+        if (!isCloudReady) {
+            return@withContext ModerationResult.Error("İtiraz başvurusu için internet bağlantısı gereklidir.")
+        }
+        val key = ModerationPolicy.normalizeEmailKey(emailRaw)
+        val payload = mapOf(
+            "email" to key,
+            "apologyMessage" to apologyMessage.trim().take(600),
+            "status" to "PENDING",
+            "createdAt" to System.currentTimeMillis()
+        )
+        try {
+            withTimeout(TIMEOUT_MS) {
+                FirebaseFirestore.getInstance()
+                    .collection(COLLECTION_BAN_APPEALS)
+                    .document(key)
+                    .set(payload)
+                    .await()
+            }
+            ModerationResult.Success(
+                "1 defaya mahsus özür ve itiraz başvurun geliştirici değerlendirmesine iletildi. Onaylanırsa hesabın tekrar açılacaktır."
+            )
+        } catch (e: TimeoutCancellationException) {
+            ModerationResult.Error("Sunucu yanıt vermedi. Lütfen tekrar deneyin.")
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                ModerationResult.Error(
+                    "Bu e-posta için 1 defaya mahsus özür/itiraz hakkı daha önce kullanılmış."
+                )
+            } else {
+                ModerationResult.Error(FirebaseErrorMapper.mapFirestoreErrorCode(e.code.name, "Ban itirazı"))
+            }
+        } catch (e: Exception) {
+            ModerationResult.Error("İtiraz gönderilemedi. Lütfen tekrar deneyin.")
+        }
+    }
+
+    suspend fun fetchPendingBanAppeals(): List<BanAppealEntry> = withContext(Dispatchers.IO) {
+        if (!isCloudReady) return@withContext emptyList()
+        runCatching {
+            val snap = withTimeout(TIMEOUT_MS) {
+                FirebaseFirestore.getInstance()
+                    .collection(COLLECTION_BAN_APPEALS)
+                    .whereEqualTo("status", "PENDING")
+                    .limit(40)
+                    .get()
+                    .await()
+            }
+            snap.documents.mapNotNull { doc ->
+                val email = doc.getString("email").orEmpty()
+                if (email.isBlank()) return@mapNotNull null
+                BanAppealEntry(
+                    email = email,
+                    apologyMessage = doc.getString("apologyMessage").orEmpty(),
+                    status = doc.getString("status") ?: "PENDING",
+                    createdAt = doc.getLong("createdAt") ?: 0L
+                )
+            }.sortedByDescending { it.createdAt }
+        }.getOrDefault(emptyList())
+    }
+
+    suspend fun adminApproveBanAppeal(emailRaw: String): ModerationResult = withContext(Dispatchers.IO) {
+        if (!isCloudReady) return@withContext ModerationResult.Error("Bulut bağlantısı yok.")
+        val key = ModerationPolicy.normalizeEmailKey(emailRaw)
+        try {
+            val db = FirebaseFirestore.getInstance()
+            withTimeout(TIMEOUT_MS) {
+                db.collection(COLLECTION_BANNED_EMAILS).document(key).delete().await()
+                db.collection(COLLECTION_BAN_APPEALS).document(key)
+                    .update(mapOf("status" to "APPROVED_ONCE"))
+                    .await()
+            }
+            ModerationResult.Success("$key için 1 defaya mahsus özür onaylandı ve ban kaldırıldı (son şans).")
+        } catch (e: Exception) {
+            val code = (e as? FirebaseFirestoreException)?.code?.name
+            ModerationResult.Error(FirebaseErrorMapper.mapFirestoreErrorCode(code, "Ban itiraz onayı"))
+        }
+    }
+
+    suspend fun adminRejectBanAppeal(emailRaw: String): ModerationResult = withContext(Dispatchers.IO) {
+        if (!isCloudReady) return@withContext ModerationResult.Error("Bulut bağlantısı yok.")
+        val key = ModerationPolicy.normalizeEmailKey(emailRaw)
+        try {
+            withTimeout(TIMEOUT_MS) {
+                FirebaseFirestore.getInstance()
+                    .collection(COLLECTION_BAN_APPEALS)
+                    .document(key)
+                    .update(mapOf("status" to "REJECTED_FINAL"))
+                    .await()
+            }
+            ModerationResult.Success("$key özür başvurusu reddedildi (ban kalıcı olarak devam eder).")
+        } catch (e: Exception) {
+            val code = (e as? FirebaseFirestoreException)?.code?.name
+            ModerationResult.Error(FirebaseErrorMapper.mapFirestoreErrorCode(code, "Ban itiraz reddi"))
+        }
+    }
+
     suspend fun deleteSecurityAlert(alertId: String): ModerationResult = withContext(Dispatchers.IO) {
         if (!isCloudReady) return@withContext ModerationResult.Error("Bulut bağlantısı yok.")
         try {
@@ -497,6 +634,7 @@ class ModerationRepository(context: Context) {
         private const val KEY_HIDDEN_CONTENT = "hidden_content"
         private const val COLLECTION_REPORTS = "content_reports"
         private const val COLLECTION_BANNED_EMAILS = "banned_emails"
+        private const val COLLECTION_BAN_APPEALS = "ban_appeals"
         private const val COLLECTION_WARNINGS = "user_warnings"
         private const val COLLECTION_SECURITY_ALERTS = "security_alerts"
         private const val TIMEOUT_MS = 10_000L

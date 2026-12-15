@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.data.model.IngredientPrice
+import com.erencakir.bugundedoyduk.domain.CityMarketCatalog
 import com.erencakir.bugundedoyduk.data.model.MarketOption
 import com.erencakir.bugundedoyduk.data.price.PriceAlertRepository
 import com.erencakir.bugundedoyduk.data.price.PriceDropNotifier
@@ -180,6 +181,8 @@ fun DetailScreen(
     var pendingReportTarget by remember { mutableStateOf<ReportTargetInfo?>(null) }
     val priceSyncState by viewModel.priceSyncState.collectAsStateWithLifecycle()
     val selectedMarket by viewModel.selectedMarket.collectAsStateWithLifecycle()
+    val detailApp = LocalContext.current.applicationContext as com.erencakir.bugundedoyduk.BugundeDoydukApp
+    val selectedCity by detailApp.container.themePreferenceManager.selectedCity.collectAsStateWithLifecycle()
     val isSyncingPrices by viewModel.isSyncingPrices.collectAsStateWithLifecycle()
     val priceSyncMessage by viewModel.priceSyncMessage.collectAsStateWithLifecycle()
     val shoppingFeedback by viewModel.shoppingFeedback.collectAsStateWithLifecycle()
@@ -230,8 +233,17 @@ fun DetailScreen(
         selectedMarket.label
     }
 
-    val sortedMarkets = remember(cost.marketTotals) {
-        cost.marketTotals.availableMarkets.sortedBy { cost.marketTotals.checkoutTotalFor(it) }
+    val regionMarkets = remember(currentUser, selectedCity) {
+        if (currentUser != null && selectedCity != CityMarketCatalog.ALL_TURKEY) {
+            CityMarketCatalog.marketsForCity(selectedCity).toSet()
+        } else {
+            MarketOption.CHAINS.toSet()
+        }
+    }
+    val sortedMarkets = remember(cost.marketTotals, regionMarkets) {
+        cost.marketTotals.availableMarkets
+            .filter { it in regionMarkets }
+            .sortedBy { cost.marketTotals.checkoutTotalFor(it) }
     }
     val guidedPreviewSteps = remember(recipe.id, recipe.steps, recipe.ingredients, cost.perPortionKcal) {
         RecipeNarrator.buildGuidedSteps(recipe, cost.perPortionKcal)
@@ -669,7 +681,11 @@ fun DetailScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "Tam paket kasa toplamı",
+                                        text = if (currentUser != null && selectedCity != CityMarketCatalog.ALL_TURKEY) {
+                                            "Tam paket kasa toplamı • $selectedCity (${sortedMarkets.size} market)"
+                                        } else {
+                                            "Tam paket kasa toplamı • Türkiye geneli (${sortedMarkets.size} süpermarket)"
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
