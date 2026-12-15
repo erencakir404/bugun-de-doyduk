@@ -98,11 +98,12 @@ service cloud.firestore {
         && data.createdAt is int && data.createdAt >= 1700000000000;
     }
 
-    // 1 defaya mahsus ban özür & itiraz başvurusu (yalnızca admin onaylar/reddeder)
+    // 1 defaya mahsus ban özür & itiraz başvurusu (yalnızca gerçekten banlı e-posta 1 kez başvurabilir; yalnızca admin onaylar/reddeder)
     match /ban_appeals/{emailKey} {
-      allow create: if !exists(/databases/$(database)/documents/ban_appeals/$(emailKey))
+      allow create: if exists(/databases/$(database)/documents/banned_emails/$(emailKey))
+        && !exists(/databases/$(database)/documents/ban_appeals/$(emailKey))
         && request.resource.data.keys().hasOnly(['email', 'apologyMessage', 'status', 'createdAt'])
-        && request.resource.data.email is string && request.resource.data.email.size() >= 5 && request.resource.data.email.size() <= 120
+        && request.resource.data.email is string && request.resource.data.email.lower() == emailKey
         && request.resource.data.apologyMessage is string && request.resource.data.apologyMessage.size() >= 20 && request.resource.data.apologyMessage.size() <= 600
         && request.resource.data.status == 'PENDING'
         && request.resource.data.createdAt is int;
