@@ -16,18 +16,26 @@ service cloud.firestore {
         );
     }
 
+    // Sunucu saati toleransı: ±5 dk (gelecek tarihli zaman damgası sabitleme/spoofing engeli)
+    function isValidTimestamp(ts) {
+      return ts is int
+        && ts >= 1700000000000
+        && ts <= request.time.toMillis() + 300000;
+    }
+
     // Yardımcı şema doğrulama fonksiyonları (fazla alan/veri şişirme ve spoofing koruması)
     function isValidUserDoc(data) {
       return data.keys().hasOnly([
           'email', 'displayName', 'username', 'university', 'bio', 'avatarColorIndex', 'createdAt'
         ])
         && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && (!('email' in request.auth.token) || data.email.lower() == request.auth.token.email.lower())
         && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 60
         && data.username is string && data.username.size() <= 40
         && data.university is string && data.university.size() <= 80
         && data.bio is string && data.bio.size() <= 200
         && data.avatarColorIndex is int && data.avatarColorIndex >= 0 && data.avatarColorIndex <= 10
-        && data.createdAt is int;
+        && isValidTimestamp(data.createdAt);
     }
 
     function isValidRecipeDoc(data, uid) {
@@ -49,7 +57,7 @@ service cloud.firestore {
         && data.proteinGrams is int && data.proteinGrams >= 0 && data.proteinGrams <= 500
         && data.kcal is int && data.kcal >= 0 && data.kcal <= 10000
         && (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 120000))
-        && data.createdAt is int;
+        && isValidTimestamp(data.createdAt);
     }
 
     function isValidCommentDoc(data, uid) {
@@ -61,7 +69,7 @@ service cloud.firestore {
         && data.recipeId is string && data.recipeId.size() >= 1 && data.recipeId.size() <= 120
         && data.text is string && data.text.size() >= 2 && data.text.size() <= 1000
         && data.rating is int && data.rating >= 1 && data.rating <= 10
-        && data.createdAt is int && data.createdAt >= 1700000000000;
+        && isValidTimestamp(data.createdAt);
     }
 
     function isValidReportDoc(data, uid) {
@@ -70,6 +78,7 @@ service cloud.firestore {
           'targetAuthorName', 'reason', 'reporterUid', 'reporterEmailHash', 'status', 'createdAt'
         ])
         && data.reporterUid == uid
+        && data.targetAuthorUid != uid
         && (!('reporterEmailHash' in data) || (data.reporterEmailHash is string && data.reporterEmailHash.size() <= 40))
         && data.targetType in ['RECIPE', 'COMMENT', 'USER']
         && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 140
@@ -78,7 +87,7 @@ service cloud.firestore {
         && data.targetAuthorName is string && data.targetAuthorName.size() <= 80
         && data.reason is string && data.reason.size() >= 12 && data.reason.size() <= 300
         && data.status == 'OPEN'
-        && data.createdAt is int && data.createdAt >= 1700000000000;
+        && isValidTimestamp(data.createdAt);
     }
 
     function isValidSecurityAlert(data) {
@@ -94,7 +103,7 @@ service cloud.firestore {
         && data.certPrefix is string && data.certPrefix.size() >= 1 && data.certPrefix.size() <= 24
         && data.installer is string && data.installer.size() >= 1 && data.installer.size() <= 60
         && data.appVersion is string && data.appVersion.size() >= 1 && data.appVersion.size() <= 30
-        && data.createdAt is int && data.createdAt >= 1700000000000;
+        && isValidTimestamp(data.createdAt);
     }
 
     // 1 defaya mahsus ban özür & itiraz başvurusu (yalnızca gerçekten banlı e-posta 1 kez başvurabilir; yalnızca admin onaylar/reddeder)
@@ -105,40 +114,47 @@ service cloud.firestore {
         && request.resource.data.email is string && request.resource.data.email.lower() == emailKey
         && request.resource.data.apologyMessage is string && request.resource.data.apologyMessage.size() >= 20 && request.resource.data.apologyMessage.size() <= 600
         && request.resource.data.status == 'PENDING'
-        && request.resource.data.createdAt is int;
+        && isValidTimestamp(request.resource.data.createdAt);
       allow read, update, delete: if isAdmin();
     }
 
-    // Benzersiz kullanıcı adı rezervasyonu (e-posta içermez; tekil sorgu açık, toplu listeleme kapalı)
+    // Benzersiz kullanıcı adı rezervasyonu (e-posta içermez; tekil sorgu açık, toplu listeleme kapalı, sıkı regex)
     match /usernames/{handle} {
-      allow get: if true;
+      allow get: if handle.matches('^[a-z0-9_]{3,24}$');
       allow list: if isAdmin();
       allow create: if request.auth != null
         && isNotBanned()
+        && handle.matches('^[a-z0-9_]{3,24}$')
         && !exists(/databases/$(database)/documents/usernames/$(handle))
         && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.createdAt is int;
+        && isValidTimestamp(request.resource.data.createdAt);
       allow delete: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
     }
 
-    // Kullanıcı profilleri: sahibi veya moderatör okuyabilir/silebilir; engelli hesap yazamaz
+    // Kullanıcı profilleri: sahibi veya moderatör okuyabilir/silebilir; engelli hesap yazamaz; createdAt değiştirilemez
     match /users/{uid} {
       allow read: if (request.auth != null && request.auth.uid == uid) || isAdmin();
-      allow create, update: if request.auth != null
+      allow create: if request.auth != null
         && request.auth.uid == uid
         && isNotBanned()
+        && isValidUserDoc(request.resource.data);
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && isNotBanned()
+        && request.resource.data.createdAt == resource.data.createdAt
         && isValidUserDoc(request.resource.data);
       allow delete: if (request.auth != null && request.auth.uid == uid) || isAdmin();
     }
 
-    // Topluluk tarifleri: herkes okuyabilir; engelli hesap paylaşamaz; sahibi veya admin silebilir
+    // Topluluk tarifleri: herkes okuyabilir; engelli hesap paylaşamaz; güncellemede createdAt sabit kalır
     match /recipes/{recipeId} {
       allow read: if true;
       allow create: if isNotBanned()
         && isValidRecipeDoc(request.resource.data, request.auth.uid);
       allow update: if isNotBanned()
         && resource.data.authorUid == request.auth.uid
+        && request.resource.data.createdAt == resource.data.createdAt
         && isValidRecipeDoc(request.resource.data, request.auth.uid);
       allow delete: if (request.auth != null && resource.data.authorUid == request.auth.uid)
         || isAdmin();
@@ -161,9 +177,9 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
-    // Kalıcı engellenen e-posta listesi: tekil kontrol (get) açık, liste ve yazma yalnızca admin
+    // Kalıcı engellenen e-posta listesi: yalnızca geçerli uzunlukta tekil kontrol (get) açık, liste ve yazma yalnızca admin
     match /banned_emails/{emailKey} {
-      allow get: if true;
+      allow get: if emailKey.size() >= 5 && emailKey.size() <= 120;
       allow list, create, update, delete: if isAdmin();
     }
 
