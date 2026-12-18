@@ -48,6 +48,7 @@ class AmbientMusicEngine(context: Context) {
     val autoSequence: StateFlow<Boolean> = _autoSequence.asStateFlow()
 
     @Volatile private var duckFactor: Float = 1.0f
+    @Volatile private var pausedByBackground: Boolean = false
     private val running = AtomicBoolean(false)
     private var audioThread: Thread? = null
 
@@ -55,13 +56,40 @@ class AmbientMusicEngine(context: Context) {
      * Uygulama açılışında çağrılır: kullanıcı daha önce özellikle kapatmadıysa müziği otomatik başlatır.
      */
     fun startIfUserEnabled() {
+        pausedByBackground = false
         val enabledByUser = prefs.getBoolean(KEY_ENABLED, true)
         if (enabledByUser && !_isPlaying.value) {
             setPlaying(true)
         }
     }
 
+    /**
+     * Kullanıcı ana ekrana çıktığında veya başka uygulamaya geçtiğinde (onStop) müziği anında durdurur;
+     * kullanıcının açık/kapalı tercihini değiştirmez.
+     */
+    fun pauseForBackground() {
+        if (running.get() || _isPlaying.value) {
+            pausedByBackground = true
+            _isPlaying.value = false
+            stopPlayback()
+        }
+    }
+
+    /**
+     * Kullanıcı uygulamaya geri döndüğünde (onResume) müzik açıksa kaldığı yerden devam ettirir.
+     */
+    fun resumeFromBackground() {
+        if (pausedByBackground && prefs.getBoolean(KEY_ENABLED, true)) {
+            pausedByBackground = false
+            if (!_isPlaying.value) {
+                _isPlaying.value = true
+                startPlayback()
+            }
+        }
+    }
+
     fun setPlaying(play: Boolean) {
+        pausedByBackground = false
         prefs.edit().putBoolean(KEY_ENABLED, play).apply()
         if (play == _isPlaying.value) return
         _isPlaying.value = play

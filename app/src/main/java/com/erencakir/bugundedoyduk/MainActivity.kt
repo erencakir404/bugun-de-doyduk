@@ -228,11 +228,21 @@ class MainActivity : ComponentActivity() {
         }
 
         val appContainer = app.container
+        // Uygulamaya geri dönüldüğünde ambiyans müziği kullanıcıda açıksa devam etsin
+        appContainer.ambientMusicEngine.resumeFromBackground()
         // Uygulama ön plana her döndüğünde (15 dk aralıkla, ETag 304 ile ~0 KB) otomatik fiyat kontrolü
         lifecycleScope.launch(Dispatchers.IO) {
             if (appContainer.connectivityObserver.isCurrentlyOnline()) {
                 appContainer.recipeRepository.autoSyncMarketPricesIfStale()
             }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Ana ekrana çıkıldığında veya başka uygulamaya geçildiğinde arka plan müziğini anında durdur
+        runCatching {
+            (application as BugundeDoydukApp).container.ambientMusicEngine.pauseForBackground()
         }
     }
 }
