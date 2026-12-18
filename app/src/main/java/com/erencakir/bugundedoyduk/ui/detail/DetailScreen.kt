@@ -108,6 +108,8 @@ import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.ui.components.RecipeCoverImage
 import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
 import com.erencakir.bugundedoyduk.ui.components.ReportContentDialog
+import com.erencakir.bugundedoyduk.ui.components.gentleButtonWave
+import com.erencakir.bugundedoyduk.ui.components.naturalPressScale
 import com.erencakir.bugundedoyduk.ui.components.visual
 import kotlinx.coroutines.launch
 import com.erencakir.bugundedoyduk.ui.theme.DarkPrimary
@@ -195,6 +197,7 @@ fun DetailScreen(
     var showGuidedSheet by remember { mutableStateOf(false) }
     var commentText by rememberSaveable { mutableStateOf("") }
     var commentRating by rememberSaveable { mutableIntStateOf(10) }
+    var selectedDetailTab by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(showGuidedSheet) {
         onGuidedSheetVisibleChange(showGuidedSheet)
@@ -263,7 +266,7 @@ fun DetailScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(250.dp)
+                .height(224.dp)
         ) {
             RecipeCoverImage(
                 recipe = recipe,
@@ -308,41 +311,23 @@ fun DetailScreen(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(
-                        onClick = { showGuidedSheet = true },
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = "Adım adım sesli rehber",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        onClick = viewModel::onToggleFavorite,
-                        shape = CircleShape,
-                        color = if (item.isFavorite) {
-                            MaterialTheme.colorScheme.secondary
-                        } else {
-                            Color.White.copy(alpha = 0.95f)
-                        },
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (item.isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
-                                contentDescription = if (item.isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
-                                tint = if (item.isFavorite) MaterialTheme.colorScheme.onSecondary else Color(0xFF1A241E),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                Surface(
+                    onClick = viewModel::onToggleFavorite,
+                    shape = CircleShape,
+                    color = if (item.isFavorite) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        Color.White.copy(alpha = 0.95f)
+                    },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (item.isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = if (item.isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
+                            tint = if (item.isFavorite) MaterialTheme.colorScheme.onSecondary else Color(0xFF1C1917),
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
@@ -444,69 +429,96 @@ fun DetailScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
-                    if (recipe.description.isNotBlank()) {
+                    val cleanDescription = remember(recipe.description) {
+                        RecipeTools.stripSafetyFooter(recipe.description)
+                    }
+                    if (cleanDescription.isNotBlank()) {
                         Text(
-                            text = recipe.description,
+                            text = cleanDescription,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
 
-                // 2. Macros Card
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    // Alerjen & Gıda Güvenliği Rozet Şeridi (Tüm katalog + topluluk tarifleri)
+                    val allergenSummary = remember(recipe.id, recipe.ingredients, recipe.description) {
+                        RecipeTools.detectAllergensAndSafety(recipe)
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly
+                        allergenSummary.tags.forEach { tag ->
+                            val isSafe = tag == "Alerjen İçermez"
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isSafe) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                }
                             ) {
-                                MacroTile(
-                                    value = "${macros.proteinGrams} g",
-                                    label = "Protein",
-                                    accent = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                MacroTile(
-                                    value = "${macros.carbGrams} g",
-                                    label = "Karbonhidrat",
-                                    accent = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                MacroTile(
-                                    value = "${macros.fatGrams} g",
-                                    label = "Yağ",
-                                    accent = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.weight(1f)
+                                Text(
+                                    text = if (isSafe) "✓ $tag" else "⚠ $tag",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isSafe) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    },
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
                             }
                         }
                     }
                 }
 
-                // 3. Unified Voice Guide CTA (Stitch: forest green 24dp card with circular play badge)
+                // 2. Sade Tek Katmanlı Makro Şeridi (iç içe kart yok)
                 Surface(
-                    onClick = { showGuidedSheet = true },
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(vertical = 12.dp, horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        MacroTile(
+                            value = "${macros.proteinGrams} g",
+                            label = "Protein",
+                            accent = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MacroTile(
+                            value = "${macros.carbGrams} g",
+                            label = "Karbonhidrat",
+                            accent = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MacroTile(
+                            value = "${macros.fatGrams} g",
+                            label = "Yağ",
+                            accent = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // 3. Ferah Sesli Rehber Başlatma Çubuğu
+                Surface(
+                    onClick = { showGuidedSheet = true },
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .naturalPressScale(0.97f)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -517,7 +529,7 @@ fun DetailScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(38.dp)
                                     .clip(CircleShape)
                                     .background(StudioSurfaceHigh),
                                 contentAlignment = Alignment.Center
@@ -526,20 +538,20 @@ fun DetailScreen(
                                     imageVector = Icons.Rounded.PlayArrow,
                                     contentDescription = null,
                                     tint = DarkPrimary,
-                                    modifier = Modifier.size(26.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text(
                                     text = "Sesli Rehberi Başlat",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                                 Text(
-                                    text = "Adım adım sesli ve eller serbest rehber",
+                                    text = "Adım adım eller serbest mutfak rehberi",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.82f)
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
                                 )
                             }
                         }
@@ -547,8 +559,57 @@ fun DetailScreen(
                             imageVector = Icons.Rounded.Headphones,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
+                    }
+                }
+
+                // 3.5 Modern 3 Sekmeli Detay Gezintisi (Göz yormayan temiz bilgi mimarisi)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(
+                            0 to "Market & Malzeme",
+                            1 to "Yapılış (${recipe.steps.size})",
+                            2 to "Yorum (${comments.size})"
+                        ).forEach { (tabIdx, tabLabel) ->
+                            val active = selectedDetailTab == tabIdx
+                            val tabBg by animateColorAsState(
+                                targetValue = if (active) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
+                                animationSpec = tween(140),
+                                label = "detail_tab_bg_$tabIdx"
+                            )
+                            Surface(
+                                onClick = { selectedDetailTab = tabIdx },
+                                shape = RoundedCornerShape(12.dp),
+                                color = tabBg,
+                                shadowElevation = if (active) 1.dp else 0.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                                    .naturalPressScale(0.95f)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = tabLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -593,6 +654,7 @@ fun DetailScreen(
                     }
                 }
 
+                if (selectedDetailTab == 0) {
                 // 4. Market Karşılaştırması Card (Stitch: Per-Person vs Full Basket + Pill Selector + Terracotta CTA)
                 Surface(
                     shape = RoundedCornerShape(24.dp),
@@ -720,15 +782,33 @@ fun DetailScreen(
                         }
 
                         val syncStamp = if (priceSyncState.lastSyncEpochMs > 0L) {
-                            "Son güncelleme: ${dateFormatter.format(Date(priceSyncState.lastSyncEpochMs))} • 12 süpermarket veri akışı"
+                            "Son güncelleme: ${dateFormatter.format(Date(priceSyncState.lastSyncEpochMs))} • 6 saatte bir otomatik ETag senkronu"
                         } else {
-                            cost.priceLabel
+                            "Referans veri seti: ${cost.priceLabel} • ETag senkronu hazır"
                         }
-                        Text(
-                            text = syncStamp,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Kaynak: Türkiye 12 Süpermarket Referans Fiyat Akışı (PriceSource)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = syncStamp,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
 
                         priceSyncMessage?.let { msg ->
                             Text(
@@ -963,6 +1043,9 @@ fun DetailScreen(
                     }
                 }
 
+                } // end selectedDetailTab == 0
+
+                if (selectedDetailTab == 1) {
                 // =========================================================================
                 // STEP-BY-STEP PREPARATION
                 // =========================================================================
@@ -1057,6 +1140,83 @@ fun DetailScreen(
                     }
                 }
 
+                // PÜF NOKTALARI & ÜRÜN SAKLAMA ŞEKLİ (KYK Yurt Uyumlu)
+                val guidance = remember(recipe.id, recipe.ingredients, recipe.equipment, recipe.category) {
+                    RecipeTools.buildTipsAndStorage(recipe)
+                }
+                val safetyNote = remember(recipe.id, recipe.ingredients, recipe.description) {
+                    RecipeTools.detectAllergensAndSafety(recipe).cookingRiskNote
+                }
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "💡 Püf Noktaları",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        guidance.tips.forEach { tip ->
+                            Text(
+                                text = "• $tip",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🧊 Ürün Saklama Şekli",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = guidance.shelfLifeBadge,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = guidance.storageAdvice,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "⚠ Gıda & Pişirme Güvenliği: $safetyNote",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+                }
+
+                } // end selectedDetailTab == 1
+
+                if (selectedDetailTab == 2) {
                 // =========================================================================
                 // COMMENTS & RATINGS
                 // =========================================================================
@@ -1312,6 +1472,7 @@ fun DetailScreen(
                         }
                     }
                 }
+                } // end selectedDetailTab == 2
 
                 // Dorm Rule Info Card
                 Surface(

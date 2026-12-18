@@ -3,101 +3,103 @@ package com.erencakir.bugundedoyduk.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // =========================================================================
-// Bugün de Doyduk — Sıcak Krem + Katalog Kobalt Mavisi (#0122D7) + Pişmiş Toprak
+// Bugün de Doyduk — Modern Yemek & Tasarruf Paleti (60–30–10 Kuralı)
+// %60 Sıcak Kırık Beyaz (#FAF8F5) • %30 Saf Beyaz Kart & Sıcak Kömür
+// %10 Koyu Orman Yeşili (#1B5E3F) + İştah Açıcı Terracotta (#D95326)
 // =========================================================================
 
 // Special Brand & Accent Tokens
-val Terracotta = Color(0xFFD96B43)
-val TerracottaSoft = Color(0xFFFCECE6)
-val SageTint = Color(0xFFE8ECFC)             // Yumuşak porselen kobalt buz tonu
-val WarmBorder = Color(0xFFE6E2D8)
-val SuccessGreen = Color(0xFF1E6F43)
+val Terracotta = Color(0xFFD95326)
+val TerracottaSoft = Color(0xFFFDECE6)
+val SageTint = Color(0xFFE5F2EC)             // Yumuşak taze adaçayı/nane tonu
+val WarmBorder = Color(0xFFEAE5DD)
+val SuccessGreen = Color(0xFF1B5E3F)
 val WarningAmber = Color(0xFFC76A15)
-val IconSweetBlue = Color(0xFF0122D7)        // Katalog 2. satır 4. sütun birebir kobalt mavisi
-val IconSkyGlow = Color(0xFF2F66FF)          // Aynı serinin doğal açık parıltı tonu
+val IconSweetBlue = Color(0xFF1B5E3F)        // Marka ana vurgusu (Orman Yeşili)
+val IconSkyGlow = Color(0xFF2E855B)          // Doğal açık yaprak parıltısı
 
-// Dedicated Voice Studio Tokens (Derin gece-kobalt ses stüdyosu)
-val StudioStart = Color(0xFF091B75)
-val StudioEnd = Color(0xFF040921)
-val StudioSurface = Color(0xFF10248A)
-val StudioSurfaceHigh = Color(0xFF1A32A6)
-val StudioBorder = Color(0xFF3550CC)
-val StudioOnSurface = Color(0xFFF6F8FF)
-val StudioOnSurfaceVariant = Color(0xFFC8D3FA)
+// Dedicated Voice Studio Tokens (Derin gece-orman ses stüdyosu)
+val StudioStart = Color(0xFF0E3524)
+val StudioEnd = Color(0xFF071A11)
+val StudioSurface = Color(0xFF14422D)
+val StudioSurfaceHigh = Color(0xFF1E563B)
+val StudioBorder = Color(0xFF337856)
+val StudioOnSurface = Color(0xFFF6FBF8)
+val StudioOnSurfaceVariant = Color(0xFFC4DFD0)
 
-// Light Theme — Sıcak Krem (#F5F2EB) + Saf Beyaz Kart (#FFFFFF) + Kobalt Mavi (#0122D7) + Pişmiş Toprak (#A0401C)
-val LightPrimary = Color(0xFF0122D7)         // Katalog 2. satır 4. sütun (WCAG AAA 9.87:1 on white)
+// Light Theme — Sıcak Kırık Beyaz (#FAF8F5) + Saf Beyaz Kart (#FFFFFF) + Orman Yeşili (#1B5E3F) + Terracotta (#D95326)
+val LightPrimary = Color(0xFF1B5E3F)         // WCAG AAA (7.9:1 on white) — Taze, ekonomik, güvenilir
 val LightOnPrimary = Color(0xFFFFFFFF)
-val LightPrimaryContainer = Color(0xFFE8ECFC)
-val LightOnPrimaryContainer = Color(0xFF00158A)
+val LightPrimaryContainer = Color(0xFFE5F2EC)
+val LightOnPrimaryContainer = Color(0xFF0D3824)
 
-val LightSecondary = Color(0xFFA0401C)
+val LightSecondary = Color(0xFFD95326)       // Sıcak iştah açıcı mercan/terracotta vurgu
 val LightOnSecondary = Color(0xFFFFFFFF)
-val LightSecondaryContainer = Color(0xFFFCECE6)
-val LightOnSecondaryContainer = Color(0xFF722200)
+val LightSecondaryContainer = Color(0xFFFDECE6)
+val LightOnSecondaryContainer = Color(0xFF6B2108)
 
-val LightTertiary = Color(0xFF2F66FF)        // Katalog 2. satır 2. sütun (doğal parlak kobalt vurgu)
+val LightTertiary = Color(0xFF2E7D57)        // İkincil yumuşak yaprak yeşili
 val LightOnTertiary = Color(0xFFFFFFFF)
-val LightTertiaryContainer = Color(0xFFE2EAFF)
-val LightOnTertiaryContainer = Color(0xFF001A99)
+val LightTertiaryContainer = Color(0xFFDFF1E8)
+val LightOnTertiaryContainer = Color(0xFF0F3D26)
 
 val LightError = Color(0xFFBA1A1A)
 val LightOnError = Color(0xFFFFFFFF)
 val LightErrorContainer = Color(0xFFFFDAD6)
 val LightOnErrorContainer = Color(0xFF93000A)
 
-val LightBackground = Color(0xFFF5F2EB)
-val LightOnBackground = Color(0xFF161A26)
-val LightSurface = Color(0xFFF5F2EB)
-val LightSurfaceDim = Color(0xFFE8E4DA)
-val LightSurfaceBright = Color(0xFFFCF9F2)
-val LightSurfaceVariant = Color(0xFFE8ECFC)
+val LightBackground = Color(0xFFFAF8F5)      // Göz yormayan sıcak kırık beyaz
+val LightOnBackground = Color(0xFF1C1917)    // Sıcak koyu kömür (saf siyahtan daha okunaklı)
+val LightSurface = Color(0xFFFAF8F5)
+val LightSurfaceDim = Color(0xFFEDE8E0)
+val LightSurfaceBright = Color(0xFFFFFDFB)
+val LightSurfaceVariant = Color(0xFFE5F2EC)
 val LightSurfaceContainerLowest = Color(0xFFFFFFFF)
-val LightSurfaceContainerLow = Color(0xFFF8F6F0)
+val LightSurfaceContainerLow = Color(0xFFF6F3EE)
 val LightSurfaceContainer = Color(0xFFFFFFFF)
-val LightSurfaceContainerHigh = Color(0xFFEBE8E1)
-val LightSurfaceContainerHighest = Color(0xFFE8ECFC)
-val LightOnSurface = Color(0xFF161A26)
-val LightOnSurfaceVariant = Color(0xFF535A6B)
-val LightOutline = Color(0xFF6D7588)
-val LightOutlineVariant = Color(0xFFE6E2D8)
+val LightSurfaceContainerHigh = Color(0xFFF0ECE5)
+val LightSurfaceContainerHighest = Color(0xFFE5F2EC)
+val LightOnSurface = Color(0xFF1C1917)
+val LightOnSurfaceVariant = Color(0xFF6B6560)
+val LightOutline = Color(0xFF8A827A)
+val LightOutlineVariant = Color(0xFFEAE5DD)
 
-// Dark Theme — Derin Gece Mavisi (#05091F) + Kobalt Kartlar (#111F66) + Yumuşak Kobalt Parıltı (#7CA0FF)
-val DarkPrimary = Color(0xFF7CA0FF)
-val DarkOnPrimary = Color(0xFF00105C)
-val DarkPrimaryContainer = Color(0xFF0E238A)
-val DarkOnPrimaryContainer = Color(0xFFE8ECFC)
+// Dark Theme — Gece Yurtta Göz Yormayan Sıcak Antrasit (#121312) + Taze Zümrüt (#4AD08B) + Yumuşak Mercan (#FF8C66)
+val DarkPrimary = Color(0xFF4AD08B)
+val DarkOnPrimary = Color(0xFF062917)
+val DarkPrimaryContainer = Color(0xFF15422B)
+val DarkOnPrimaryContainer = Color(0xFFD5F5E4)
 
-val DarkSecondary = Color(0xFFFFB59C)
-val DarkOnSecondary = Color(0xFF5C1900)
-val DarkSecondaryContainer = Color(0xFF832C07)
+val DarkSecondary = Color(0xFFFF8C66)
+val DarkOnSecondary = Color(0xFF521805)
+val DarkSecondaryContainer = Color(0xFF6E250B)
 val DarkOnSecondaryContainer = Color(0xFFFFDBCF)
 
-val DarkTertiary = Color(0xFF9BB8FF)
-val DarkOnTertiary = Color(0xFF001566)
-val DarkTertiaryContainer = Color(0xFF152FA8)
-val DarkOnTertiaryContainer = Color(0xFFE2EAFF)
+val DarkTertiary = Color(0xFF7BE0AD)
+val DarkOnTertiary = Color(0xFF072E1B)
+val DarkTertiaryContainer = Color(0xFF1B5237)
+val DarkOnTertiaryContainer = Color(0xFFDFF7EA)
 
 val DarkError = Color(0xFFFFB4AB)
 val DarkOnError = Color(0xFF690005)
 val DarkErrorContainer = Color(0xFF93000A)
 val DarkOnErrorContainer = Color(0xFFFFDAD6)
 
-val DarkBackground = Color(0xFF05091F)
-val DarkOnBackground = Color(0xFFF6F8FF)
-val DarkSurface = Color(0xFF0A1342)
-val DarkSurfaceDim = Color(0xFF05091F)
-val DarkSurfaceBright = Color(0xFF1A2D85)
-val DarkSurfaceVariant = Color(0xFF111F66)
-val DarkSurfaceContainerLowest = Color(0xFF05091F)
-val DarkSurfaceContainerLow = Color(0xFF0A1342)
-val DarkSurfaceContainer = Color(0xFF111F66)
-val DarkSurfaceContainerHigh = Color(0xFF1A2D85)
-val DarkSurfaceContainerHighest = Color(0xFF243BA3)
-val DarkOnSurface = Color(0xFFF6F8FF)
-val DarkOnSurfaceVariant = Color(0xFFC8D3FA)
-val DarkOutline = Color(0xFF7893E8)
-val DarkOutlineVariant = Color(0xFF2C419E)
+val DarkBackground = Color(0xFF121312)
+val DarkOnBackground = Color(0xFFF3F1ED)
+val DarkSurface = Color(0xFF171918)
+val DarkSurfaceDim = Color(0xFF121312)
+val DarkSurfaceBright = Color(0xFF282B29)
+val DarkSurfaceVariant = Color(0xFF1F2320)
+val DarkSurfaceContainerLowest = Color(0xFF0E0F0E)
+val DarkSurfaceContainerLow = Color(0xFF171918)
+val DarkSurfaceContainer = Color(0xFF1E211F)
+val DarkSurfaceContainerHigh = Color(0xFF272B28)
+val DarkSurfaceContainerHighest = Color(0xFF313633)
+val DarkOnSurface = Color(0xFFF3F1ED)
+val DarkOnSurfaceVariant = Color(0xFFB5B0A8)
+val DarkOutline = Color(0xFF7C7770)
+val DarkOutlineVariant = Color(0xFF2F3330)
 
 // Compatibility aliases
 val BrandWarmOrange = Terracotta
@@ -109,6 +111,6 @@ val VoiceStudioAccent = DarkPrimary
 val EquipNoCookStart = LightPrimary
 val EquipNoCookEnd = LightTertiary
 val EquipKettleStart = LightSecondary
-val EquipKettleEnd = Terracotta
-val EquipMicrowaveStart = Color(0xFF0122D7)
-val EquipMicrowaveEnd = Color(0xFF4F82FF)
+val EquipKettleEnd = Color(0xFFF28A5B)
+val EquipMicrowaveStart = Color(0xFF256D4A)
+val EquipMicrowaveEnd = Color(0xFF4BA378)

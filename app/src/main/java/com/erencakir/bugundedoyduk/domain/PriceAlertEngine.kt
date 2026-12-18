@@ -26,6 +26,28 @@ data class PriceDropEvent(
     val dropPercent: Int
 )
 
+data class CampaignDeal(
+    val normalizedKey: String,
+    val productName: String,
+    val bestMarket: MarketOption,
+    val bestBrand: String,
+    val dealPriceTl: Double,
+    val regularHighPriceTl: Double,
+    val savingsTl: Double,
+    val savingsPercent: Int
+)
+
+@Serializable
+data class ShelfPriceReport(
+    val id: String,
+    val productName: String,
+    val marketLabel: String,
+    val city: String,
+    val reportedPriceTl: Double,
+    val status: String = "PENDING", // PENDING, APPROVED, REJECTED
+    val createdAt: Long = 0L
+)
+
 /**
  * Favori ürün fiyat düşüşü algılama motoru (saf Kotlin, JVM test edilebilir).
  * WorkManager ETag senkronu ve manuel yenileme sonrasında gerçek fiyat düşüşlerini yakalar.
@@ -88,5 +110,53 @@ object PriceAlertEngine {
             }
         }
         return events.sortedByDescending { it.dropTl }
+    }
+
+    /**
+     * Seçili şehir/Türkiye marketleri arasında en yüksek fiyat avantajı (indirim/kampanya farkı)
+     * sunan ürünleri bulup yıldızlı kampanya vitrini için sıralar.
+     */
+    fun findTopCampaignDeals(
+        prices: List<IngredientPrice>,
+        markets: List<MarketOption> = MarketOption.CHAINS,
+        limit: Int = 6
+    ): List<CampaignDeal> {
+        if (prices.isEmpty() || markets.isEmpty()) return emptyList()
+        val deals = mutableListOf<CampaignDeal>()
+        for (p in prices) {
+            var minMarket: MarketOption? = null
+            var minPrice = Double.MAX_VALUE
+            var maxPrice = 0.0
+            for (m in markets) {
+                val pkg = p.packagePriceFor(m)
+                if (pkg > 0.0) {
+                    if (pkg < minPrice) {
+                        minPrice = pkg
+                        minMarket = m
+                    }
+                    if (pkg > maxPrice) maxPrice = pkg
+                }
+            }
+            if (minMarket != null && maxPrice > minPrice + 1.0) {
+                val saveTl = ((maxPrice - minPrice) * 100.0).roundToInt() / 100.0
+                val savePct = ((saveTl / maxPrice) * 100.0).roundToInt().coerceIn(1, 95)
+                if (savePct >= 5) {
+                    deals += CampaignDeal(
+                        normalizedKey = TurkishText.foldForSearch(p.name),
+                        productName = p.name,
+                        bestMarket = minMarket,
+                        bestBrand = p.brandFor(minMarket),
+                        dealPriceTl = ((minPrice * 100.0).roundToInt() / 100.0),
+                        regularHighPriceTl = ((maxPrice * 100.0).roundToInt() / 100.0),
+                        savingsTl = saveTl,
+                        savingsPercent = savePct
+                    )
+                }
+            }
+        }
+        return deals.sortedWith(
+            compareByDescending<CampaignDeal> { it.savingsPercent }
+                .thenByDescending { it.savingsTl }
+        ).take(limit)
     }
 }

@@ -967,6 +967,70 @@ fun ShareScreen(
                 }
             }
 
+            // ZORUNLU ALERJEN & GIDA GÜVENLİĞİ ETİKETİ (Topluluk UGC güvenliği)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(
+                    1.dp,
+                    if (uiState.selectedSafetyTags.isEmpty()) MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
+                    else MaterialTheme.colorScheme.outlineVariant
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "⚠ Alerjen & Gıda Güvenliği Etiketi *",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (uiState.selectedSafetyTags.isEmpty()) "Zorunlu" else "${uiState.selectedSafetyTags.size} seçili",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (uiState.selectedSafetyTags.isEmpty()) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Text(
+                        text = "Tarifinde bulunan alerjenleri veya pişirmesiz taze tüketim uyarısını işaretle.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        com.erencakir.bugundedoyduk.domain.RecipeTools.ALLERGEN_SAFETY_OPTIONS.forEach { tag ->
+                            val selected = tag in uiState.selectedSafetyTags
+                            Surface(
+                                onClick = { viewModel.onToggleSafetyTag(tag) },
+                                shape = CircleShape,
+                                color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant
+                                )
+                            ) {
+                                Text(
+                                    text = if (selected) "✓ $tag" else tag,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Validation & submit error feedback
             if (uiState.validationErrors.isNotEmpty()) {
                 Surface(

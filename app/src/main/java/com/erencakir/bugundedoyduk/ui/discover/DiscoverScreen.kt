@@ -137,7 +137,7 @@ fun DiscoverScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Transparent)
             .statusBarsPadding()
     ) {
         // Shared Header (Stitch: headline-lg + body-sm)
@@ -153,7 +153,7 @@ fun DiscoverScreen(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "Elindeki malzemeler • Topluluk tarifleri • 7 market sepeti",
+                text = "Elindeki malzemeler • Topluluk tarifleri • 12 market sepeti",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1315,7 +1315,7 @@ private fun ShoppingTabContent(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Herhangi bir tarifin detayında \"Eksikleri Alışveriş Listeme Ekle\" butonuna bas; 7 market kombinasyonunu hesaplayıp market market gruplayalım!",
+                            text = "Herhangi bir tarifin detayında \"Eksikleri Alışveriş Listeme Ekle\" butonuna bas; 12 market kombinasyonunu hesaplayıp market market gruplayalım!",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -1489,6 +1489,72 @@ private fun ShoppingTabContent(
                                 }
                             }
                         }
+
+                        // Yol + Yürüyüş Süresi & Ücretsiz Harita Yönlendirmesi ("2 markete değer mi?" = TL + Yol/Zaman)
+                        var selectedDistance by remember { mutableStateOf(com.erencakir.bugundedoyduk.domain.MarketDistancePreset.MEDIUM) }
+                        val tripEstimate = remember(plan, selectedDistance) {
+                            BasketOptimizer.estimateTwoMarketTrip(plan, selectedDistance)
+                        }
+                        val mapContext = androidx.compose.ui.platform.LocalContext.current
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f))
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "2. market mesafesi:",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    com.erencakir.bugundedoyduk.domain.MarketDistancePreset.entries.forEach { dpPreset ->
+                                        val isDistSel = dpPreset == selectedDistance
+                                        Surface(
+                                            onClick = { selectedDistance = dpPreset },
+                                            shape = CircleShape,
+                                            color = if (isDistSel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
+                                        ) {
+                                            Text(
+                                                text = "${dpPreset.roundTripWalkMinutes} dk",
+                                                style = MaterialTheme.typography.labelSmall.tabular(),
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isDistSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "🚶 ${tripEstimate.summaryText}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.94f)
+                            )
+                            Surface(
+                                onClick = {
+                                    val query = BasketOptimizer.buildMarketsMapQuery(
+                                        markets = plan.bestTwoMarkets.ifEmpty { listOf(plan.bestSingleMarket) },
+                                        city = uiState.selectedCity
+                                    )
+                                    val uri = android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(query))
+                                    val mapIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                                    runCatching { mapContext.startActivity(mapIntent) }
+                                },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = "🗺 Haritada Market Konumlarını Gör (Ücretsiz)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1506,12 +1572,12 @@ private fun ShoppingTabContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "7 Market Tek Durak Toplamı",
+                            text = "12 Market Tek Durak Toplamı",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Güncel fiyatlar",
+                            text = "PriceSource • ETag senkronu",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1722,12 +1788,48 @@ private fun ShoppingTabContent(
 
         // 4. Favori Ürün Fiyat Alarmlarım Kartı (WorkManager ETag + Bildirim)
         item(key = "price_alerts_panel") {
+            val alertApp = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.erencakir.bugundedoyduk.BugundeDoydukApp
+            val alertRepo = alertApp.container.priceAlertRepository
+            val notifEnabled by alertRepo.notificationsEnabled.collectAsStateWithLifecycle()
+            val allPriceEntries by remember { alertApp.container.recipeRepository.observePrices() }
+                .collectAsStateWithLifecycle(initialValue = emptyList())
+            val campaignDeals = remember(allPriceEntries, uiState.activeCityMarkets) {
+                com.erencakir.bugundedoyduk.domain.PriceAlertEngine.findTopCampaignDeals(
+                    prices = allPriceEntries,
+                    markets = uiState.activeCityMarkets.ifEmpty { MarketOption.CHAINS },
+                    limit = 5
+                )
+            }
+            var showShelfReportDialog by remember { mutableStateOf(false) }
+            var shelfReportFeedback by remember { mutableStateOf<String?>(null) }
+
             Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                 PriceAlertsPanelCard(
                     watchedAlerts = uiState.watchedAlerts,
-                    feedback = uiState.alertFeedback,
+                    feedback = shelfReportFeedback ?: uiState.alertFeedback,
+                    notificationsEnabled = notifEnabled,
+                    campaignDeals = campaignDeals,
+                    onToggleNotifications = { enabled -> alertRepo.setNotificationsEnabled(enabled) },
                     onRemove = onRemovePriceAlert,
-                    onTriggerDemo = { runWithNotificationPermission(onTriggerDemoAlert) }
+                    onTriggerDemo = { runWithNotificationPermission(onTriggerDemoAlert) },
+                    onOpenShelfReport = { showShelfReportDialog = true }
+                )
+            }
+
+            if (showShelfReportDialog) {
+                ShelfPriceReportDialog(
+                    selectedCity = uiState.selectedCity,
+                    availableMarkets = uiState.activeCityMarkets.ifEmpty { MarketOption.CHAINS },
+                    onDismiss = { showShelfReportDialog = false },
+                    onSubmit = { productName, marketLabel, priceTl ->
+                        shelfReportFeedback = alertRepo.submitShelfPriceReport(
+                            productName = productName,
+                            marketLabel = marketLabel,
+                            city = uiState.selectedCity,
+                            reportedPriceTl = priceTl
+                        )
+                        showShelfReportDialog = false
+                    }
                 )
             }
         }
@@ -1738,8 +1840,12 @@ private fun ShoppingTabContent(
 private fun PriceAlertsPanelCard(
     watchedAlerts: List<WatchedProductAlert>,
     feedback: String?,
+    notificationsEnabled: Boolean = true,
+    campaignDeals: List<com.erencakir.bugundedoyduk.domain.CampaignDeal> = emptyList(),
+    onToggleNotifications: (Boolean) -> Unit = {},
     onRemove: (String) -> Unit,
-    onTriggerDemo: () -> Unit
+    onTriggerDemo: () -> Unit,
+    onOpenShelfReport: () -> Unit = {}
 ) {
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -1758,7 +1864,8 @@ private fun PriceAlertsPanelCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.NotificationsActive,
@@ -1768,30 +1875,121 @@ private fun PriceAlertsPanelCard(
                     )
                     Column {
                         Text(
-                            text = "Fiyat Alarmlarım (${watchedAlerts.size})",
+                            text = "✨ ★ İndirimler & Alarmlarım (${watchedAlerts.size})",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Fiyat düştüğünde WorkManager otomatik bildirir",
+                            text = if (notificationsEnabled) "İndirim bildirimleri açık (istediğin zaman kapat)" else "İndirim bildirimleri kapalı",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
+                androidx.compose.material3.Switch(
+                    checked = notificationsEnabled,
+                    onCheckedChange = onToggleNotifications
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Surface(
                     onClick = onTriggerDemo,
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.secondaryContainer
                 ) {
                     Text(
-                        text = "Test Bildirimi",
+                        text = "🔔 Test Bildirimi",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
+                }
+                Surface(
+                    onClick = onOpenShelfReport,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = "🏷 Rafta Fiyat Bildir",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            // ✨ Yıldızlı Kampanya & İndirim Fırsatları Vitrini
+            if (campaignDeals.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "✨ ★ Haftanın Yıldızlı İndirim Fırsatları",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        campaignDeals.forEach { deal ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "★ ${deal.productName}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${deal.bestMarket.label}${if (deal.bestBrand.isNotBlank()) " • ${deal.bestBrand}" else ""}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = TurkishText.formatTl(deal.dealPriceTl),
+                                        style = MaterialTheme.typography.labelLarge.tabular(),
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    ) {
+                                        Text(
+                                            text = "-%${deal.savingsPercent}",
+                                            style = MaterialTheme.typography.labelSmall.tabular(),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSecondary,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1813,7 +2011,7 @@ private fun PriceAlertsPanelCard(
 
             if (watchedAlerts.isEmpty()) {
                 Text(
-                    text = "Herhangi bir ürünün yanındaki zil simgesine dokun; 7 markette fiyatı düşünce bildirim gelsin.",
+                    text = "Herhangi bir ürünün yanındaki zil simgesine dokun; 12 markette fiyatı düşünce bildirim gelsin.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2030,4 +2228,102 @@ private fun formatRelativeTime(epochMs: Long): String {
         days < 7 -> "$days gün önce"
         else -> "${days / 7} hafta önce"
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ShelfPriceReportDialog(
+    selectedCity: String,
+    availableMarkets: List<MarketOption>,
+    onDismiss: () -> Unit,
+    onSubmit: (productName: String, marketLabel: String, priceTl: Double) -> Unit
+) {
+    var productName by remember { mutableStateOf("") }
+    var priceText by remember { mutableStateOf("") }
+    var selectedMarket by remember { mutableStateOf(availableMarkets.firstOrNull() ?: MarketOption.BIM) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "🏷 Rafta Fiyat Bildir",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Şehir: $selectedCity — Market rafında gördüğün güncel fiyatı bildir, yönetici tek tıkla onaylasın.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = productName,
+                    onValueChange = { productName = it; errorMsg = null },
+                    label = { Text("Ürün adı (ör. Süt 1L, Yumurta 15'li)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                androidx.compose.material3.OutlinedTextField(
+                    value = priceText,
+                    onValueChange = { priceText = it; errorMsg = null },
+                    label = { Text("Raftaki güncel fiyat (₺, ör. 34,50)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = "Market seç:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    availableMarkets.forEach { m ->
+                        val active = m == selectedMarket
+                        Surface(
+                            onClick = { selectedMarket = m },
+                            shape = CircleShape,
+                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Text(
+                                text = m.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+                errorMsg?.let { err ->
+                    Text(err, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.Button(
+                onClick = {
+                    val parsed = priceText.trim().replace(',', '.').toDoubleOrNull()
+                    if (productName.trim().length < 2) {
+                        errorMsg = "Lütfen ürün adını girin."
+                    } else if (parsed == null || parsed <= 0.5) {
+                        errorMsg = "Lütfen geçerli bir TL fiyatı girin (ör. 34,50)."
+                    } else {
+                        onSubmit(productName.trim(), selectedMarket.label, parsed)
+                    }
+                }
+            ) {
+                Text("Bildir")
+            }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) {
+                Text("Vazgeç")
+            }
+        }
+    )
 }

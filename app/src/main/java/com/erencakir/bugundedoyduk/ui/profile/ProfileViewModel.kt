@@ -499,7 +499,7 @@ class ProfileViewModel(
             try {
                 when (val res = recipeRepository.refreshMarketPrices()) {
                     is PriceSyncResult.Success ->
-                        _priceSyncMessage.value = "${res.updatedCount} ürünün 7 süpermarket (marka + fiyat) listesi güncellendi."
+                        _priceSyncMessage.value = "${res.updatedCount} ürünün 12 süpermarket (marka + fiyat) listesi güncellendi."
                     is PriceSyncResult.Error ->
                         _priceSyncMessage.value = res.message
                 }

@@ -64,12 +64,12 @@ object PriceDropNotifier {
         val (title, body) = if (events.size == 1) {
             val e = events.first()
             val brandSuffix = if (e.brand.isNotBlank()) " (${e.brand})" else ""
-            "Fiyat Düştü: ${e.productName}" to
-                "${e.cheapestMarket.label}$brandSuffix: ${TurkishText.formatTl(e.oldPriceTl)} → ${TurkishText.formatTl(e.newPriceTl)} (-${TurkishText.formatTl(e.dropTl)}, %${e.dropPercent})"
+            "✨ ★ İndirim Fırsatı: ${e.productName}" to
+                "★ ${e.cheapestMarket.label}$brandSuffix: ${TurkishText.formatTl(e.oldPriceTl)} → ${TurkishText.formatTl(e.newPriceTl)} (-${TurkishText.formatTl(e.dropTl)}, %${e.dropPercent} indirim!)"
         } else {
             val top = events.first()
-            "${events.size} Favori Üründe Fiyat Düştü!" to
-                "${top.productName} ${top.cheapestMarket.label}'de ${TurkishText.formatTl(top.newPriceTl)} (-${TurkishText.formatTl(top.dropTl)}) ve ${events.size - 1} ürün daha."
+            "✨ ★ ${events.size} Üründe İndirim & Kampanya!" to
+                "★ ${top.productName} ${top.cheapestMarket.label}'de ${TurkishText.formatTl(top.newPriceTl)} (-${TurkishText.formatTl(top.dropTl)}) ve ${events.size - 1} fırsat daha."
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)

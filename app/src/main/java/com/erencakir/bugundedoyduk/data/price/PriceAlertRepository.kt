@@ -5,6 +5,7 @@ import com.erencakir.bugundedoyduk.data.model.IngredientPrice
 import com.erencakir.bugundedoyduk.data.model.MarketOption
 import com.erencakir.bugundedoyduk.domain.PriceAlertEngine
 import com.erencakir.bugundedoyduk.domain.PriceDropEvent
+import com.erencakir.bugundedoyduk.domain.ShelfPriceReport
 import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.domain.WatchedProductAlert
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,47 @@ class PriceAlertRepository(context: Context) {
 
     private val _watchedProducts = MutableStateFlow(loadPersisted())
     val watchedProducts: StateFlow<List<WatchedProductAlert>> = _watchedProducts.asStateFlow()
+
+    private val _notificationsEnabled = MutableStateFlow(prefs.getBoolean(KEY_NOTIFICATIONS_ENABLED, true))
+    val notificationsEnabled: StateFlow<Boolean> = _notificationsEnabled.asStateFlow()
+
+    private val _shelfPriceReports = MutableStateFlow(loadShelfReports())
+    val shelfPriceReports: StateFlow<List<ShelfPriceReport>> = _shelfPriceReports.asStateFlow()
+
+    fun setNotificationsEnabled(enabled: Boolean) {
+        _notificationsEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_NOTIFICATIONS_ENABLED, enabled).apply()
+    }
+
+    fun submitShelfPriceReport(
+        productName: String,
+        marketLabel: String,
+        city: String,
+        reportedPriceTl: Double
+    ): String {
+        val cleanProduct = productName.trim()
+        if (cleanProduct.length < 2) return "Lütfen geçerli bir ürün adı girin."
+        if (reportedPriceTl <= 0.5 || reportedPriceTl > 10_000.0) return "Lütfen gerçekçi bir raf fiyatı (₺) girin."
+        val report = ShelfPriceReport(
+            id = "spr_${System.currentTimeMillis()}",
+            productName = cleanProduct,
+            marketLabel = marketLabel.trim(),
+            city = city.trim(),
+            reportedPriceTl = ((reportedPriceTl * 100.0).roundToInt() / 100.0),
+            status = "PENDING",
+            createdAt = System.currentTimeMillis()
+        )
+        saveShelfReports(listOf(report) + _shelfPriceReports.value)
+        return "✓ Raf fiyatı bildirildi (${report.marketLabel} • ${TurkishText.formatTl(report.reportedPriceTl)}). Yönetici onayıyla güncellenecek!"
+    }
+
+    fun reviewShelfPriceReport(reportId: String, approve: Boolean): String {
+        val updated = _shelfPriceReports.value.map { r ->
+            if (r.id == reportId) r.copy(status = if (approve) "APPROVED" else "REJECTED") else r
+        }
+        saveShelfReports(updated)
+        return if (approve) "✓ Raf fiyatı onaylandı ve kampanya listesine işlendi." else "Fiyat bildirimi reddedildi."
+    }
 
     fun isWatched(productName: String): Boolean {
         val key = TurkishText.foldForSearch(productName)
@@ -73,7 +115,9 @@ class PriceAlertRepository(context: Context) {
 
         val drops = PriceAlertEngine.detectPriceDrops(watched, latestPrices)
         if (drops.isNotEmpty()) {
-            PriceDropNotifier.notifyPriceDrops(appContext, drops)
+            if (_notificationsEnabled.value) {
+                PriceDropNotifier.notifyPriceDrops(appContext, drops)
+            }
             val dropMap = drops.associateBy { it.normalizedKey }
             val refreshed = watched.map { item ->
                 val drop = dropMap[item.normalizedKey]
@@ -130,6 +174,9 @@ class PriceAlertRepository(context: Context) {
             )
         }
 
+        if (!_notificationsEnabled.value) {
+            return false to "İndirim bildirimleri kapalı. Bildirim almak için üstteki anahtarı aç."
+        }
         val sent = PriceDropNotifier.notifyPriceDrops(appContext, listOf(event))
         val msg = if (sent) {
             "Test bildirimi gönderildi: ${event.productName} (${event.cheapestMarket.label} -${TurkishText.formatTl(event.dropTl)})"
@@ -150,8 +197,22 @@ class PriceAlertRepository(context: Context) {
         prefs.edit().putString(KEY_WATCHED_JSON, json.encodeToString(items)).apply()
     }
 
+    private fun loadShelfReports(): List<ShelfPriceReport> {
+        val raw = prefs.getString(KEY_SHELF_REPORTS_JSON, null) ?: return emptyList()
+        return runCatching { json.decodeFromString<List<ShelfPriceReport>>(raw) }
+            .getOrDefault(emptyList())
+    }
+
+    private fun saveShelfReports(items: List<ShelfPriceReport>) {
+        val trimmed = items.take(40)
+        _shelfPriceReports.value = trimmed
+        prefs.edit().putString(KEY_SHELF_REPORTS_JSON, json.encodeToString(trimmed)).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "bdd_price_alerts"
         private const val KEY_WATCHED_JSON = "watched_products_json"
+        private const val KEY_NOTIFICATIONS_ENABLED = "campaign_notifications_enabled"
+        private const val KEY_SHELF_REPORTS_JSON = "shelf_price_reports_json"
     }
 }

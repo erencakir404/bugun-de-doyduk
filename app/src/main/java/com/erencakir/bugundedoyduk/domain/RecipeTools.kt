@@ -1,5 +1,6 @@
 package com.erencakir.bugundedoyduk.domain
 
+import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.data.model.IngredientItem
 import com.erencakir.bugundedoyduk.data.model.MarketOption
 import com.erencakir.bugundedoyduk.data.model.Recipe
@@ -10,6 +11,17 @@ data class MacroBreakdown(
     val proteinGrams: Int,
     val carbGrams: Int,
     val fatGrams: Int
+)
+
+data class RecipeGuidance(
+    val tips: List<String>,
+    val storageAdvice: String,
+    val shelfLifeBadge: String
+)
+
+data class AllergenSafetySummary(
+    val tags: List<String>,
+    val cookingRiskNote: String
 )
 
 data class PantryMatchResult(
@@ -106,6 +118,148 @@ object RecipeTools {
                 .thenByDescending { it.matchPercent }
                 .thenBy { it.missingCostTl }
                 .thenBy { it.item.cost.marketTotals.cheapestSingleCheckoutTotalTl }
+        )
+    }
+
+    const val SAFETY_TAG_PREFIX = "[Güvenlik:"
+
+    val ALLERGEN_SAFETY_OPTIONS: List<String> = listOf(
+        "Gluten",
+        "Süt / Laktoz",
+        "Yumurta",
+        "Kuruyemiş / Fıstık",
+        "Balık / Ton Balığı",
+        "Soya / Susam",
+        "Pişirmesiz Taze Tüketim",
+        "Alerjen İçermez"
+    )
+
+    fun appendSafetyTagsToDescription(description: String, selectedTags: Set<String>): String {
+        val clean = stripSafetyFooter(description).trim()
+        if (selectedTags.isEmpty()) return clean
+        val ordered = ALLERGEN_SAFETY_OPTIONS.filter { it in selectedTags }
+            .ifEmpty { selectedTags.toList() }
+        val tagBlock = "$SAFETY_TAG_PREFIX ${ordered.joinToString(", ")}]"
+        return if (clean.isBlank()) tagBlock else "$clean\n$tagBlock"
+    }
+
+    fun stripSafetyFooter(description: String): String {
+        val idx = description.indexOf(SAFETY_TAG_PREFIX)
+        return if (idx >= 0) description.substring(0, idx).trimEnd() else description
+    }
+
+    fun parseExplicitSafetyTags(description: String): List<String> {
+        val start = description.indexOf(SAFETY_TAG_PREFIX)
+        if (start < 0) return emptyList()
+        val end = description.indexOf(']', start)
+        if (end < 0) return emptyList()
+        return description.substring(start + SAFETY_TAG_PREFIX.length, end)
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+    }
+
+    /**
+     * Tarifin ekipmanına, kategorisine ve malzemelerine göre KYK yurdu uyumlu
+     * Püf Noktaları ve Ürün Saklama Şekli üretir.
+     */
+    fun buildTipsAndStorage(recipe: Recipe): RecipeGuidance {
+        val ingText = recipe.ingredients.joinToString(" ") { TurkishText.foldForSearch(it.name) }
+        val tips = mutableListOf<String>()
+
+        when (recipe.equipment) {
+            EquipmentType.PISIRMESIZ -> tips += "Malzemeleri doğramadan önce kağıt havluyla kurulamak sosun sulanmasını önler ve lezzeti belirginleştirir."
+            EquipmentType.KETTLE -> tips += "Kettle suyunu kaynattıktan sonra 30 saniye bekleyip eklemek malzemelerin dağılmadan kıvam almasını sağlar."
+            EquipmentType.MIKRODALGA_ORTAK_MUTFAK -> tips += "Mikrodalgada kabın ağzını delikli kapak veya peçete ile örtmek nemi korur ve sıçramayı önler."
+        }
+
+        if ("yulaf" in ingText) {
+            tips += "Yulafı en az 10–15 dakika sıvı içinde dinlendirirsen çok daha yumuşak ve kremamsı kıvam alırsın."
+        }
+        if ("ton baligi" in ingText || "ton" in ingText) {
+            tips += "Ton balığının yağını/suyunu iyice süzüp birkaç damla limon eklemek kokuyu tamamen giderir."
+        }
+        if ("yogurt" in ingText || "labne" in ingText || "peynir" in ingText) {
+            tips += "Tuz ve baharatları servis hemen öncesinde eklemek süt ürünlerinin sulanmasını engeller."
+        }
+        if (recipe.category == RecipeCategory.KEK_TATLI) {
+            tips += "Tatlıyı tüketmeden önce 10 dakika serin ortamda dinlendirmek katmanların oturmasını ve kıvamın toplanmasını sağlar."
+        } else if (recipe.isSporcu || recipe.proteinGrams >= 20) {
+            tips += "Yüksek proteinli bu öğünü antrenmandan sonraki 45–60 dakika içinde su ile birlikte tüketmek toparlanmayı hızlandırır."
+        }
+        if (tips.size < 2) {
+            tips += "Kuru baharatları (kekik, pul biber, karabiber) en son ekleyerek aromayı taze tutabilirsin."
+        }
+
+        val hasFishOrMeat = "ton" in ingText || "hindi" in ingText || "tavuk" in ingText || "salam" in ingText || "sucuk" in ingText
+        val hasDairyOrEgg = "sut" in ingText || "yogurt" in ingText || "peynir" in ingText || "labne" in ingText || "ayran" in ingText || "yumurta" in ingText || "kefir" in ingText
+        val hasFreshProduce = "domates" in ingText || "salatalik" in ingText || "muz" in ingText || "marul" in ingText || "avokado" in ingText
+
+        val (storageAdvice, badge) = when {
+            hasFishOrMeat -> {
+                "Açılan konserve ton balığı veya şarküteri ürünleri oda sıcaklığında bekletilmemelidir. Buzdolabı yoksa hazırladıktan sonra en geç 2 saat içinde tüketin; ortak yurt dolabı varsa hava almayan kapta +4°C'de en fazla 24 saat saklayın." to "En geç 2 saat (oda) • 24 saat (+4°C)"
+            }
+            hasDairyOrEgg -> {
+                "Süt, yoğurt, peynir ve haşlanmış yumurta içeren karışımlar oda sıcaklığında 2–3 saatten fazla bırakılmamalıdır. Artan süt/peynir paketlerinin ağzını mandalla sıkıca kapatıp ortak buzdolabında +4°C'de 2–3 gün saklayabilirsiniz." to "2–3 saat (oda) • 2–3 gün (+4°C)"
+            }
+            hasFreshProduce -> {
+                "Doğranmış sebze/meyveler sulanmaması için servis anında eklenmelidir. Bütün sebze ve meyveleri güneş almayan serin dolapta 2–4 gün, kuru malzemeleri (ekmek/lavaş) ağzı kapalı poşette 3–5 gün saklayabilirsiniz." to "Aynı gün tüketim • Kuru erzak 3–5 gün"
+            }
+            else -> {
+                "Kuru malzemeler (yulaf, kuruyemiş, bisküvi, kakao, bal) nem almayacak şekilde kilitli poşette veya kavanozda yurt dolabında oda sıcaklığında 1–3 ay güvenle saklanabilir." to "Oda sıcaklığında kuru dolap • Uzun ömürlü"
+            }
+        }
+
+        return RecipeGuidance(
+            tips = tips.take(3),
+            storageAdvice = storageAdvice,
+            shelfLifeBadge = badge
+        )
+    }
+
+    /**
+     * Malzemelerden ve topluluk etiketlerinden Alerjen & Gıda Güvenliği özetini çıkarır.
+     */
+    fun detectAllergensAndSafety(recipe: Recipe): AllergenSafetySummary {
+        val explicit = parseExplicitSafetyTags(recipe.description)
+        val detected = linkedSetOf<String>()
+        detected.addAll(explicit)
+
+        val ingText = recipe.ingredients.joinToString(" ") { TurkishText.foldForSearch(it.name) }
+        if ("ekmek" in ingText || "lavas" in ingText || "makarna" in ingText || "noodle" in ingText || "biskuvi" in ingText || "un" in ingText || "galeta" in ingText || "yulaf" in ingText || "kraker" in ingText) {
+            detected += "Gluten"
+        }
+        if ("sut" in ingText || "yogurt" in ingText || "peynir" in ingText || "labne" in ingText || "ayran" in ingText || "kefir" in ingText || "tereyag" in ingText || "krema" in ingText) {
+            detected += "Süt / Laktoz"
+        }
+        if ("yumurta" in ingText || "mayonez" in ingText) {
+            detected += "Yumurta"
+        }
+        if ("ceviz" in ingText || "badem" in ingText || "findik" in ingText || "fistik" in ingText || "tahin" in ingText) {
+            detected += "Kuruyemiş / Fıstık"
+        }
+        if ("ton" in ingText || "balik" in ingText) {
+            detected += "Balık / Ton Balığı"
+        }
+        if ("susam" in ingText || "tahin" in ingText || "soya" in ingText) {
+            detected += "Soya / Susam"
+        }
+
+        if (detected.isEmpty()) {
+            detected += "Alerjen İçermez"
+        } else if (detected.size > 1) {
+            detected.remove("Alerjen İçermez")
+        }
+
+        val riskNote = when (recipe.equipment) {
+            EquipmentType.PISIRMESIZ -> "Pişirmesiz tarif: Son kullanma tarihini (SKT) kontrol edin; açılmış süt/konserve ürünlerini 2 saat içinde tüketin."
+            EquipmentType.KETTLE -> "Kettle uyarısı: Sıcak su dökülürken yanma riskine dikkat edin; kettle içine doğrudan yiyecek koymayın."
+            EquipmentType.MIKRODALGA_ORTAK_MUTFAK -> "Mikrodalga uyarısı: Metal kap/folyo kullanmayın; ısıtma sonrası sıcak buhar çıkışına dikkat edin."
+        }
+
+        return AllergenSafetySummary(
+            tags = detected.toList(),
+            cookingRiskNote = riskNote
         )
     }
 }

@@ -126,7 +126,7 @@ fun RecipeCard(
                     }
                 }
 
-                // Top-right: Circular (i) guide + Favorite toggle
+                // Top-right: Clean Favorite toggle (food photo stays uncluttered)
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -134,24 +134,6 @@ fun RecipeCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (onQuickGuideClick != null) {
-                        Surface(
-                            onClick = onQuickGuideClick,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Info,
-                                    contentDescription = "Adım adım sesli rehber",
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-
                     Surface(
                         onClick = onToggleFavorite,
                         shape = CircleShape,
@@ -166,7 +148,7 @@ fun RecipeCard(
                             Icon(
                                 imageVector = if (item.isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
                                 contentDescription = if (item.isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
-                                tint = if (item.isFavorite) MaterialTheme.colorScheme.onSecondary else Color(0xFF1A241E),
+                                tint = if (item.isFavorite) MaterialTheme.colorScheme.onSecondary else Color(0xFF1C1917),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -401,47 +383,27 @@ fun CompactPhotoRecipeCard(
                         )
                 )
 
-                // Top-right: Circular (i) + Favorite
-                Row(
+                // Top-right: Yalnızca Favori butonu (temiz yemek görseli)
+                Surface(
+                    onClick = onToggleFavorite,
+                    shape = CircleShape,
+                    color = if (item.isFavorite) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        Color.White.copy(alpha = 0.94f)
+                    },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(10.dp)
+                        .size(34.dp)
                 ) {
-                    Surface(
-                        onClick = onQuickGuideClick,
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = "Tarif bilgisi ve sesli rehber",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        onClick = onToggleFavorite,
-                        shape = CircleShape,
-                        color = if (item.isFavorite) {
-                            MaterialTheme.colorScheme.secondary
-                        } else {
-                            Color.White.copy(alpha = 0.94f)
-                        },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (item.isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
-                                contentDescription = if (item.isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
-                                tint = if (item.isFavorite) MaterialTheme.colorScheme.onSecondary else Color(0xFF1A241E),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (item.isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = if (item.isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
+                            tint = if (item.isFavorite) MaterialTheme.colorScheme.onSecondary else Color(0xFF1C1917),
+                            modifier = Modifier.size(17.dp)
+                        )
                     }
                 }
 

@@ -93,6 +93,8 @@ import com.erencakir.bugundedoyduk.domain.BudgetTier
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.ui.components.CompactPhotoRecipeCard
 import com.erencakir.bugundedoyduk.ui.components.RecipeCard
+import com.erencakir.bugundedoyduk.ui.components.gentleButtonWave
+import com.erencakir.bugundedoyduk.ui.components.naturalPressScale
 import com.erencakir.bugundedoyduk.ui.theme.StudioBorder
 import com.erencakir.bugundedoyduk.ui.theme.StudioEnd
 import com.erencakir.bugundedoyduk.ui.theme.StudioStart
@@ -109,7 +111,9 @@ fun HomeScreen(
     onOpenDiscover: () -> Unit,
     onOpenCommunity: () -> Unit = onOpenDiscover,
     onOpenProfile: () -> Unit,
-    onExternalMicActive: (Boolean) -> Unit = {}
+    onExternalMicActive: (Boolean) -> Unit = {},
+    onStartVoiceAssistant: () -> Unit = {},
+    isVoiceAssistantActive: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val criteria = uiState.criteria
@@ -140,7 +144,7 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Transparent)
             .statusBarsPadding()
     ) {
         // 1. Top Brand Header (Stitch: 44dp logo + title/subtitle + 40dp Cart w/ badge + 40dp Profile)
@@ -173,8 +177,8 @@ fun HomeScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val subtitle = uiState.userDisplayName?.let { "Merhaba $it • Yurt Dostu" }
-                        ?: "Pratik • Ekonomik • Yurt Dostu"
+                    val subtitle = uiState.userDisplayName?.let { "Merhaba $it • Yemek & Tatlı Tarifleri" }
+                        ?: "Yemek ve Tatlı Tarifleri • Yurt Dostu"
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -302,7 +306,12 @@ fun HomeScreen(
                         }
                         BasicTextField(
                             value = criteria.query,
-                            onValueChange = viewModel::onQueryChange,
+                            onValueChange = { next ->
+                                if (next.length != criteria.query.length) {
+                                    com.erencakir.bugundedoyduk.ui.components.UiSoundEngine.playKeyTap(context)
+                                }
+                                viewModel.onQueryChange(next)
+                            },
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(
                                 color = MaterialTheme.colorScheme.onSurface
@@ -325,27 +334,13 @@ fun HomeScreen(
                         }
                     } else {
                         IconButton(
-                            onClick = {
-                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                    putExtra(
-                                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-                                    )
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
-                                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Tarif veya malzeme söyleyin…")
-                                }
-                                if (intent.resolveActivity(context.packageManager) != null) {
-                                    onExternalMicActive(true)
-                                    runCatching { voiceSearchLauncher.launch(intent) }
-                                        .onFailure { onExternalMicActive(false) }
-                                }
-                            },
+                            onClick = onStartVoiceAssistant,
                             modifier = Modifier.size(36.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Mic,
-                                contentDescription = "Sesle ara",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                contentDescription = "Sesli tarif ve fiyat asistanı",
+                                tint = if (isVoiceAssistantActive) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -421,10 +416,10 @@ fun HomeScreen(
                     contentPadding = PaddingValues(top = 4.dp, bottom = 84.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // 3. Editorial Hero Banner (Stitch: 208dp height, 24dp radius, two pill CTAs)
+                    // 3. Ferah Hızlı Aksiyon Şeridi (Bütçeme Göre + Elimdekiler — tarifler anında görünür)
                     if (isBrowsingDefault) {
                         item(key = "editorial_hero_banner") {
-                            PhotoHeroBanner(
+                            QuickActionStrip(
                                 totalCount = uiState.totalCatalogCount,
                                 onBudgetClick = { showBudgetSheet = true },
                                 onPantryClick = onOpenDiscover,
@@ -433,47 +428,50 @@ fun HomeScreen(
                         }
                     }
 
-                    // 4. Four Quick Dorm Equipment / Goal Tiles + Underline Category Filter Tabs
+                    // 4. Tek Satır Sade Ekipman Çipleri + Kategori Sekmeleri
                     item(key = "quick_icon_categories") {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                QuickCategoryTile(
-                                    label = "Kettle ile",
-                                    outlinedIcon = Icons.Outlined.LocalCafe,
-                                    filledIcon = Icons.Rounded.LocalCafe,
-                                    selected = criteria.equipment == EquipmentType.KETTLE,
-                                    onClick = { viewModel.onEquipmentSelect(EquipmentType.KETTLE) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                QuickCategoryTile(
-                                    label = "Mikrodalga",
-                                    outlinedIcon = Icons.Outlined.Microwave,
-                                    filledIcon = Icons.Rounded.Microwave,
-                                    selected = criteria.equipment == EquipmentType.MIKRODALGA_ORTAK_MUTFAK,
-                                    onClick = { viewModel.onEquipmentSelect(EquipmentType.MIKRODALGA_ORTAK_MUTFAK) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                QuickCategoryTile(
-                                    label = "Ekipmansız",
-                                    outlinedIcon = Icons.Outlined.Eco,
-                                    filledIcon = Icons.Rounded.Eco,
-                                    selected = criteria.equipment == EquipmentType.PISIRMESIZ,
-                                    onClick = { viewModel.onEquipmentSelect(EquipmentType.PISIRMESIZ) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                QuickCategoryTile(
-                                    label = "Protein+",
-                                    outlinedIcon = Icons.Outlined.FitnessCenter,
-                                    filledIcon = Icons.Rounded.FitnessCenter,
-                                    selected = criteria.onlySporcu,
-                                    onClick = viewModel::onToggleSporcu,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                item {
+                                    QuickFilterPill(
+                                        label = "Pişirmesiz",
+                                        outlinedIcon = Icons.Outlined.Eco,
+                                        filledIcon = Icons.Rounded.Eco,
+                                        selected = criteria.equipment == EquipmentType.PISIRMESIZ,
+                                        onClick = { viewModel.onEquipmentSelect(EquipmentType.PISIRMESIZ) }
+                                    )
+                                }
+                                item {
+                                    QuickFilterPill(
+                                        label = "Kettle",
+                                        outlinedIcon = Icons.Outlined.LocalCafe,
+                                        filledIcon = Icons.Rounded.LocalCafe,
+                                        selected = criteria.equipment == EquipmentType.KETTLE,
+                                        onClick = { viewModel.onEquipmentSelect(EquipmentType.KETTLE) }
+                                    )
+                                }
+                                item {
+                                    QuickFilterPill(
+                                        label = "Mikrodalga",
+                                        outlinedIcon = Icons.Outlined.Microwave,
+                                        filledIcon = Icons.Rounded.Microwave,
+                                        selected = criteria.equipment == EquipmentType.MIKRODALGA_ORTAK_MUTFAK,
+                                        onClick = { viewModel.onEquipmentSelect(EquipmentType.MIKRODALGA_ORTAK_MUTFAK) }
+                                    )
+                                }
+                                item {
+                                    QuickFilterPill(
+                                        label = "Sporcu 20g+",
+                                        outlinedIcon = Icons.Outlined.FitnessCenter,
+                                        filledIcon = Icons.Rounded.FitnessCenter,
+                                        selected = criteria.onlySporcu,
+                                        onClick = viewModel::onToggleSporcu
+                                    )
+                                }
                             }
 
                             // Category Filter Tabs with bottom warm-border underline
@@ -554,7 +552,7 @@ fun HomeScreen(
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     SectionHeaderRow(
                                         title = "En Ekonomik Tarifler",
-                                        subtitle = "7 süpermarkette en uygun gerçek kasa tutarı",
+                                        subtitle = "12 süpermarkette en uygun net kasa tutarı",
                                         actionText = "≤ 75 ₺",
                                         onActionClick = { viewModel.onMaxTotalPriceSelect(75.0) }
                                     )
@@ -635,7 +633,7 @@ fun HomeScreen(
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
                                             Text(
-                                                text = "Dolabındaki malzemeleri seç, hemen yapabileceğin tarifleri ve 7 market kıyaslamasını gör.",
+                                                text = "Dolabındaki malzemeleri seç, hemen yapabileceğin tarifleri ve 12 market kıyaslamasını gör.",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                                             )
@@ -648,7 +646,7 @@ fun HomeScreen(
                         item(key = "section_all_header") {
                             SectionHeaderRow(
                                 title = "Tüm Tarifler (${uiState.recipes.size})",
-                                subtitle = "Her kartta (i) veya Sesli Rehber ile adım adım anlatım"
+                                subtitle = "Her kartta Sesli Rehber ile adım adım anlatım"
                             )
                         }
                     } else {
@@ -736,114 +734,110 @@ fun HomeScreen(
 }
 
 @Composable
-private fun PhotoHeroBanner(
+private fun QuickActionStrip(
     totalCount: Int,
     onBudgetClick: () -> Unit,
     onPantryClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(204.dp),
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Image(
-                painter = painterResource(id = R.drawable.food_hero_banner),
-                contentDescription = "Yurt masasında pratik ve ekonomik öğünler",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                StudioEnd.copy(alpha = 0.95f),
-                                StudioStart.copy(alpha = 0.90f),
-                                StudioStart.copy(alpha = 0.65f)
-                            )
-                        )
-                    )
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+        Surface(
+            onClick = onBudgetClick,
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f)),
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .naturalPressScale(0.96f)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "Bugün ne yiyeceğiz?",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "$totalCount yurt dostu tarif • 7 market gerçek fiyat kıyaslaması ve sesli rehber",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.92f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Outlined.Payments,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Bütçeme Göre ₺",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        onClick = onBudgetClick,
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondary
-                    ) {
-                        Text(
-                            text = "Bütçeme Göre ₺",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondary,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
-                    }
-                    Surface(
-                        onClick = onPantryClick,
-                        shape = CircleShape,
-                        color = StudioSurface,
-                        border = BorderStroke(1.dp, StudioBorder)
-                    ) {
-                        Text(
-                            text = "Elimdekiler",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
-                    }
-                }
+        Surface(
+            onClick = onPantryClick,
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.primaryContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .naturalPressScale(0.96f)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Elimdekiler ($totalCount)",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
 }
 
 @Composable
-private fun QuickCategoryTile(
+private fun QuickFilterPill(
     label: String,
     outlinedIcon: ImageVector,
     filledIcon: ImageVector,
     selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
     val bgColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
+            MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },
         animationSpec = tween(durationMillis = 120),
-        label = "tile_bg_$label"
+        label = "pill_bg_$label"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(durationMillis = 120),
+        label = "pill_fg_$label"
     )
     val borderColor by animateColorAsState(
         targetValue = if (selected) {
@@ -852,60 +846,35 @@ private fun QuickCategoryTile(
             MaterialTheme.colorScheme.outlineVariant
         },
         animationSpec = tween(durationMillis = 120),
-        label = "tile_border_$label"
-    )
-    val iconCircleColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.primaryContainer
-        },
-        animationSpec = tween(durationMillis = 120),
-        label = "tile_icon_bg_$label"
+        label = "pill_border_$label"
     )
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = CircleShape,
         color = bgColor,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
-        modifier = modifier
+        border = BorderStroke(1.dp, borderColor),
+        modifier = Modifier
+            .height(36.dp)
+            .naturalPressScale(0.95f)
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(iconCircleColor),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (selected) filledIcon else outlinedIcon,
-                    contentDescription = label,
-                    tint = if (selected) {
-                        MaterialTheme.colorScheme.onPrimary
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+            Icon(
+                imageVector = if (selected) filledIcon else outlinedIcon,
+                contentDescription = label,
+                tint = if (selected) contentColor else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
+                color = contentColor,
+                maxLines = 1
             )
         }
     }

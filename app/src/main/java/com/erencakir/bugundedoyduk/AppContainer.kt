@@ -17,6 +17,7 @@ import com.erencakir.bugundedoyduk.data.repository.ModerationRepository
 import com.erencakir.bugundedoyduk.data.repository.RecipeRepository
 import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
 import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
+import com.erencakir.bugundedoyduk.data.voice.AmbientMusicEngine
 import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
 import com.erencakir.bugundedoyduk.ui.theme.ThemePreferenceManager
 
@@ -65,6 +66,10 @@ class AppContainer(context: Context) {
             context = appContext,
             ai33Client = ai33VoiceClient
         )
+    }
+
+    val ambientMusicEngine: AmbientMusicEngine by lazy {
+        AmbientMusicEngine(appContext)
     }
 
     private val seedManager: SeedManager by lazy {

@@ -104,7 +104,7 @@ import java.util.Date
 private val avatarPalette = listOf(
     Color(0xFFE05336),
     Color(0xFF1F8A5B),
-    Color(0xFF0122D7),
+    Color(0xFF1B5E3F),
     Color(0xFF9333EA),
     Color(0xFFD97706),
     Color(0xFF0891B2)
@@ -171,7 +171,7 @@ fun ProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color.Transparent)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -386,6 +386,131 @@ fun ProfileScreen(
             }
         }
 
+        // 🌿 Rahatlatıcı Doğa & Ambiyans Müziği (Ana arayüzü kaplamaz, %100 telifsiz & çevrimdışı)
+        run {
+            val ambientApp = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.erencakir.bugundedoyduk.BugundeDoydukApp
+            val ambient = ambientApp.container.ambientMusicEngine
+            val musicPlaying by ambient.isPlaying.collectAsStateWithLifecycle()
+            val selectedTrack by ambient.selectedTrack.collectAsStateWithLifecycle()
+            val musicVolume by ambient.volume.collectAsStateWithLifecycle()
+            val autoSeq by ambient.autoSequence.collectAsStateWithLifecycle()
+
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "🌿 Rahatlatıcı Doğa Müziği",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (musicPlaying) {
+                                    "${selectedTrack.emoji} Çalıyor: ${selectedTrack.title}"
+                                } else {
+                                    "6 melodik rahatlatıcı müzik • %100 telifsiz, çevrimdışı"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (musicPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = musicPlaying,
+                            onCheckedChange = { ambient.setPlaying(it) }
+                        )
+                    }
+
+                    // 6 Parça Seçici
+                    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        com.erencakir.bugundedoyduk.data.voice.AmbientTrack.entries.forEach { track ->
+                            val isSelected = track == selectedTrack
+                            Surface(
+                                onClick = { ambient.selectTrack(track, autoPlay = true) },
+                                shape = CircleShape,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                )
+                            ) {
+                                Text(
+                                    text = "${track.emoji} ${track.title}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Ses Seviyesi + Sırayla Çal
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Ses %${(musicVolume * 100).toInt()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        androidx.compose.material3.Slider(
+                            value = musicVolume,
+                            onValueChange = { ambient.setVolume(it) },
+                            valueRange = 0.05f..1f,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            onClick = { ambient.nextTrack() },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = "⏭ Sonraki",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Sırayla otomatik geçiş (90 sn)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        androidx.compose.material3.Switch(
+                            checked = autoSeq,
+                            onCheckedChange = { ambient.setAutoSequence(it) }
+                        )
+                    }
+                }
+            }
+        }
+
         // Alışveriş Listem kısayolu
         Surface(
             onClick = onOpenShoppingList,
@@ -423,7 +548,7 @@ fun ProfileScreen(
                     )
                     Text(
                         text = if (shoppingCount > 0) {
-                            "$shoppingCount alınacak ürün • 7 market toplam kıyaslaması hazır"
+                            "$shoppingCount alınacak ürün • 12 market toplam kıyaslaması hazır"
                         } else {
                             "Birden fazla tarifin malzemelerini tek listede topla"
                         },
@@ -596,9 +721,9 @@ fun ProfileScreen(
                 ) {
                     Text(
                         if (isSyncingPrices || priceSyncState.isSyncing) {
-                            "7 Market Fiyatı Kontrol Ediliyor…"
+                            "12 Market Fiyatı Kontrol Ediliyor…"
                         } else {
-                            "7 Süpermarket Fiyatını Şimdi Kontrol Et"
+                            "12 Süpermarket Fiyatını Şimdi Kontrol Et"
                         }
                     )
                 }
@@ -1033,6 +1158,73 @@ fun ProfileScreen(
                                         TextButton(
                                             onClick = { viewModel.adminRejectBanAppeal(appeal.email) },
                                             enabled = !moderationBusy
+                                        ) {
+                                            Text("Reddet", color = MaterialTheme.colorScheme.error)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    val shelfApp = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.erencakir.bugundedoyduk.BugundeDoydukApp
+                    val shelfPriceRepo = shelfApp.container.priceAlertRepository
+                    val shelfReports by shelfPriceRepo.shelfPriceReports.collectAsStateWithLifecycle()
+                    val pendingShelfReports = remember(shelfReports) { shelfReports.filter { it.status == "PENDING" } }
+                    var shelfReviewNote by remember { mutableStateOf<String?>(null) }
+
+                    Text(
+                        text = "🏷 Topluluk Raf Fiyatı Bildirimleri (${pendingShelfReports.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    shelfReviewNote?.let { note ->
+                        Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (pendingShelfReports.isEmpty()) {
+                        Text(
+                            text = "Onay bekleyen raf fiyatı bildirimi yok.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        pendingShelfReports.forEach { rpt ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "${rpt.productName} • ${rpt.marketLabel} (${rpt.city})",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Bildirilen raf fiyatı: ${com.erencakir.bugundedoyduk.domain.TurkishText.formatTl(rpt.reportedPriceTl)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(
+                                            onClick = {
+                                                shelfReviewNote = shelfPriceRepo.reviewShelfPriceReport(rpt.id, approve = true)
+                                            }
+                                        ) {
+                                            Text("Onayla & Güncelle")
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                shelfReviewNote = shelfPriceRepo.reviewShelfPriceReport(rpt.id, approve = false)
+                                            }
                                         ) {
                                             Text("Reddet", color = MaterialTheme.colorScheme.error)
                                         }

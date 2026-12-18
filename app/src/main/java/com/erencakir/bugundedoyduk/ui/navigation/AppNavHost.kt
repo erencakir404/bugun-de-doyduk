@@ -89,6 +89,9 @@ import com.erencakir.bugundedoyduk.domain.AppVoiceAssistantEngine
 import com.erencakir.bugundedoyduk.domain.AppVoiceTab
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.VoiceAssistantContext
+import com.erencakir.bugundedoyduk.ui.components.AmbientScreenBackground
+import com.erencakir.bugundedoyduk.ui.components.gentleButtonWave
+import com.erencakir.bugundedoyduk.ui.components.naturalPressScale
 import com.erencakir.bugundedoyduk.ui.theme.SuccessGreen
 import com.erencakir.bugundedoyduk.ui.theme.Terracotta
 import kotlinx.coroutines.launch
@@ -330,11 +333,13 @@ fun BugundeDoydukRoot(container: AppContainer) {
 
     val isGuidedOpen = quickGuideItem != null || detailGuidedSheetOpen
 
-    // GuidedCookingSheet, başka bir mikrofon işlemi veya konuşma aktifken global mikrofonu askıya al
+    // GuidedCookingSheet, başka bir mikrofon işlemi veya konuşma aktifken global mikrofonu askıya al;
+    // sesli rehber konuşurken arka plan doğa müziğini otomatik kıs (audio ducking)
     LaunchedEffect(isSpeaking, isLoadingAudio, isGuidedOpen, externalMicBusy, currentRoute) {
         globalVoiceListener.setSuspended(
             isSpeaking || isLoadingAudio || isGuidedOpen || externalMicBusy || currentRoute == Routes.SPLASH
         )
+        container.ambientMusicEngine.setDucked(isSpeaking || isLoadingAudio || globalVoiceListening)
     }
 
     // Sesli asistan açıkken ekran kilitlenmesin
@@ -352,6 +357,14 @@ fun BugundeDoydukRoot(container: AppContainer) {
 
     DisposableEffect(globalVoiceListener) {
         onDispose { globalVoiceListener.release() }
+    }
+
+    // Uygulama açılırken rahatlatıcı müzik otomatik başlar (kullanıcı Profil'den kapatmadıysa)
+    LaunchedEffect(Unit) {
+        container.ambientMusicEngine.startIfUserEnabled()
+    }
+    DisposableEffect(Unit) {
+        onDispose { container.ambientMusicEngine.release() }
     }
 
     Scaffold(
@@ -387,6 +400,10 @@ fun BugundeDoydukRoot(container: AppContainer) {
                 .fillMaxSize()
                 .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
+            // Yalnızca arka arayüzde (kartların ve butonların arkasında) harlanan ince çizgi ateş animasyonu
+            if (currentRoute != null && currentRoute != Routes.SPLASH) {
+                AmbientScreenBackground(modifier = Modifier.fillMaxSize())
+            }
             NavHost(
                 navController = navController,
                 startDestination = Routes.SPLASH
@@ -416,7 +433,26 @@ fun BugundeDoydukRoot(container: AppContainer) {
                         onOpenDiscover = { openDiscover(DiscoverTab.PANTRY) },
                         onOpenCommunity = { openDiscover(DiscoverTab.COMMUNITY) },
                         onOpenProfile = { navigateToTab(Routes.PROFILE) },
-                        onExternalMicActive = { busy -> externalMicBusy = busy }
+                        onExternalMicActive = { busy -> externalMicBusy = busy },
+                        onStartVoiceAssistant = {
+                            if (globalVoiceEnabled) {
+                                if (isSpeaking) {
+                                    container.voiceGuideManager.stop()
+                                } else {
+                                    globalVoiceListener.setEnabled(false)
+                                    showAssistantCard = false
+                                }
+                            } else if (globalVoiceListener.hasAudioPermission()) {
+                                globalVoiceListener.setEnabled(true)
+                                showAssistantCard = true
+                                val welcome = "Seni dinliyorum. Tarif açabilir, ürün ve market fiyatı sorabilir ya da sesli rehberi başlatabilirsin."
+                                lastAssistantReply = welcome
+                                container.voiceGuideManager.speak(welcome)
+                            } else {
+                                globalAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
+                        isVoiceAssistantActive = globalVoiceEnabled || isSpeaking
                     )
                 }
                 composable(Routes.DISCOVER) {
@@ -515,8 +551,9 @@ fun BugundeDoydukRoot(container: AppContainer) {
                 }
             }
 
-            // UYGULAMA GENELİ ELLER SERBEST SESLİ ASİSTAN ÇUBUĞU (Tüm ekranlarda erişilebilir)
-            if (currentRoute != null && currentRoute != Routes.SPLASH && !isGuidedOpen) {
+            // SESLİ ASİSTAN YANIT KARTI (Yüzen yuvarlak mikrofon kaldırıldı; yalnızca arama çubuğundaki
+            // mikrofondan başlatıldığında şık kapatılabilir panel olarak görünür, arayüzü kaplamaz.)
+            if (currentRoute != null && currentRoute != Routes.SPLASH && !isGuidedOpen && (showAssistantCard || globalVoiceEnabled)) {
                 GlobalVoiceAssistantOverlay(
                     enabled = globalVoiceEnabled,
                     listening = globalVoiceListening || (globalVoiceEnabled && !(isSpeaking || isLoadingAudio)),
@@ -544,7 +581,11 @@ fun BugundeDoydukRoot(container: AppContainer) {
                             globalAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     },
-                    onDismissCard = { showAssistantCard = false },
+                    onDismissCard = {
+                        globalVoiceListener.setEnabled(false)
+                        container.voiceGuideManager.stop()
+                        showAssistantCard = false
+                    },
                     onQuickPrompt = { prompt -> handleUtterance(listOf(prompt)) },
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -716,33 +757,37 @@ private fun GlobalVoiceAssistantOverlay(
             MaterialTheme.colorScheme.onPrimary
         }
 
-        Surface(
-            onClick = onToggleAssistant,
-            shape = CircleShape,
-            color = pillBg,
-            shadowElevation = 6.dp
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+        // Yalnızca aktif dinleme veya konuşma sırasında canlı durum hapını göster;
+        // bekleme modunda ekranda hiçbir yüzen yuvarlak buton bırakma.
+        if (enabled || listening || speaking) {
+            Surface(
+                onClick = onToggleAssistant,
+                shape = CircleShape,
+                color = pillBg,
+                shadowElevation = 6.dp
             ) {
-                Icon(
-                    imageVector = if (speaking) Icons.Rounded.GraphicEq else Icons.Rounded.Mic,
-                    contentDescription = "Sesli Asistan",
-                    tint = pillContentColor,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = when {
-                        enabled && speaking -> "Yanıtlıyor..."
-                        listening -> "● Dinliyor..."
-                        else -> "Sesli Asistan"
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = pillContentColor
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Icon(
+                        imageVector = if (speaking) Icons.Rounded.GraphicEq else Icons.Rounded.Mic,
+                        contentDescription = "Sesli Asistan",
+                        tint = pillContentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = when {
+                            enabled && speaking -> "Yanıtlıyor..."
+                            listening -> "● Dinliyor..."
+                            else -> "Sesli Asistan"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = pillContentColor
+                    )
+                }
             }
         }
     }
@@ -755,18 +800,17 @@ private fun StitchBottomNavigationBar(
     onSelect: (BottomNavItem) -> Unit
 ) {
     Surface(
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 0.dp
+        shadowElevation = 10.dp,
+        tonalElevation = 0.dp,
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 bottomNavItems.forEach { item ->
@@ -778,20 +822,21 @@ private fun StitchBottomNavigationBar(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        animationSpec = tween(durationMillis = 120),
+                        animationSpec = tween(durationMillis = 140),
                         label = "nav_color_${item.route}"
                     )
 
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(16.dp))
+                            .naturalPressScale(0.93f)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = { onSelect(item) }
                             )
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = 3.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -802,14 +847,14 @@ private fun StitchBottomNavigationBar(
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 },
-                                animationSpec = tween(durationMillis = 120),
+                                animationSpec = tween(durationMillis = 140),
                                 label = "nav_fab_color"
                             )
                             Surface(
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(14.dp),
                                 color = fabColor,
-                                shadowElevation = 2.dp,
-                                modifier = Modifier.size(44.dp)
+                                shadowElevation = 3.dp,
+                                modifier = Modifier.size(width = 46.dp, height = 34.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
@@ -820,7 +865,7 @@ private fun StitchBottomNavigationBar(
                                         } else {
                                             MaterialTheme.colorScheme.onPrimary
                                         },
-                                        modifier = Modifier.size(24.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                             }
@@ -831,30 +876,32 @@ private fun StitchBottomNavigationBar(
                                 } else {
                                     Color.Transparent
                                 },
-                                animationSpec = tween(durationMillis = 120),
+                                animationSpec = tween(durationMillis = 140),
                                 label = "nav_pill_${item.route}"
                             )
                             Box(
                                 modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(pillBg)
-                                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                                    .size(width = 48.dp, height = 34.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(pillBg),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
                                     contentDescription = label,
                                     tint = contentColor,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
 
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                            color = if (item.isPrimaryAction && !selected) {
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (item.isPrimaryAction && selected) {
+                                MaterialTheme.colorScheme.secondary
+                            } else if (item.isPrimaryAction) {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             } else {
                                 contentColor

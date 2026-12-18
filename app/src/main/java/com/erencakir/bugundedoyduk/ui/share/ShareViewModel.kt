@@ -17,6 +17,7 @@ import com.erencakir.bugundedoyduk.domain.RecipeDraftGenerator
 import com.erencakir.bugundedoyduk.domain.RecipeDuplicateDetector
 import com.erencakir.bugundedoyduk.domain.RecipeFilter
 import com.erencakir.bugundedoyduk.domain.RecipeSectionDraft
+import com.erencakir.bugundedoyduk.domain.RecipeTools
 import com.erencakir.bugundedoyduk.domain.RecipeValidator
 import com.erencakir.bugundedoyduk.domain.ShareFormDraft
 import com.erencakir.bugundedoyduk.domain.ValidationResult
@@ -37,6 +38,7 @@ data class ShareUiState(
     val currentUser: UserProfile? = null,
     val voiceNotePath: String = "",
     val photoBase64: String = "",
+    val selectedSafetyTags: Set<String> = emptySet(),
     val isOnline: Boolean = true,
     val isCloudConfigured: Boolean = false,
     val isSubmitting: Boolean = false,
@@ -63,6 +65,7 @@ class ShareViewModel(
     private val draftFlow = MutableStateFlow(buildShareDraftFromGenerated(initialGenerated))
     private val voiceNotePathFlow = MutableStateFlow("")
     private val photoBase64Flow = MutableStateFlow("")
+    private val safetyTagsFlow = MutableStateFlow<Set<String>>(emptySet())
     private val isSubmittingFlow = MutableStateFlow(false)
     private val validationErrorsFlow = MutableStateFlow<List<String>>(emptyList())
     private val submitErrorFlow = MutableStateFlow<String?>(null)
@@ -74,9 +77,9 @@ class ShareViewModel(
         sectionsFlow,
         expandedSectionFlow,
         infoMessageFlow,
-        photoBase64Flow
-    ) { prompt, sections, expandedIdx, infoMsg, photoB64 ->
-        EditorMeta(prompt, sections, expandedIdx, infoMsg, photoB64)
+        combine(photoBase64Flow, safetyTagsFlow) { photo, tags -> photo to tags }
+    ) { prompt, sections, expandedIdx, infoMsg, (photoB64, safetyTags) ->
+        EditorMeta(prompt, sections, expandedIdx, infoMsg, photoB64, safetyTags)
     }
 
     val uiState: StateFlow<ShareUiState> = combine(
@@ -101,6 +104,7 @@ class ShareViewModel(
             currentUser = user,
             voiceNotePath = voicePath,
             photoBase64 = editor.photoBase64,
+            selectedSafetyTags = editor.safetyTags,
             isOnline = isOnline,
             isCloudConfigured = repository.isCommunityConfigured,
             isSubmitting = isSubmitting,
@@ -146,6 +150,20 @@ class ShareViewModel(
     fun onClearPhoto() {
         photoBase64Flow.value = ""
         infoMessageFlow.value = "Malzemelerden otomatik görsele dönüldü."
+    }
+
+    fun onToggleSafetyTag(tag: String) {
+        safetyTagsFlow.update { current ->
+            if (tag in current) {
+                current - tag
+            } else if (tag == "Alerjen İçermez") {
+                setOf(tag)
+            } else {
+                (current - "Alerjen İçermez") + tag
+            }
+        }
+        validationErrorsFlow.value = emptyList()
+        submitErrorFlow.value = null
     }
     fun onAuthorNameChange(value: String) = updateDraft { it.copy(authorName = value) }
     fun onEquipmentChange(value: EquipmentType) = updateDraft { it.copy(equipment = value) }
@@ -362,6 +380,15 @@ class ShareViewModel(
             if (d.authorName.isBlank() && currentUser != null) d.copy(authorName = currentUser.displayName) else d
         }
 
+        val chosenSafetyTags = safetyTagsFlow.value
+        if (chosenSafetyTags.isEmpty()) {
+            validationErrorsFlow.value = listOf(
+                "Gıda güvenliği için en az 1 alerjen / risk etiketi seçmelisin (ör. Gluten, Süt veya Alerjen İçermez)."
+            )
+            isSubmittingFlow.value = false
+            return
+        }
+
         when (val validation = RecipeValidator.validate(draftToValidate)) {
             is ValidationResult.Invalid -> {
                 validationErrorsFlow.value = validation.errors
@@ -370,7 +397,12 @@ class ShareViewModel(
             is ValidationResult.Valid -> {
                 validationErrorsFlow.value = emptyList()
                 submitErrorFlow.value = null
+                val taggedDescription = RecipeTools.appendSafetyTagsToDescription(
+                    description = validation.recipe.description,
+                    selectedTags = chosenSafetyTags
+                ).take(395)
                 val recipeToSave = validation.recipe.copy(
+                    description = taggedDescription,
                     authorUid = currentUser?.uid.orEmpty(),
                     voiceNotePath = voiceNotePathFlow.value,
                     photoBase64 = photoBase64Flow.value
@@ -401,6 +433,7 @@ class ShareViewModel(
                                 draftFlow.value = buildShareDraftFromGenerated(reset)
                                 voiceNotePathFlow.value = ""
                                 photoBase64Flow.value = ""
+                                safetyTagsFlow.value = emptySet()
                                 successMessageFlow.value = "Tarifin toplulukla paylaşıldı!"
                             }
                             is CommunityResult.Error -> {
@@ -423,7 +456,8 @@ class ShareViewModel(
         val sections: List<RecipeSectionDraft>,
         val expandedIndex: Int,
         val infoMessage: String?,
-        val photoBase64: String
+        val photoBase64: String,
+        val safetyTags: Set<String>
     )
 
     companion object {

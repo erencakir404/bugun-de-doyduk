@@ -6,8 +6,26 @@ import kotlin.math.roundToInt
 enum class BasketOptimizationMode(val label: String) {
     SINGLE_MARKET("Tek Market"),
     BEST_TWO_MARKETS("En İyi 2 Market"),
-    CHEAPEST_ALL_MIX("7 Market Karma")
+    CHEAPEST_ALL_MIX("12 Market Karma")
 }
+
+enum class MarketDistancePreset(
+    val shortLabel: String,
+    val distanceMeters: Int,
+    val roundTripWalkMinutes: Int
+) {
+    NEAR("Yakın ~350 m", 350, 5),
+    MEDIUM("Orta ~800 m", 800, 11),
+    FAR("Uzak ~1,5 km", 1500, 20)
+}
+
+data class TwoMarketTripEstimate(
+    val preset: MarketDistancePreset,
+    val savingsTl: Double,
+    val savingsPerMinuteTl: Double,
+    val worthByTimeAndMoney: Boolean,
+    val summaryText: String
+)
 
 data class BasketOptimizableItem(
     val key: String,
@@ -106,6 +124,44 @@ object BasketOptimizer {
 
     const val DEFAULT_SECOND_MARKET_THRESHOLD_TL = 15.0
     val THRESHOLD_PRESETS_TL = listOf(10.0, 15.0, 25.0)
+
+    /**
+     * "2 markete gitmeye değer mi?" kararını yalnız TL değil yol mesafesi ve yürüyüş süresiyle zenginleştirir.
+     * Konum izni veya ücretli harita API'si gerektirmez (0 TL maliyet).
+     */
+    fun estimateTwoMarketTrip(
+        plan: BasketOptimizationPlan,
+        distancePreset: MarketDistancePreset
+    ): TwoMarketTripEstimate {
+        val mins = distancePreset.roundTripWalkMinutes.coerceAtLeast(1)
+        val perMin = roundTl(plan.twoMarketSavingsTl / mins.toDouble())
+        val worth = plan.isTwoMarketWorthIt && perMin >= 1.0
+        val distStr = if (distancePreset.distanceMeters >= 1000) {
+            String.format(TurkishText.LOCALE, "%.1f km", distancePreset.distanceMeters / 1000.0)
+        } else {
+            "${distancePreset.distanceMeters} m"
+        }
+        val summary = if (plan.bestTwoMarkets.size < 2 || plan.twoMarketSavingsTl < 0.05) {
+            "Tek market zaten en ucuz — ek yol/zaman harcamaya gerek yok."
+        } else if (worth) {
+            "~$distStr • ~$mins dk yürüyüş → dk başı ${TurkishText.formatTl(perMin)} kazanç — Yol + TL olarak DEĞER!"
+        } else {
+            "~$distStr • ~$mins dk yürüyüş → dk başı ${TurkishText.formatTl(perMin)} — Yola değmez, tek market al."
+        }
+        return TwoMarketTripEstimate(
+            preset = distancePreset,
+            savingsTl = plan.twoMarketSavingsTl,
+            savingsPerMinuteTl = perMin,
+            worthByTimeAndMoney = worth,
+            summaryText = summary
+        )
+    }
+
+    fun buildMarketsMapQuery(markets: List<MarketOption>, city: String): String {
+        val names = markets.take(2).joinToString(" ") { it.label }
+        val cityPart = if (city.isBlank() || city == CityMarketCatalog.ALL_TURKEY) "" else " $city"
+        return "$names market$cityPart".trim()
+    }
 
     fun optimize(
         items: List<BasketOptimizableItem>,
