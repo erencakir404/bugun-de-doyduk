@@ -1,9 +1,14 @@
 package com.erencakir.bugundedoyduk.ui.theme
 
 import android.content.Context
+import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.tasks.await
 
 enum class ThemeMode(val label: String) {
     LIGHT("Açık"),
@@ -12,8 +17,9 @@ enum class ThemeMode(val label: String) {
 }
 
 class ThemePreferenceManager(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs by lazy {
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
     private val _themeMode = MutableStateFlow(loadMode())
@@ -22,14 +28,32 @@ class ThemePreferenceManager(context: Context) {
     private val _selectedCity = MutableStateFlow(loadCity())
     val selectedCity: StateFlow<String> = _selectedCity.asStateFlow()
 
-    // Varsayılan olarak KAPALI: Release sürümünde FLAG_SECURE tüm harici kullanıcılar için aktiftir.
-    // Yalnızca doğrulanmış yönetici oturumunda açık bırakılırsa tercih saklanır; yönetici kapatınca
-    // veya oturumdan çıkınca FLAG_SECURE anında yeniden kilitlenir.
+    // Küresel bulut ekran görüntüsü/video izni (app_config/security -> allowPublicScreenshots).
+    // Varsayılan KAPALI (false): Yönetici (admin) her zaman alabilir; diğer kullanıcılar yalnızca
+    // yönetici bu anahtarı AÇIK yaptığında ekran görüntüsü ve video kaydı alabilir.
     private val _adminReportScreenshotsAllowed = MutableStateFlow(loadAdminScreenshotsAllowed())
     val adminReportScreenshotsAllowed: StateFlow<Boolean> = _adminReportScreenshotsAllowed.asStateFlow()
 
+    private var policyListener: ListenerRegistration? = null
+
     private fun loadAdminScreenshotsAllowed(): Boolean {
         return prefs.getBoolean(KEY_ADMIN_SCREENSHOTS, false)
+    }
+
+    fun startObservingGlobalScreenshotPolicy() {
+        if (policyListener != null) return
+        if (!FirebaseBootstrap.configureIfAvailable(appContext)) return
+        runCatching {
+            policyListener = FirebaseFirestore.getInstance()
+                .collection(COLLECTION_APP_CONFIG)
+                .document(DOC_SECURITY)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null || snapshot == null || !snapshot.exists()) return@addSnapshotListener
+                    val allowPublic = snapshot.getBoolean(FIELD_ALLOW_PUBLIC_SCREENSHOTS) ?: false
+                    prefs.edit().putBoolean(KEY_ADMIN_SCREENSHOTS, allowPublic).apply()
+                    _adminReportScreenshotsAllowed.value = allowPublic
+                }
+        }
     }
 
     private fun loadMode(): ThemeMode {
@@ -59,10 +83,34 @@ class ThemePreferenceManager(context: Context) {
         _adminReportScreenshotsAllowed.value = allowed
     }
 
+    suspend fun updateGlobalPublicScreenshots(allowed: Boolean): Result<Unit> {
+        setAdminReportScreenshotsAllowed(allowed)
+        if (!FirebaseBootstrap.configureIfAvailable(appContext)) {
+            return Result.failure(IllegalStateException("Bulut bağlantısı yok."))
+        }
+        return runCatching {
+            FirebaseFirestore.getInstance()
+                .collection(COLLECTION_APP_CONFIG)
+                .document(DOC_SECURITY)
+                .set(
+                    mapOf(
+                        FIELD_ALLOW_PUBLIC_SCREENSHOTS to allowed,
+                        "updatedAt" to System.currentTimeMillis()
+                    ),
+                    SetOptions.merge()
+                )
+                .await()
+            Unit
+        }
+    }
+
     companion object {
         private const val PREFS_NAME = "bugunde_doyduk_theme"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_SELECTED_CITY = "selected_city"
-        private const val KEY_ADMIN_SCREENSHOTS = "admin_presentation_screenshots_allowed"
+        private const val KEY_ADMIN_SCREENSHOTS = "global_public_screenshots_allowed"
+        private const val COLLECTION_APP_CONFIG = "app_config"
+        private const val DOC_SECURITY = "security"
+        private const val FIELD_ALLOW_PUBLIC_SCREENSHOTS = "allowPublicScreenshots"
     }
 }

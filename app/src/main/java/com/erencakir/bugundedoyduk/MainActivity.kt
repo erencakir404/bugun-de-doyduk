@@ -111,16 +111,27 @@ class MainActivity : ComponentActivity() {
         }
 
         val appContainer = app.container
+        // Küresel ekran görüntüsü/video iznini Firestore'dan (app_config/security) canlı dinle
+        appContainer.themePreferenceManager.startObservingGlobalScreenshotPolicy()
 
-        // Ekran görüntüsü ve video kaydı tüm orijinal kurulumlarda serbesttir (paylaşım & sunum dostu;
-        // her ekranda 5846 FSEK telif şeridi görünür). Buna karşın otomatik veri kazıma (USB UI-ağacı /
-        // Accessibility botları), metin kopyalama, yedekleme ve klonlama %100 kilitli kalır!
+        // Yönetici (admin) her zaman ekran görüntüsü & video kaydı alabilir.
+        // Diğer tüm kullanıcılar yalnızca yönetici küresel izni AÇIK yaptığında alabilir; kapalıysa FLAG_SECURE kilitlidir!
+        val bootIsAdmin = ModerationPolicy.isAdminEmail(appContainer.authRepository.currentUser.value?.email)
+        val bootAllowPublic = appContainer.themePreferenceManager.adminReportScreenshotsAllowed.value
+        if (!BuildConfig.DEBUG && !bootIsAdmin && !bootAllowPublic) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
         if (!BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
         }
 
         setContent {
             val themeMode by appContainer.themePreferenceManager.themeMode.collectAsStateWithLifecycle()
+            val currentUser by appContainer.authRepository.currentUser.collectAsStateWithLifecycle()
+            val allowPublicScreenshots by appContainer.themePreferenceManager.adminReportScreenshotsAllowed.collectAsStateWithLifecycle()
+            val isAuthorizedAdmin = ModerationPolicy.isAdminEmail(currentUser?.email)
+            // Yönetici her zaman serbest; diğer kullanıcılar yalnızca küresel izin açıksa serbest
+            val shouldBlockScreenshots = !BuildConfig.DEBUG && !isAuthorizedAdmin && !allowPublicScreenshots
 
             val systemDark = isSystemInDarkTheme()
             val useDarkTheme = when (themeMode) {
@@ -134,8 +145,12 @@ class MainActivity : ComponentActivity() {
                     val controller = WindowCompat.getInsetsController(window, view)
                     controller.isAppearanceLightStatusBars = !useDarkTheme
                     controller.isAppearanceLightNavigationBars = !useDarkTheme
-                    // Orijinal kurulumda ekran görüntüsü / video kaydı açık; otomatik UI-ağacı veri kazıma kapalı
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    if (shouldBlockScreenshots) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                    // Otomatik USB UI-ağacı / erişilebilirlik veri kazıma koruması her zaman aktif
                     if (!BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                         window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
                         view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)

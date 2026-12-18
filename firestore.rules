@@ -202,6 +202,13 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Uygulama geneli canlı güvenlik ayarları (ör. herkes için ekran görüntüsü/video izni)
+    // Herkes okuyabilir; yalnızca geliştirici admin değiştirebilir
+    match /app_config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Tanımlanmamış tüm diğer koleksiyonlara erişim tamamen kapalı
     match /{document=**} {
       allow read, write: if false;

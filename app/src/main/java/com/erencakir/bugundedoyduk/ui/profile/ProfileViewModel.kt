@@ -465,7 +465,6 @@ class ProfileViewModel(
     }
 
     fun signOut() {
-        themePreferenceManager.setAdminReportScreenshotsAllowed(false)
         authRepository.signOut()
         _otpPreviewCode.value = null
         _otpSentEmail.value = null
@@ -481,10 +480,18 @@ class ProfileViewModel(
     }
 
     fun setAdminReportScreenshotsAllowed(allowed: Boolean) {
-        if (ModerationPolicy.isAdminEmail(currentUser.value?.email)) {
-            themePreferenceManager.setAdminReportScreenshotsAllowed(allowed)
-        } else {
-            themePreferenceManager.setAdminReportScreenshotsAllowed(false)
+        if (!ModerationPolicy.isAdminEmail(currentUser.value?.email)) return
+        viewModelScope.launch {
+            val res = themePreferenceManager.updateGlobalPublicScreenshots(allowed)
+            _moderationFeedback.value = if (res.isSuccess) {
+                if (allowed) {
+                    "Tüm kullanıcılar için ekran görüntüsü ve video kaydı AÇILDI (canlı)."
+                } else {
+                    "Diğer tüm kullanıcılar için ekran görüntüsü ve video KİLİTLENDİ — sadece sana özel açık!"
+                }
+            } else {
+                "Bulut ayarı güncellenemedi: ${res.exceptionOrNull()?.localizedMessage ?: "Bağlantı hatası"}"
+            }
         }
     }
 

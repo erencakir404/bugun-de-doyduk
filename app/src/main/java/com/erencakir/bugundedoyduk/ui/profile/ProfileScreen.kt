@@ -932,15 +932,15 @@ fun ProfileScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Rapor İçin Ekran Görüntüsü İzni",
+                                    text = "Herkes İçin Ekran Görüntüsü & Video İzni",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = if (adminScreenshotsAllowed) {
-                                        "Geçici olarak açık (oturum kapanınca otomatik kilitlenir)"
+                                        "AÇIK: Sen dahil tüm kullanıcılar ekran görüntüsü/video alabilir (canlı)"
                                     } else {
-                                        "FLAG_SECURE aktif: ekran görüntüsü ve kayıt kilitli"
+                                        "KAPALI: Sadece sana özel açık — diğer kullanıcılara kilitli (FLAG_SECURE)"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
