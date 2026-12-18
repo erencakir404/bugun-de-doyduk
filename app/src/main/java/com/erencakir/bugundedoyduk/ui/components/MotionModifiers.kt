@@ -50,12 +50,18 @@ fun Modifier.naturalPressScale(pressedScale: Float = 0.96f): Modifier = composed
         .pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
-                    awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown(requireUnconsumed = false)
                     pressed = true
-                    UiSoundEngine.playButtonTap(context)
-                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                    waitForUpOrCancellation()
+                    val up = waitForUpOrCancellation()
                     pressed = false
+                    // Yalnızca gerçek buton tıklamasında ses çal; ekran kaydırma (scroll/drag) hareketinde ses çalma!
+                    if (up != null) {
+                        val dragDistance = (up.position - down.position).getDistance()
+                        if (dragDistance < viewConfiguration.touchSlop) {
+                            UiSoundEngine.playButtonTap(context)
+                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        }
+                    }
                 }
             }
         }

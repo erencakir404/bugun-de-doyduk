@@ -18,14 +18,14 @@ object UiSoundEngine {
     private const val SAMPLE_RATE = 22_050
     private val executor = Executors.newSingleThreadExecutor()
 
-    // 46 ms dolgun, net, tok ve hoş ahşap dokunma sesi (190 Hz temel + 380 Hz sıcak harmonik)
+    // 44 ms dengeli, tok ve hoş ahşap dokunma sesi (190 Hz temel + 380 Hz sıcak harmonik)
     private val buttonTapPcm: ShortArray by lazy {
-        synthesizeWarmThock(durationMs = 46, baseHz = 190.0, harmonicHz = 380.0, gain = 0.82)
+        synthesizeWarmThock(durationMs = 44, baseHz = 190.0, harmonicHz = 380.0, gain = 0.62)
     }
 
-    // 28 ms belirgin ama yumuşak klavye/yazı dokunma tıkı
+    // 26 ms yumuşak klavye/yazı dokunma tıkı
     private val keyTapPcm: ShortArray by lazy {
-        synthesizeWarmThock(durationMs = 28, baseHz = 250.0, harmonicHz = 500.0, gain = 0.50)
+        synthesizeWarmThock(durationMs = 26, baseHz = 250.0, harmonicHz = 500.0, gain = 0.36)
     }
 
     private fun synthesizeWarmThock(
