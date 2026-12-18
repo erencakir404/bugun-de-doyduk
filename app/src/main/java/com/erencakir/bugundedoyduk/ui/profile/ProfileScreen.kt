@@ -97,6 +97,7 @@ import com.erencakir.bugundedoyduk.domain.ModerationPolicy
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.ui.components.RecipeCard
+import com.erencakir.bugundedoyduk.ui.components.naturalPressScale
 import com.erencakir.bugundedoyduk.ui.theme.ThemeMode
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -367,7 +368,9 @@ fun ProfileScreen(
                             } else {
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .naturalPressScale(0.95f)
                         ) {
                             Box(
                                 modifier = Modifier.padding(vertical = 9.dp),
@@ -447,7 +450,8 @@ fun ProfileScreen(
                                 border = BorderStroke(
                                     1.dp,
                                     if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                )
+                                ),
+                                modifier = Modifier.naturalPressScale(0.94f)
                             ) {
                                 Text(
                                     text = "${track.emoji} ${track.title}",
@@ -480,7 +484,8 @@ fun ProfileScreen(
                         Surface(
                             onClick = { ambient.nextTrack() },
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.naturalPressScale(0.94f)
                         ) {
                             Text(
                                 text = "⏭ Sonraki",
@@ -516,7 +521,8 @@ fun ProfileScreen(
             onClick = onOpenShoppingList,
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.naturalPressScale(0.98f)
         ) {
             Row(
                 modifier = Modifier
@@ -570,7 +576,8 @@ fun ProfileScreen(
             onClick = { showVoiceStudioSheet = true },
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.naturalPressScale(0.98f)
         ) {
             Row(
                 modifier = Modifier

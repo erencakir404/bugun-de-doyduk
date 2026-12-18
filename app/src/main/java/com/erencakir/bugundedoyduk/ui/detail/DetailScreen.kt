@@ -829,6 +829,7 @@ fun DetailScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
+                                .naturalPressScale(0.97f)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AddShoppingCart,
@@ -1586,7 +1587,8 @@ private fun MarketSelectorPill(
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = bg
+        color = bg,
+        modifier = Modifier.naturalPressScale(0.94f)
     ) {
         Text(
             text = label,

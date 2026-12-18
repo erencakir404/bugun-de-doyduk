@@ -67,6 +67,7 @@ fun RecipeCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
+            .naturalPressScale(0.985f)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -142,7 +143,9 @@ fun RecipeCard(
                         } else {
                             Color.White.copy(alpha = 0.94f)
                         },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier
+                            .size(36.dp)
+                            .naturalPressScale(0.88f)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -352,6 +355,7 @@ fun CompactPhotoRecipeCard(
         modifier = modifier
             .width(280.dp)
             .clip(RoundedCornerShape(24.dp))
+            .naturalPressScale(0.98f)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,

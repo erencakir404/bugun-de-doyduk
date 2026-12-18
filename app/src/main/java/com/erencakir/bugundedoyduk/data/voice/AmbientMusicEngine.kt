@@ -21,7 +21,7 @@ enum class AmbientTrack(
     HOTEL_LOUNGE("lounge", "Otel & Yemek Lounge", "🎹", "Sıcak caz Rhodes piyano akorları ve yumuşak melodi"),
     SPA_PIANO("spa", "Spa & Huzur Piyano", "✨", "Nefes alan sıcak yaylı ped ve berrak piyano damlaları"),
     STUDY_KALIMBA("study", "Ders & Odak Kalimba", "📚", "Ritmik, berrak ve rahatlatıcı ahşap kalimba"),
-    NIGHT_LOFI("lofi", "Gece Yurt Lo-Fi", "🌙", "Ritmik lo-fi elektrik piyano, yürüyen sıcak bas ve arpej"),
+    SHIMMERING_STARS("stars", "Parıldayan Yıldızlar", "🌠", "Rüyamsı kristal yıldız parıltıları ve sıcak gece pedi"),
     SLEEP_CHIMES("sleep", "Uyku & Ninni Arp", "☁️", "Yavaş sıcak arp akorları ve huzurlu kristal ninni çanları"),
     ACOUSTIC_GUITAR("guitar", "Akustik Akşam Gitarı", "🎸", "Sıcak naylon gitar parmak arpeji ve gün batımı huzuru")
 }
@@ -197,14 +197,17 @@ class AmbientMusicEngine(context: Context) {
             220.00, 261.63, 329.63, 440.00, 392.00, 329.63, 293.66, 261.63
         )
 
-        // Gece Yurt Lo-Fi: belirgin ritmik 2-vuruşlu groove + yürüyen bas + sıcak 7'li caz akorları
-        val lofiChords = arrayOf(
-            doubleArrayOf(196.00, 246.94, 293.66, 369.99), // Gmaj7
-            doubleArrayOf(164.81, 196.00, 246.94, 293.66), // Em7
-            doubleArrayOf(130.81, 164.81, 196.00, 246.94), // Cmaj7
-            doubleArrayOf(146.83, 185.00, 220.00, 261.63)  // D7
+        // Parıldayan Yıldızlar (Shimmering Stars tarzı özgün %100 telifsiz yıldızlı gece armonisi)
+        val starChords = arrayOf(
+            doubleArrayOf(174.61, 220.00, 261.63, 329.63), // Fmaj7
+            doubleArrayOf(196.00, 246.94, 293.66, 392.00), // G6
+            doubleArrayOf(164.81, 196.00, 246.94, 329.63), // Em7
+            doubleArrayOf(110.00, 164.81, 220.00, 261.63)  // Am7
         )
-        val lofiArp = doubleArrayOf(392.00, 493.88, 587.33, 493.88, 329.63, 392.00, 493.88, 392.00)
+        val starSparkles = doubleArrayOf(
+            659.25, 783.99, 1046.50, 987.77, 880.00, 783.99, 659.25, 783.99,
+            880.00, 1046.50, 1174.66, 1046.50, 987.77, 783.99, 659.25, 587.33
+        )
 
         // Uyku & Ninni Arp: çok farklı tını — yüksek berrak müzik kutusu / arp ninni ezgisi
         val lullabyNotes = doubleArrayOf(
@@ -289,22 +292,27 @@ class AmbientMusicEngine(context: Context) {
                             pluck + (pad / chord.size) * 0.38 * breathe
                         }
 
-                        AmbientTrack.NIGHT_LOFI -> {
-                            // Ritmik 2 saniyelik lo-fi groove + belirgin sıcak bas + ince arpej (Uyku'dan tamamen ayrı!)
-                            val beatLen = 2.0
-                            val chordIdx = (t / (beatLen * 2.0)).toInt() % lofiChords.size
-                            val beatAge = t % beatLen
-                            val chord = lofiChords[chordIdx]
-                            var sum = 0.0
-                            for (idx in chord.indices) {
-                                sum += warmRhodes(chord[idx], t, (beatAge - idx * 0.03).coerceAtLeast(0.0))
-                            }
-                            val arpStep = 0.5
-                            val arpHz = lofiArp[(t / arpStep).toInt() % lofiArp.size]
-                            val arp = softPluck(arpHz, t, t % arpStep) * 0.28
-                            val bassAge = t % 1.0
-                            val bass = sin(2.0 * PI * (chord[0] * 0.5) * t) * exp(-bassAge * 1.4) * 0.42
-                            ((sum / chord.size) * 0.68 + arp + bass) * 1.08
+                        AmbientTrack.SHIMMERING_STARS -> {
+                            // Parıldayan Yıldızlar: geniş nefes alan gökyüzü pedi + kristal yıldız celesta arpeji
+                            val barLen = 4.8
+                            val chordIdx = (t / barLen).toInt() % starChords.size
+                            val barPhase = (t % barLen) / barLen
+                            val swell = 0.55 + 0.45 * sin(PI * barPhase).coerceIn(0.0, 1.0)
+                            val chord = starChords[chordIdx]
+                            var skyPad = 0.0
+                            for (hz in chord) skyPad += silkPad(hz, t)
+                            // İnce parıldayan yıldız celesta notaları (yumuşak shimmer harmonikli)
+                            val starStep = 0.60
+                            val starIdx = (t / starStep).toInt() % starSparkles.size
+                            val starAge = t % starStep
+                            val sf = starSparkles[starIdx]
+                            val sAttack = (starAge / 0.018).coerceIn(0.0, 1.0)
+                            val sDecay = exp(-starAge * 2.4)
+                            val shimmer = (0.72 * sin(2.0 * PI * sf * t) +
+                                0.20 * sin(2.0 * PI * sf * 2.0 * t) +
+                                0.08 * sin(2.0 * PI * (sf * 1.5) * t)) * sAttack * sDecay * 0.42
+                            val deepWarmth = sin(2.0 * PI * (chord[0] * 0.5) * t) * 0.24 * swell
+                            ((skyPad / chord.size) * 0.54 * swell + shimmer + deepWarmth) * 1.08
                         }
 
                         AmbientTrack.SLEEP_CHIMES -> {

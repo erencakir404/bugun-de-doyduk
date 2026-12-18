@@ -102,6 +102,7 @@ import com.erencakir.bugundedoyduk.domain.WatchedProductAlert
 import com.erencakir.bugundedoyduk.ui.components.RecipeCoverImage
 import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
 import com.erencakir.bugundedoyduk.ui.components.ReportContentDialog
+import com.erencakir.bugundedoyduk.ui.components.naturalPressScale
 import com.erencakir.bugundedoyduk.ui.components.visual
 import kotlinx.coroutines.launch
 import com.erencakir.bugundedoyduk.ui.theme.DarkPrimary
@@ -187,7 +188,9 @@ fun DiscoverScreen(
                         onClick = { activeTab = tab },
                         shape = CircleShape,
                         color = bg,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .naturalPressScale(0.95f)
                     ) {
                         Box(
                             modifier = Modifier.padding(vertical = 9.dp, horizontal = 6.dp),
@@ -1430,7 +1433,9 @@ private fun ShoppingTabContent(
                                     } else {
                                         MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f)
                                     },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .naturalPressScale(0.95f)
                                 ) {
                                     Column(
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
@@ -1900,7 +1905,8 @@ private fun PriceAlertsPanelCard(
                 Surface(
                     onClick = onTriggerDemo,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.naturalPressScale(0.94f)
                 ) {
                     Text(
                         text = "🔔 Test Bildirimi",
@@ -1913,7 +1919,8 @@ private fun PriceAlertsPanelCard(
                 Surface(
                     onClick = onOpenShelfReport,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.naturalPressScale(0.94f)
                 ) {
                     Text(
                         text = "🏷 Rafta Fiyat Bildir",
