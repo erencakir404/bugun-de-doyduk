@@ -197,16 +197,15 @@ class AmbientMusicEngine(context: Context) {
             220.00, 261.63, 329.63, 440.00, 392.00, 329.63, 293.66, 261.63
         )
 
-        // Parıldayan Yıldızlar (Shimmering Stars tarzı özgün %100 telifsiz yıldızlı gece armonisi)
+        // Parıldayan Yıldızlar: çok yavaş, büyüleyici, derin nefes alan gökyüzü pedi + yumuşak yıldız ışıltıları
         val starChords = arrayOf(
-            doubleArrayOf(174.61, 220.00, 261.63, 329.63), // Fmaj7
-            doubleArrayOf(196.00, 246.94, 293.66, 392.00), // G6
-            doubleArrayOf(164.81, 196.00, 246.94, 329.63), // Em7
-            doubleArrayOf(110.00, 164.81, 220.00, 261.63)  // Am7
+            doubleArrayOf(130.81, 196.00, 246.94, 329.63), // Cmaj7 (sıcak gökyüzü)
+            doubleArrayOf(110.00, 164.81, 220.00, 293.66), // Am9 (büyüleyici derinlik)
+            doubleArrayOf(174.61, 220.00, 261.63, 329.63), // Fmaj7 (huzurlu açılım)
+            doubleArrayOf(146.83, 220.00, 261.63, 329.63)  // Dm9 (yumuşak dönüş)
         )
         val starSparkles = doubleArrayOf(
-            659.25, 783.99, 1046.50, 987.77, 880.00, 783.99, 659.25, 783.99,
-            880.00, 1046.50, 1174.66, 1046.50, 987.77, 783.99, 659.25, 587.33
+            523.25, 659.25, 587.33, 783.99, 659.25, 523.25, 440.00, 587.33
         )
 
         // Uyku & Ninni Arp: çok farklı tını — yüksek berrak müzik kutusu / arp ninni ezgisi
@@ -293,26 +292,56 @@ class AmbientMusicEngine(context: Context) {
                         }
 
                         AmbientTrack.SHIMMERING_STARS -> {
-                            // Parıldayan Yıldızlar: geniş nefes alan gökyüzü pedi + kristal yıldız celesta arpeji
-                            val barLen = 4.8
-                            val chordIdx = (t / barLen).toInt() % starChords.size
-                            val barPhase = (t % barLen) / barLen
-                            val swell = 0.55 + 0.45 * sin(PI * barPhase).coerceIn(0.0, 1.0)
-                            val chord = starChords[chordIdx]
-                            var skyPad = 0.0
-                            for (hz in chord) skyPad += silkPad(hz, t)
-                            // İnce parıldayan yıldız celesta notaları (yumuşak shimmer harmonikli)
-                            val starStep = 0.60
+                            // Slow, büyüleyici, akor geçişleri eriyerek birleşen (crossfade) gökyüzü ambiyansı
+                            val barLen = 8.0
+                            val chordPos = t / barLen
+                            val chordIdx = chordPos.toInt() % starChords.size
+                            val nextChordIdx = (chordIdx + 1) % starChords.size
+                            val barAge = t % barLen
+                            // Son 2.4 saniyede bir sonraki akora ipek gibi pürüzsüz geçiş (sıfır kesinti!)
+                            val fadeStart = barLen - 2.4
+                            val mix = if (barAge > fadeStart) {
+                                val u = ((barAge - fadeStart) / 2.4).coerceIn(0.0, 1.0)
+                                0.5 - 0.5 * kotlin.math.cos(PI * u)
+                            } else {
+                                0.0
+                            }
+                            val curChord = starChords[chordIdx]
+                            val nxtChord = starChords[nextChordIdx]
+                            var padCur = 0.0
+                            var padNxt = 0.0
+                            for (idx in curChord.indices) {
+                                padCur += silkPad(curChord[idx], t)
+                                padNxt += silkPad(nxtChord[idx], t)
+                            }
+                            val blendedPad = ((padCur * (1.0 - mix) + padNxt * mix) / curChord.size)
+                            // Yavaş nefes alan derin gökyüzü dalgası
+                            val slowBreath = 0.72 + 0.28 * sin(2.0 * PI * 0.08 * t)
+                            val subCur = sin(2.0 * PI * (curChord[0] * 0.5) * t)
+                            val subNxt = sin(2.0 * PI * (nxtChord[0] * 0.5) * t)
+                            val deepWarmth = (subCur * (1.0 - mix) + subNxt * mix) * 0.28 * slowBreath
+
+                            // Çok yavaş, kadifemsi ve uzun yankılı yıldız parıltıları (2.4 sn aralıkla)
+                            val starStep = 2.4
                             val starIdx = (t / starStep).toInt() % starSparkles.size
                             val starAge = t % starStep
                             val sf = starSparkles[starIdx]
-                            val sAttack = (starAge / 0.018).coerceIn(0.0, 1.0)
-                            val sDecay = exp(-starAge * 2.4)
-                            val shimmer = (0.72 * sin(2.0 * PI * sf * t) +
-                                0.20 * sin(2.0 * PI * sf * 2.0 * t) +
-                                0.08 * sin(2.0 * PI * (sf * 1.5) * t)) * sAttack * sDecay * 0.42
-                            val deepWarmth = sin(2.0 * PI * (chord[0] * 0.5) * t) * 0.24 * swell
-                            ((skyPad / chord.size) * 0.54 * swell + shimmer + deepWarmth) * 1.08
+                            val sAttack = (starAge / 0.16).coerceIn(0.0, 1.0)
+                            val sDecay = exp(-starAge * 0.78)
+                            val shimmer = (0.78 * sin(2.0 * PI * sf * t) +
+                                0.16 * sin(2.0 * PI * (sf * 2.0) * t) +
+                                0.06 * sin(2.0 * PI * (sf * 1.5) * t)) * sAttack * sDecay * 0.26
+
+                            // Uzaktan gelen yumuşak eko parıltısı (derin uzay hissi)
+                            val echoT = (t - 0.95).coerceAtLeast(0.0)
+                            val echoIdx = (echoT / starStep).toInt() % starSparkles.size
+                            val echoAge = echoT % starStep
+                            val ef = starSparkles[echoIdx]
+                            val eAttack = (echoAge / 0.20).coerceIn(0.0, 1.0)
+                            val eDecay = exp(-echoAge * 0.85)
+                            val echoShimmer = sin(2.0 * PI * ef * t) * eAttack * eDecay * 0.10
+
+                            (blendedPad * 0.62 * slowBreath + deepWarmth + shimmer + echoShimmer) * 1.12
                         }
 
                         AmbientTrack.SLEEP_CHIMES -> {

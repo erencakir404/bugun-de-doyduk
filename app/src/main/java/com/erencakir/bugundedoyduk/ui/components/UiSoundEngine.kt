@@ -18,14 +18,14 @@ object UiSoundEngine {
     private const val SAMPLE_RATE = 22_050
     private val executor = Executors.newSingleThreadExecutor()
 
-    // 42 ms dolgun, net, tok ve hoş ahşap dokunma sesi (190 Hz temel + 380 Hz sıcak harmonik)
+    // 46 ms dolgun, net, tok ve hoş ahşap dokunma sesi (190 Hz temel + 380 Hz sıcak harmonik)
     private val buttonTapPcm: ShortArray by lazy {
-        synthesizeWarmThock(durationMs = 42, baseHz = 190.0, harmonicHz = 380.0, gain = 0.52)
+        synthesizeWarmThock(durationMs = 46, baseHz = 190.0, harmonicHz = 380.0, gain = 0.82)
     }
 
-    // 26 ms belirgin ama yumuşak klavye/yazı dokunma tıkı
+    // 28 ms belirgin ama yumuşak klavye/yazı dokunma tıkı
     private val keyTapPcm: ShortArray by lazy {
-        synthesizeWarmThock(durationMs = 26, baseHz = 250.0, harmonicHz = 500.0, gain = 0.30)
+        synthesizeWarmThock(durationMs = 28, baseHz = 250.0, harmonicHz = 500.0, gain = 0.50)
     }
 
     private fun synthesizeWarmThock(
@@ -41,7 +41,7 @@ object UiSoundEngine {
             val progress = i.toDouble() / count
             // İlk 2.5 ms yumuşak yükseliş (çıtırtısız), ardından doğal üstel sönüm
             val attack = (progress / 0.08).coerceIn(0.0, 1.0)
-            val decay = exp(-progress * 6.5)
+            val decay = exp(-progress * 5.6)
             // Hafif aşağı doğru perde kayması tok ve doğal bir "tık/tok" hissi verir
             val freqShift = 1.0 - (0.28 * progress)
             val wave = 0.72 * sin(2.0 * PI * (baseHz * freqShift) * t) +
@@ -86,7 +86,7 @@ object UiSoundEngine {
                     .build()
                 track.write(pcm, 0, pcm.size)
                 track.play()
-                Thread.sleep(45L)
+                Thread.sleep(52L)
                 track.stop()
                 track.release()
             }
