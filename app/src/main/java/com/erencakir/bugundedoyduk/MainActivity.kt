@@ -112,25 +112,15 @@ class MainActivity : ComponentActivity() {
 
         val appContainer = app.container
 
-        // Varsayılan Release Ekran & USB UI-Ağacı Kazıma Koruması (Anti-AI-Klonlama & Anti-UIAutomator)
-        // Yalnızca oturumu açık doğrulanmış yönetici "Ekran Görüntüsü / Sunum İzni"ni açık bıraktıysa
-        // ilk açılış karesinden itibaren (Splash dahil) yansıtma açık başlar; aksi halde %100 kilitlidir.
-        val bootAdminAllowed = ModerationPolicy.isAdminEmail(
-            appContainer.authRepository.currentUser.value?.email
-        ) && appContainer.themePreferenceManager.adminReportScreenshotsAllowed.value
-        if (!BuildConfig.DEBUG && !bootAdminAllowed) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
-            }
+        // Ekran görüntüsü ve video kaydı tüm orijinal kurulumlarda serbesttir (paylaşım & sunum dostu;
+        // her ekranda 5846 FSEK telif şeridi görünür). Buna karşın otomatik veri kazıma (USB UI-ağacı /
+        // Accessibility botları), metin kopyalama, yedekleme ve klonlama %100 kilitli kalır!
+        if (!BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
         }
 
         setContent {
             val themeMode by appContainer.themePreferenceManager.themeMode.collectAsStateWithLifecycle()
-            val currentUser by appContainer.authRepository.currentUser.collectAsStateWithLifecycle()
-            val allowAdminScreenshots by appContainer.themePreferenceManager.adminReportScreenshotsAllowed.collectAsStateWithLifecycle()
-            val isAuthorizedAdmin = ModerationPolicy.isAdminEmail(currentUser?.email)
-            val shouldBlockScreenshots = !BuildConfig.DEBUG && !(isAuthorizedAdmin && allowAdminScreenshots)
 
             val systemDark = isSystemInDarkTheme()
             val useDarkTheme = when (themeMode) {
@@ -144,18 +134,11 @@ class MainActivity : ComponentActivity() {
                     val controller = WindowCompat.getInsetsController(window, view)
                     controller.isAppearanceLightStatusBars = !useDarkTheme
                     controller.isAppearanceLightNavigationBars = !useDarkTheme
-                    if (shouldBlockScreenshots) {
-                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                            window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
-                            view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
-                        }
-                    } else {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                            window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_NO)
-                            view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_NO)
-                        }
+                    // Orijinal kurulumda ekran görüntüsü / video kaydı açık; otomatik UI-ağacı veri kazıma kapalı
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    if (!BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
+                        view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
                     }
                 }
             }
