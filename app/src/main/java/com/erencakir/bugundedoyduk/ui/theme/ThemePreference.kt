@@ -23,9 +23,14 @@ class ThemePreferenceManager(context: Context) {
     val selectedCity: StateFlow<String> = _selectedCity.asStateFlow()
 
     // Varsayılan olarak KAPALI: Release sürümünde FLAG_SECURE tüm harici kullanıcılar için aktiftir.
-    // Yalnızca doğrulanmış yönetici oturumunda geçici olarak (bellekte) rapor ekran görüntüsü açılabilir.
-    private val _adminReportScreenshotsAllowed = MutableStateFlow(false)
+    // Yalnızca doğrulanmış yönetici oturumunda açık bırakılırsa tercih saklanır; yönetici kapatınca
+    // veya oturumdan çıkınca FLAG_SECURE anında yeniden kilitlenir.
+    private val _adminReportScreenshotsAllowed = MutableStateFlow(loadAdminScreenshotsAllowed())
     val adminReportScreenshotsAllowed: StateFlow<Boolean> = _adminReportScreenshotsAllowed.asStateFlow()
+
+    private fun loadAdminScreenshotsAllowed(): Boolean {
+        return prefs.getBoolean(KEY_ADMIN_SCREENSHOTS, false)
+    }
 
     private fun loadMode(): ThemeMode {
         val raw = prefs.getString(KEY_THEME_MODE, ThemeMode.LIGHT.name)
@@ -50,6 +55,7 @@ class ThemePreferenceManager(context: Context) {
     }
 
     fun setAdminReportScreenshotsAllowed(allowed: Boolean) {
+        prefs.edit().putBoolean(KEY_ADMIN_SCREENSHOTS, allowed).apply()
         _adminReportScreenshotsAllowed.value = allowed
     }
 
@@ -57,5 +63,6 @@ class ThemePreferenceManager(context: Context) {
         private const val PREFS_NAME = "bugunde_doyduk_theme"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_SELECTED_CITY = "selected_city"
+        private const val KEY_ADMIN_SCREENSHOTS = "admin_presentation_screenshots_allowed"
     }
 }

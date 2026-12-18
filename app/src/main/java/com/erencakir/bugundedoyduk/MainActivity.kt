@@ -110,15 +110,20 @@ class MainActivity : ComponentActivity() {
             return
         }
 
+        val appContainer = app.container
+
         // Varsayılan Release Ekran & USB UI-Ağacı Kazıma Koruması (Anti-AI-Klonlama & Anti-UIAutomator)
-        if (!BuildConfig.DEBUG) {
+        // Yalnızca oturumu açık doğrulanmış yönetici "Ekran Görüntüsü / Sunum İzni"ni açık bıraktıysa
+        // ilk açılış karesinden itibaren (Splash dahil) yansıtma açık başlar; aksi halde %100 kilitlidir.
+        val bootAdminAllowed = ModerationPolicy.isAdminEmail(
+            appContainer.authRepository.currentUser.value?.email
+        ) && appContainer.themePreferenceManager.adminReportScreenshotsAllowed.value
+        if (!BuildConfig.DEBUG && !bootAdminAllowed) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
             }
         }
-
-        val appContainer = app.container
 
         setContent {
             val themeMode by appContainer.themePreferenceManager.themeMode.collectAsStateWithLifecycle()
