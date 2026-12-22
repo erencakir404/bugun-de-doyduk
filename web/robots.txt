@@ -1,4 +1,4 @@
-# Bugün de Doyduk (Pala Stüdyo) — AI Tarama & Klonlama Engeli
+# Bugün de Doyduk (Pala Stüdyo) — Kapsamlı AI Tarama, Eğitim ve Klonlama Engeli (5846 FSEK / 6769 SMK / W3C TDM-Reservation: 1)
 User-agent: GPTBot
 Disallow: /
 
@@ -14,10 +14,22 @@ Disallow: /
 User-agent: Claude-Web
 Disallow: /
 
+User-agent: Claude-SearchBot
+Disallow: /
+
 User-agent: anthropic-ai
 Disallow: /
 
 User-agent: Google-Extended
+Disallow: /
+
+User-agent: GoogleOther
+Disallow: /
+
+User-agent: GoogleOther-Image
+Disallow: /
+
+User-agent: GoogleOther-Video
 Disallow: /
 
 User-agent: CCBot
@@ -26,10 +38,19 @@ Disallow: /
 User-agent: PerplexityBot
 Disallow: /
 
+User-agent: Perplexity-User
+Disallow: /
+
 User-agent: Bytespider
 Disallow: /
 
 User-agent: Meta-ExternalAgent
+Disallow: /
+
+User-agent: Meta-ExternalFetcher
+Disallow: /
+
+User-agent: FacebookBot
 Disallow: /
 
 User-agent: Applebot-Extended
@@ -38,7 +59,43 @@ Disallow: /
 User-agent: cohere-ai
 Disallow: /
 
+User-agent: cohere-training-data-crawler
+Disallow: /
+
 User-agent: Diffbot
+Disallow: /
+
+User-agent: Amazonbot
+Disallow: /
+
+User-agent: DuckAssistBot
+Disallow: /
+
+User-agent: MistralAI-User
+Disallow: /
+
+User-agent: YouBot
+Disallow: /
+
+User-agent: ImagesiftBot
+Disallow: /
+
+User-agent: img2dataset
+Disallow: /
+
+User-agent: Omgilibot
+Disallow: /
+
+User-agent: Timpibot
+Disallow: /
+
+User-agent: Webzio-Extended
+Disallow: /
+
+User-agent: Kangaroo Bot
+Disallow: /
+
+User-agent: Scrapy
 Disallow: /
 
 User-agent: *

@@ -13,6 +13,7 @@ enum class IntegrityStatus {
     DEBUGGER_ATTACHED,
     PTRACE_DETECTED,
     HOOK_DETECTED,
+    PMS_SIGNATURE_SPOOF,
     FRIDA_THREAD_DETECTED,
     ROOT_DETECTED,
     UNAUTHORIZED_SIGNER
@@ -33,8 +34,9 @@ data class IntegrityReport(
  * - Paket adı değiştirilmiş (klonlanmış) APK'ları reddeder.
  * - `strings.xml` içindeki uygulama adı (`Bugün de Doyduk`) değiştirilmişse SHA-256 hash
  *   uyuşmazlığıyla (`CLONED_BRAND`) anında reddeder.
- * - Release derlemelerinde manifest kurcalanmışsa (`debuggable`), canlı debugger bağlıysa
- *   veya Frida/Xposed/Substrate kancası tespit edildiyse reddeder.
+ * - MT Manager / NP Manager / LSPatch gibi rootsuz PMS imza sahteciliği (`PMS_SIGNATURE_SPOOF`),
+ *   `appComponentFactory` enjeksiyonu, `/proc/self/fd` Frida/linjector bağlantıları ve yerel Frida
+ *   sunucu portlarını (`27042`/`27043`) yakalar.
  * - Yalnızca resmi geliştirici yükleme sertifikasını veya resmi Google Play App Signing
  *   SHA-256 sertifikasını kabul eder.
  */
@@ -51,12 +53,19 @@ object AppIntegrityPolicy {
     )
     const val PLAY_STORE_INSTALLER = "com.android.vending"
 
+    // BDDV3 kriptografik kasa anahtar türetimi için bölünmüş parça B (Split-Key Shard B)
+    internal val VAULT_SHARD_B = intArrayOf(
+        0x63, 0x14, 0x9E, 0x4B, 0xD2, 0x71, 0x3C, 0xA8,
+        0x59, 0xE7, 0x20, 0x8D, 0xF4, 0x1B, 0x6A, 0xC5
+    )
+
     private val FRIDA_THREAD_TOKENS = setOf(
         "gmain",
         "gum-js-loop",
         "pool-frida",
         "frida-agent",
-        "gdbus"
+        "gdbus",
+        "linjector"
     )
 
     private val CLONER_CONTAINER_TOKENS = listOf(
@@ -69,8 +78,49 @@ object AppIntegrityPolicy {
         "appcloner",
         "virtualapp",
         "dkplugin",
-        "xposed"
+        "xposed",
+        "lsposed",
+        "lspatch",
+        "cloneapp",
+        "dualapp",
+        "2accounts",
+        "multiaccount",
+        "gomultiple",
+        "octopus",
+        "shelter",
+        "island"
     )
+
+    private val PMS_KILLER_TOKENS = listOf(
+        "killerapplication",
+        "pmshook",
+        "bin.mt",
+        "binmt",
+        "npmanager",
+        "lspatch",
+        "lsposed",
+        "appcloner",
+        "sandhook",
+        "pine",
+        "epic",
+        "whale",
+        "luckypatcher"
+    )
+
+    private val SUSPICIOUS_FD_TOKENS = listOf(
+        "frida",
+        "linjector",
+        "gum-js",
+        "lspatch",
+        "lsposed",
+        "magisk",
+        "zygisk",
+        "libgadget",
+        "libsubstrate"
+    )
+
+    // Frida varsayılan sunucu portları: 27042 (0x69A2) ve 27043 (0x69A3)
+    private val FRIDA_HEX_PORTS = setOf("69A2", "69A3")
 
     fun isSuspiciousVirtualContainerPath(
         dataDirPath: String?,
@@ -80,10 +130,8 @@ object AppIntegrityPolicy {
         if (raw.isEmpty()) return false
         val normalized = raw.replace('\\', '/').trimEnd('/').lowercase()
         val expectedLower = expectedPackage.lowercase()
-        // Resmi Android kurulumunda dataDir her zaman "/<packageName>" ile biter (örn. /data/user/0/com.erencakir.bugundedoyduk)
         if (!normalized.endsWith("/$expectedLower")) return true
         val prefixBeforePkg = normalized.removeSuffix("/$expectedLower")
-        // Sanal klonlayıcılar kendi paket dizinlerinin altına alt klasör açar (örn. /data/user/0/com.lody.virtual/virtual/data/user/0/com.erencakir...)
         if (CLONER_CONTAINER_TOKENS.any { token -> prefixBeforePkg.contains(token) }) return true
         if (prefixBeforePkg.count { it == '.' } >= 2) return true
         return false
@@ -105,15 +153,53 @@ object AppIntegrityPolicy {
         return !normalized.contains(expectedPackage.lowercase())
     }
 
+    /**
+     * Rootsuz APK imza sahteciliği (MT Manager / NP Manager Signature Killer, LSPatch, AppCloner)
+     * araçlarının `appComponentFactory` veya `Application` sınıfı enjeksiyonlarını yakalar.
+     */
+    fun isSuspiciousComponentFactoryOrAppClass(
+        appComponentFactory: String?,
+        applicationClassName: String?
+    ): Boolean {
+        val factory = appComponentFactory?.trim()?.lowercase().orEmpty()
+        val appCls = applicationClassName?.trim()?.lowercase().orEmpty()
+        if (factory.isNotEmpty() && PMS_KILLER_TOKENS.any { factory.contains(it) }) return true
+        if (appCls.isNotEmpty() && PMS_KILLER_TOKENS.any { appCls.contains(it) }) return true
+        return false
+    }
+
+    /**
+     * `/proc/self/fd/<fd>` sembolik bağlantı hedeflerinde enjekte edilmiş Frida/LSPatch/Magisk ajanlarını tespit eder.
+     */
+    fun hasSuspiciousFdTargets(fdTargets: Collection<String>): Boolean =
+        fdTargets.any { target ->
+            val lower = target.trim().lowercase()
+            lower.isNotEmpty() && SUSPICIOUS_FD_TOKENS.any { token -> lower.contains(token) }
+        }
+
+    /**
+     * `/proc/net/tcp` veya `/proc/net/tcp6` çıktısında dinlemede (`st == 0A`) olan Frida sunucu portlarını tespit eder.
+     */
+    fun hasFridaListeningPort(procNetTcpContent: String): Boolean {
+        procNetTcpContent.lineSequence().drop(1).forEach { line ->
+            val parts = line.trim().split(Regex("\\s+"))
+            if (parts.size >= 4) {
+                val localAddr = parts[1]
+                val stateHex = parts[3].uppercase()
+                val portHex = localAddr.substringAfter(':', "").uppercase()
+                if (stateHex == "0A" && portHex in FRIDA_HEX_PORTS) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
     fun sha256Hex(text: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(text.trim().toByteArray(StandardCharsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
-    /**
-     * Linux `/proc/self/status` çıktısından `TracerPid` değerini okur.
-     * 0'dan farklı bir PID, sürece `ptrace` / `gdb` / `lldb` / `frida-server` bağlandığını gösterir.
-     */
     fun parseTracerPid(procStatusContent: String): Int {
         procStatusContent.lineSequence().forEach { line ->
             if (line.startsWith("TracerPid:")) {
@@ -123,14 +209,12 @@ object AppIntegrityPolicy {
         return 0
     }
 
-    /**
-     * `/proc/self/task/<tid>/comm` iş parçacığı adlarında gizlenmiş (yeniden adlandırılmış)
-     * Frida/GumJS izleyici iş parçacıklarını tespit eder.
-     */
     fun hasFridaThreadName(threadNames: Collection<String>): Boolean =
         threadNames.any { raw ->
             val lower = raw.trim().lowercase()
-            FRIDA_THREAD_TOKENS.any { token -> lower == token || lower.contains("frida") || lower.contains("gum-js") }
+            FRIDA_THREAD_TOKENS.any { token ->
+                lower == token || lower.contains("frida") || lower.contains("gum-js") || lower.contains("linjector")
+            }
         }
 
     fun evaluate(
@@ -142,6 +226,7 @@ object AppIntegrityPolicy {
         isDebuggerAttached: Boolean = false,
         isPtraceDetected: Boolean = false,
         isHookDetected: Boolean = false,
+        isPmsSignatureSpoofDetected: Boolean = false,
         isFridaThreadDetected: Boolean = false,
         isRootDetected: Boolean = false,
         dataDirPath: String? = null,
@@ -162,6 +247,7 @@ object AppIntegrityPolicy {
             brandMismatch -> IntegrityStatus.CLONED_BRAND
             virtualContainer -> IntegrityStatus.VIRTUAL_CONTAINER_DETECTED
             tamperedApkPath -> IntegrityStatus.APK_PATH_TAMPERED
+            isPmsSignatureSpoofDetected -> IntegrityStatus.PMS_SIGNATURE_SPOOF
             isDebugBuild -> IntegrityStatus.AUTHENTIC
             isDebuggableFlagSet -> IntegrityStatus.DEBUGGABLE_MANIFEST
             isDebuggerAttached -> IntegrityStatus.DEBUGGER_ATTACHED
@@ -190,6 +276,7 @@ object AppIntegrityPolicy {
         isDebuggerAttached: Boolean = false,
         isPtraceDetected: Boolean = false,
         isHookDetected: Boolean = false,
+        isPmsSignatureSpoofDetected: Boolean = false,
         isFridaThreadDetected: Boolean = false,
         isRootDetected: Boolean = false,
         dataDirPath: String? = null,
@@ -204,6 +291,7 @@ object AppIntegrityPolicy {
         isDebuggerAttached = isDebuggerAttached,
         isPtraceDetected = isPtraceDetected,
         isHookDetected = isHookDetected,
+        isPmsSignatureSpoofDetected = isPmsSignatureSpoofDetected,
         isFridaThreadDetected = isFridaThreadDetected,
         isRootDetected = isRootDetected,
         dataDirPath = dataDirPath,

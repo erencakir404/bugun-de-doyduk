@@ -2,6 +2,7 @@ package com.erencakir.bugundedoyduk.data.auth
 
 import android.content.Context
 import android.util.Log
+import com.erencakir.bugundedoyduk.BuildConfig
 import com.erencakir.bugundedoyduk.data.local.UserAccountDao
 import com.erencakir.bugundedoyduk.data.local.UserAccountEntity
 import com.erencakir.bugundedoyduk.data.local.toDomain
@@ -21,6 +22,7 @@ import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -74,8 +76,13 @@ class AuthRepository(
 
     @Volatile
     private var pendingOtp: PendingOtp? = null
+    @Volatile
+    private var consecutiveFailedLogins: Int = 0
+    @Volatile
+    private var loginLockedUntilMs: Long = 0L
 
     init {
+        loadPersistedLockoutState()
         scope.launch { restoreSession() }
     }
 
@@ -136,6 +143,9 @@ class AuthRepository(
         AuthValidator.validateDisplayName(displayNameRaw)?.let { return@withContext AuthResult.Error(it) }
 
         val email = AuthValidator.normalizeEmail(emailRaw)
+        val canonicalEmail = AuthValidator.canonicalEmailKey(email)
+        val emailClaimHash = AuthValidator.canonicalEmailClaimHash(email)
+        val passwordCommitment = AuthValidator.passwordUniquenessCommitment(password)
         val displayName = displayNameRaw.trim()
         val university = universityRaw.trim()
         val username = AuthValidator.deriveUsername(displayName, email)
@@ -143,6 +153,19 @@ class AuthRepository(
         val banReason = moderationRepository?.getBanReasonForEmail(email)
         if (banReason != null) {
             return@withContext AuthResult.Error(ModerationPolicy.formatBanMessage(banReason))
+        }
+
+        // Aynı cihazda kayıtlı mevcut hesaplarla kanonik e-posta veya şifre çakışması denetimi
+        val localAccounts = userAccountDao.getAll()
+        if (localAccounts.any { AuthValidator.canonicalEmailKey(it.email) == canonicalEmail }) {
+            return@withContext AuthResult.Error(
+                "Bu e-posta adresi zaten başka bir kullanıcıya ait. Her e-posta yalnızca tek bir hesapta kullanılabilir."
+            )
+        }
+        if (isPasswordClaimedByAnotherLocalAccount(password, passwordCommitment, excludeUid = null, localAccounts = localAccounts)) {
+            return@withContext AuthResult.Error(
+                "Bu şifre başka bir kullanıcı tarafından zaten kullanılıyor. Her hesabın e-postası ve şifresi tamamen farklı olmalıdır; lütfen başka bir şifre belirleyin."
+            )
         }
 
         if (isCloudAuthAvailable) {
@@ -168,6 +191,29 @@ class AuthRepository(
                     auth.createUserWithEmailAndPassword(email, password).await()
                 }
                 val fbUser = res.user ?: return@withContext AuthResult.Error("Hesap oluşturulamadı.")
+
+                // 2. Sunucu tarafı kanonik e-posta benzersizlik kilidi (nokta/+alias klonlarını da engeller)
+                val emailClaimResult = claimUniqueCloudSlot(COLLECTION_EMAIL_CLAIMS, emailClaimHash, fbUser.uid)
+                if (emailClaimResult == ClaimOutcome.ALREADY_TAKEN_BY_OTHER) {
+                    rollbackNewCloudUser(fbUser, emailClaimHash = null, passwordClaimHash = null)
+                    return@withContext AuthResult.Error(
+                        "Bu e-posta adresi (veya nokta/ek varyasyonu) zaten başka bir kullanıcıya ait. Lütfen farklı bir e-posta kullanın."
+                    )
+                }
+
+                // 3. Sunucu tarafı benzersiz şifre kilidi (PBKDF2-65536 taahhüt — düz metin şifre yazılmaz)
+                val pwClaimResult = claimUniqueCloudSlot(COLLECTION_PASSWORD_CLAIMS, passwordCommitment, fbUser.uid)
+                if (pwClaimResult == ClaimOutcome.ALREADY_TAKEN_BY_OTHER) {
+                    rollbackNewCloudUser(
+                        fbUser = fbUser,
+                        emailClaimHash = if (emailClaimResult == ClaimOutcome.CLAIMED) emailClaimHash else null,
+                        passwordClaimHash = null
+                    )
+                    return@withContext AuthResult.Error(
+                        "Bu şifre sistemde başka bir kullanıcı tarafından kullanılıyor. Her hesabın e-postası ve şifresi tamamen farklı ve benzersiz olmalıdır; lütfen başka bir şifre seçin."
+                    )
+                }
+
                 if (normalizedHandle.isNotBlank()) {
                     runCatching {
                         withTimeout(AUTH_TIMEOUT_MS) {
@@ -206,6 +252,7 @@ class AuthRepository(
                     createdAt = now
                 )
                 userAccountDao.upsert(entity)
+                saveLocalPasswordCommitment(fbUser.uid, passwordCommitment)
                 syncProfileToFirestore(entity)
                 saveActiveUid(fbUser.uid)
                 val profile = entity.toDomain(isCloudBacked = true)
@@ -218,14 +265,14 @@ class AuthRepository(
                 Log.w(TAG, "Cloud register timeout")
                 AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode(null, isRegistration = true, isTimeout = true))
             } catch (e: FirebaseNetworkException) {
-                Log.w(TAG, "Cloud register network error: ${e.message}")
+                Log.w(TAG, "Cloud register network error")
                 AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode("ERROR_NETWORK_REQUEST_FAILED", isRegistration = true))
             } catch (e: FirebaseTooManyRequestsException) {
-                Log.w(TAG, "Cloud register rate limit: ${e.message}")
+                Log.w(TAG, "Cloud register rate limit")
                 AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode("ERROR_TOO_MANY_REQUESTS", isRegistration = true))
             } catch (e: Exception) {
                 val code = (e as? FirebaseAuthException)?.errorCode
-                Log.w(TAG, "Cloud register failed: type=${e.javaClass.simpleName} code=$code msg=${e.message}")
+                Log.w(TAG, "Cloud register failed: type=${e.javaClass.simpleName} code=$code")
                 AuthResult.Error(
                     FirebaseErrorMapper.mapAuthErrorCode(
                         errorCode = code,
@@ -255,6 +302,7 @@ class AuthRepository(
             createdAt = System.currentTimeMillis()
         )
         userAccountDao.upsert(entity)
+        saveLocalPasswordCommitment(uid, passwordCommitment)
         saveActiveUid(uid)
         val profile = entity.toDomain(isCloudBacked = false)
         _currentUser.value = profile
@@ -270,6 +318,11 @@ class AuthRepository(
     ): AuthResult = withContext(Dispatchers.IO) {
         if (!AppIntegrityGuard.isAuthenticInstall(appContext)) {
             return@withContext AuthResult.Error("Güvenlik doğrulaması başarısız; yetkisiz sürümde oturum açma engellendi.")
+        }
+        val nowMs = System.currentTimeMillis()
+        if (nowMs < loginLockedUntilMs) {
+            val remainSec = ((loginLockedUntilMs - nowMs + 999L) / 1000L).coerceAtLeast(1L)
+            return@withContext AuthResult.Error("Çok fazla hatalı giriş denemesi. Güvenlik için $remainSec saniye sonra tekrar deneyin.")
         }
         AuthValidator.validateEmail(emailRaw)?.let { return@withContext AuthResult.Error(it) }
         AuthValidator.validatePassword(password)?.let { return@withContext AuthResult.Error(it) }
@@ -295,20 +348,32 @@ class AuthRepository(
                     isVerified = fbUser.isEmailVerified
                 )
                 saveActiveUid(fbUser.uid)
+                resetLoginLockoutState()
                 _currentUser.value = profile
+                // Mevcut hesabın e-posta ve şifre taahhüdünü sessizce rezerve et (arka planda)
+                val emailHash = AuthValidator.canonicalEmailClaimHash(email)
+                val pwCommitment = AuthValidator.passwordUniquenessCommitment(password)
+                saveLocalPasswordCommitment(fbUser.uid, pwCommitment)
+                scope.launch {
+                    runCatching { claimUniqueCloudSlot(COLLECTION_EMAIL_CLAIMS, emailHash, fbUser.uid) }
+                    runCatching { claimUniqueCloudSlot(COLLECTION_PASSWORD_CLAIMS, pwCommitment, fbUser.uid) }
+                }
                 AuthResult.Success(profile, "Tekrar hoş geldin ${profile.displayName}!")
             } catch (e: TimeoutCancellationException) {
                 Log.w(TAG, "Cloud signIn timeout")
                 AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode(null, isRegistration = false, isTimeout = true))
             } catch (e: FirebaseNetworkException) {
-                Log.w(TAG, "Cloud signIn network error: ${e.message}")
+                Log.w(TAG, "Cloud signIn network error")
                 AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode("ERROR_NETWORK_REQUEST_FAILED", isRegistration = false))
             } catch (e: FirebaseTooManyRequestsException) {
-                Log.w(TAG, "Cloud signIn rate limit: ${e.message}")
+                Log.w(TAG, "Cloud signIn rate limit")
                 AuthResult.Error(FirebaseErrorMapper.mapAuthErrorCode("ERROR_TOO_MANY_REQUESTS", isRegistration = false))
             } catch (e: Exception) {
                 val code = (e as? FirebaseAuthException)?.errorCode
-                Log.w(TAG, "Cloud signIn failed: type=${e.javaClass.simpleName} code=$code msg=${e.message}")
+                if (code == "ERROR_WRONG_PASSWORD" || code == "ERROR_INVALID_CREDENTIAL" || code == "ERROR_USER_NOT_FOUND") {
+                    recordFailedLoginAttempt()
+                }
+                Log.w(TAG, "Cloud signIn failed: type=${e.javaClass.simpleName} code=$code")
                 AuthResult.Error(
                     FirebaseErrorMapper.mapAuthErrorCode(
                         errorCode = code,
@@ -326,7 +391,15 @@ class AuthRepository(
             return@withContext AuthResult.Error("Bu hesap doğrulama koduyla açılmış. Doğrulama kodu sekmesinden giriş yapabilirsiniz.")
         }
         if (!AuthValidator.verifyPassword(email, password, existing.passwordHash)) {
+            recordFailedLoginAttempt()
             return@withContext AuthResult.Error("Şifre hatalı. Tekrar deneyin.")
+        }
+        resetLoginLockoutState()
+        // Eski tek turlu v1 karması varsa giriş anında otomatik PBKDF2-v2'ye (65.536 iterasyon) yükselt
+        if (!existing.passwordHash.startsWith("pbkdf2_v2\$")) {
+            runCatching {
+                userAccountDao.upsert(existing.copy(passwordHash = AuthValidator.hashPassword(email, password)))
+            }
         }
         saveActiveUid(existing.uid)
         val profile = existing.toDomain(isCloudBacked = false)
@@ -410,9 +483,35 @@ class AuthRepository(
                 )
             }
             val credential = EmailAuthProvider.getCredential(email, currentPassword)
+            val oldPwCommitment = AuthValidator.passwordUniquenessCommitment(currentPassword)
+            val newPwCommitment = AuthValidator.passwordUniquenessCommitment(newPassword)
+            if (isPasswordClaimedByAnotherLocalAccount(newPassword, newPwCommitment, excludeUid = fbUser.uid, localAccounts = userAccountDao.getAll())) {
+                return@withContext AuthResult.Error(
+                    "Bu yeni şifre başka bir kullanıcı tarafından kullanılıyor. Lütfen tamamen benzersiz bir şifre seçin."
+                )
+            }
             withTimeout(AUTH_TIMEOUT_MS) {
                 fbUser.reauthenticate(credential).await()
+            }
+            val newClaimOutcome = claimUniqueCloudSlot(COLLECTION_PASSWORD_CLAIMS, newPwCommitment, fbUser.uid)
+            if (newClaimOutcome == ClaimOutcome.ALREADY_TAKEN_BY_OTHER) {
+                return@withContext AuthResult.Error(
+                    "Bu şifre sistemde başka bir kullanıcı tarafından kullanılıyor. Lütfen farklı bir şifre belirleyin."
+                )
+            }
+            withTimeout(AUTH_TIMEOUT_MS) {
                 fbUser.updatePassword(newPassword).await()
+            }
+            saveLocalPasswordCommitment(fbUser.uid, newPwCommitment)
+            // Eski şifre taahhüdünü serbest bırak
+            scope.launch {
+                runCatching {
+                    FirebaseFirestore.getInstance()
+                        .collection(COLLECTION_PASSWORD_CLAIMS)
+                        .document(oldPwCommitment)
+                        .delete()
+                        .await()
+                }
             }
             val current = _currentUser.value?.copy(isEmailVerified = true)
             if (current != null) _currentUser.value = current
@@ -445,8 +544,21 @@ class AuthRepository(
     }
 
     suspend fun requestEmailOtp(emailRaw: String): OtpRequestResult = withContext(Dispatchers.IO) {
+        if (!AppIntegrityGuard.isAuthenticInstall(appContext)) {
+            return@withContext OtpRequestResult.Error("Güvenlik doğrulaması başarısız.")
+        }
+        // Red-Team Sertleştirmesi: Bulut kimlik doğrulaması aktifken veya yayın (Release) paketinde
+        // istemci tarafı önizleme OTP oturumu tamamen kapalıdır (kimlik/admin taklidi engeli).
+        if (isCloudAuthAvailable || !BuildConfig.DEBUG) {
+            return@withContext OtpRequestResult.Error(
+                "Bulut güvenliği aktif: Lütfen E-posta ve Şifre ile giriş yapın veya 'Şifremi Unuttum' bağlantısını kullanın."
+            )
+        }
         AuthValidator.validateEmail(emailRaw)?.let { return@withContext OtpRequestResult.Error(it) }
         val email = AuthValidator.normalizeEmail(emailRaw)
+        if (ModerationPolicy.isAdminEmail(email)) {
+            return@withContext OtpRequestResult.Error("Bu hesap yalnızca doğrulanmış bulut oturumu ile açılabilir.")
+        }
         val code = AuthValidator.generateSixDigitCode()
         pendingOtp = PendingOtp(
             email = email,
@@ -454,18 +566,11 @@ class AuthRepository(
             expiresAtMs = System.currentTimeMillis() + OTP_TTL_MS
         )
 
-        if (isCloudAuthAvailable) {
-            val currentFb = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
-            if (currentFb != null && currentFb.email.equals(email, ignoreCase = true)) {
-                runCatching { currentFb.sendEmailVerification().await() }
-            }
-        }
-
         OtpRequestResult.Sent(
             email = email,
             expiresInSeconds = (OTP_TTL_MS / 1000).toInt(),
             localPreviewCode = code,
-            message = "6 haneli doğrulama kodu oluşturuldu (yerel test modunda kod aşağıda gösterilir; SMTP/Cloud Function bağlanınca doğrudan e-postaya iletilir)."
+            message = "Çevrimdışı geliştirici test kodu üretildi."
         )
     }
 
@@ -474,8 +579,21 @@ class AuthRepository(
         codeInput: String,
         displayNameIfNew: String = ""
     ): AuthResult = withContext(Dispatchers.IO) {
+        if (!AppIntegrityGuard.isAuthenticInstall(appContext)) {
+            return@withContext AuthResult.Error("Güvenlik doğrulaması başarısız.")
+        }
+        if (isCloudAuthAvailable || !BuildConfig.DEBUG) {
+            pendingOtp = null
+            return@withContext AuthResult.Error(
+                "Bulut güvenliği aktif: Lütfen E-posta ve Şifre ile giriş yapın."
+            )
+        }
         AuthValidator.validateEmail(emailRaw)?.let { return@withContext AuthResult.Error(it) }
         val email = AuthValidator.normalizeEmail(emailRaw)
+        if (ModerationPolicy.isAdminEmail(email)) {
+            pendingOtp = null
+            return@withContext AuthResult.Error("Bu hesap yerel kodla açılamaz.")
+        }
         val trimmedCode = codeInput.trim()
         val current = pendingOtp
             ?: return@withContext AuthResult.Error("Önce e-posta adresiniz için doğrulama kodu isteyin.")
@@ -526,19 +644,52 @@ class AuthRepository(
         bioRaw: String,
         avatarColorIndex: Int
     ): AuthResult = withContext(Dispatchers.IO) {
+        if (!AppIntegrityGuard.isAuthenticInstall(appContext)) {
+            return@withContext AuthResult.Error("Güvenlik doğrulaması başarısız.")
+        }
         val current = _currentUser.value
             ?: return@withContext AuthResult.Error("Profili düzenlemek için giriş yapmalısınız.")
         AuthValidator.validateDisplayName(displayNameRaw)?.let { return@withContext AuthResult.Error(it) }
 
         val existing = userAccountDao.findByUid(current.uid)
+        val newUsername = usernameRaw.trim().removePrefix("@").ifBlank {
+            AuthValidator.deriveUsername(displayNameRaw, current.email)
+        }
+        val oldHandle = current.username.trim().lowercase().removePrefix("@")
+        val newHandle = newUsername.trim().lowercase().removePrefix("@")
+        if (current.isCloudBacked && isCloudAuthAvailable && newHandle.isNotBlank() && newHandle != oldHandle) {
+            val db = FirebaseFirestore.getInstance()
+            val handleDoc = runCatching {
+                withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                    db.collection(COLLECTION_USERNAMES).document(newHandle).get().await()
+                }
+            }.getOrNull()
+            if (handleDoc != null && handleDoc.exists() && handleDoc.getString("uid") != current.uid) {
+                return@withContext AuthResult.Error(
+                    "@$newHandle kullanıcı adı başka bir kullanıcıya ait. Lütfen farklı bir kullanıcı adı seçin."
+                )
+            }
+            runCatching {
+                withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                    db.collection(COLLECTION_USERNAMES).document(newHandle).set(
+                        mapOf("uid" to current.uid, "createdAt" to System.currentTimeMillis())
+                    ).await()
+                }
+            }
+            if (oldHandle.isNotBlank()) {
+                runCatching {
+                    withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                        db.collection(COLLECTION_USERNAMES).document(oldHandle).delete().await()
+                    }
+                }
+            }
+        }
         val updated = UserAccountEntity(
             uid = current.uid,
             email = current.email,
             passwordHash = existing?.passwordHash.orEmpty(),
             displayName = displayNameRaw.trim(),
-            username = usernameRaw.trim().removePrefix("@").ifBlank {
-                AuthValidator.deriveUsername(displayNameRaw, current.email)
-            },
+            username = newUsername,
             university = universityRaw.trim().take(60),
             bio = bioRaw.trim().take(160),
             avatarColorIndex = avatarColorIndex.coerceIn(0, AVATAR_COLOR_COUNT - 1),
@@ -569,19 +720,41 @@ class AuthRepository(
     }
 
     suspend fun deleteCurrentAccount(): AuthResult = withContext(Dispatchers.IO) {
+        if (!AppIntegrityGuard.isAuthenticInstall(appContext)) {
+            return@withContext AuthResult.Error("Güvenlik doğrulaması başarısız.")
+        }
         val current = _currentUser.value
             ?: return@withContext AuthResult.Error("Silinecek aktif bir hesap bulunamadı.")
 
         if (current.isCloudBacked && isCloudAuthAvailable) {
             try {
                 val fbUser = FirebaseAuth.getInstance().currentUser
+                val db = FirebaseFirestore.getInstance()
+                val emailHash = AuthValidator.canonicalEmailClaimHash(current.email)
+                val normalizedHandle = current.username.trim().lowercase().removePrefix("@")
+                val storedPwClaim = getLocalPasswordCommitment(current.uid)
                 runCatching {
                     withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
-                        FirebaseFirestore.getInstance()
-                            .collection("users")
-                            .document(current.uid)
-                            .delete()
-                            .await()
+                        db.collection("users").document(current.uid).delete().await()
+                    }
+                }
+                runCatching {
+                    withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                        db.collection(COLLECTION_EMAIL_CLAIMS).document(emailHash).delete().await()
+                    }
+                }
+                if (normalizedHandle.isNotBlank()) {
+                    runCatching {
+                        withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                            db.collection(COLLECTION_USERNAMES).document(normalizedHandle).delete().await()
+                        }
+                    }
+                }
+                if (!storedPwClaim.isNullOrBlank()) {
+                    runCatching {
+                        withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                            db.collection(COLLECTION_PASSWORD_CLAIMS).document(storedPwClaim).delete().await()
+                        }
                     }
                 }
                 if (fbUser != null && !fbUser.isAnonymous) {
@@ -597,7 +770,7 @@ class AuthRepository(
                 )
             } catch (e: Exception) {
                 val code = (e as? FirebaseAuthException)?.errorCode
-                Log.w(TAG, "deleteCurrentAccount failed: code=$code msg=${e.message}")
+                Log.w(TAG, "deleteCurrentAccount failed: code=$code")
                 return@withContext AuthResult.Error(
                     FirebaseErrorMapper.mapAuthErrorCode(code, isRegistration = false, rawMessage = e.message)
                 )
@@ -605,6 +778,7 @@ class AuthRepository(
         }
 
         userAccountDao.deleteByUid(current.uid)
+        removeLocalPasswordCommitment(current.uid)
         prefs.edit().remove(KEY_ACTIVE_UID).remove(KEY_ACTIVE_UID_HMAC).apply()
         pendingOtp = null
         _currentUser.value = null
@@ -699,9 +873,177 @@ class AuthRepository(
         return uid
     }
 
+    private enum class ClaimOutcome {
+        CLAIMED,
+        ALREADY_TAKEN_BY_OTHER,
+        RULES_NOT_DEPLOYED
+    }
+
+    /**
+     * Sunucu tarafı tekil kilit (`email_claims` / `password_claims`):
+     * - Belge yoksa oluşturur (`CLAIMED`).
+     * - Başka bir kullanıcıya ait belge varsa Firestore `allow update: if false` ile reddeder (`ALREADY_TAKEN_BY_OTHER`).
+     * - Eğer yeni kurallar canlı projede henüz deploy edilmemişse rastgele belge probu da PERMISSION_DENIED döner (`RULES_NOT_DEPLOYED`).
+     */
+    private suspend fun claimUniqueCloudSlot(
+        collection: String,
+        claimHash: String,
+        uid: String
+    ): ClaimOutcome {
+        val db = FirebaseFirestore.getInstance()
+        return try {
+            withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                db.collection(collection)
+                    .document(claimHash)
+                    .set(mapOf("uid" to uid, "createdAt" to System.currentTimeMillis()))
+                    .await()
+            }
+            ClaimOutcome.CLAIMED
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                // Kendi kaydımız mı kontrol et (ör. önceki oturumda zaten rezerve edilmiş olabilir)
+                val ownDoc = runCatching {
+                    withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                        db.collection(collection).document(claimHash).get().await()
+                    }
+                }.getOrNull()
+                if (ownDoc != null && ownDoc.exists() && ownDoc.getString("uid") == uid) {
+                    return ClaimOutcome.CLAIMED
+                }
+                // Koleksiyon kuralı canlıda aktif mi? (Var olmayan rastgele hash get -> kural aktifse exists=false döner)
+                val randomProbeHash = (UUID.randomUUID().toString() + UUID.randomUUID().toString())
+                    .replace("-", "")
+                    .lowercase()
+                    .padEnd(64, '0')
+                    .take(64)
+                val ruleActive = runCatching {
+                    withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                        db.collection(collection).document(randomProbeHash).get().await()
+                    }
+                    true
+                }.getOrDefault(false)
+                if (ruleActive) ClaimOutcome.ALREADY_TAKEN_BY_OTHER else ClaimOutcome.RULES_NOT_DEPLOYED
+            } else {
+                ClaimOutcome.RULES_NOT_DEPLOYED
+            }
+        } catch (_: Exception) {
+            ClaimOutcome.RULES_NOT_DEPLOYED
+        }
+    }
+
+    private suspend fun rollbackNewCloudUser(
+        fbUser: com.google.firebase.auth.FirebaseUser,
+        emailClaimHash: String?,
+        passwordClaimHash: String?
+    ) {
+        val db = FirebaseFirestore.getInstance()
+        if (!emailClaimHash.isNullOrBlank()) {
+            runCatching {
+                withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                    db.collection(COLLECTION_EMAIL_CLAIMS).document(emailClaimHash).delete().await()
+                }
+            }
+        }
+        if (!passwordClaimHash.isNullOrBlank()) {
+            runCatching {
+                withTimeout(CLOUD_PROFILE_TIMEOUT_MS) {
+                    db.collection(COLLECTION_PASSWORD_CLAIMS).document(passwordClaimHash).delete().await()
+                }
+            }
+        }
+        runCatching { withTimeout(AUTH_TIMEOUT_MS) { fbUser.delete().await() } }
+        runCatching { FirebaseAuth.getInstance().signOut() }
+    }
+
+    private fun saveLocalPasswordCommitment(uid: String, commitment: String) {
+        prefs.edit().putString(KEY_PW_CLAIM_PREFIX + uid, commitment).apply()
+    }
+
+    private fun getLocalPasswordCommitment(uid: String): String? =
+        prefs.getString(KEY_PW_CLAIM_PREFIX + uid, null)?.takeIf { it.isNotBlank() }
+
+    private fun removeLocalPasswordCommitment(uid: String) {
+        prefs.edit().remove(KEY_PW_CLAIM_PREFIX + uid).apply()
+    }
+
+    private fun isPasswordClaimedByAnotherLocalAccount(
+        password: String,
+        commitment: String,
+        excludeUid: String?,
+        localAccounts: List<UserAccountEntity>
+    ): Boolean {
+        // 1. Yerel Room hesaplarındaki şifre karmalarıyla karşılaştır
+        for (acc in localAccounts) {
+            if (excludeUid != null && acc.uid == excludeUid) continue
+            if (acc.passwordHash.isNotBlank() && AuthValidator.verifyPassword(acc.email, password, acc.passwordHash)) {
+                return true
+            }
+        }
+        // 2. Aynı cihazda bulut veya yerel oturum açmış diğer UID taahhütleriyle karşılaştır
+        for ((k, v) in prefs.all) {
+            if (!k.startsWith(KEY_PW_CLAIM_PREFIX)) continue
+            val ownerUid = k.removePrefix(KEY_PW_CLAIM_PREFIX)
+            if (excludeUid != null && ownerUid == excludeUid) continue
+            if (v is String && v == commitment) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun loadPersistedLockoutState() {
+        val raw = prefs.getString(KEY_LOCKOUT_STATE, null)?.takeIf { it.isNotBlank() } ?: return
+        val storedHmac = prefs.getString(KEY_LOCKOUT_HMAC, null)
+        val certs = AppIntegrityGuard.getRuntimeVaultCerts(appContext)
+        if (!RuntimeSecretVault.verifyPreferenceHmac(raw, storedHmac, appContext.packageName, certs)) {
+            // Kurcalama tespit edilirse koruyucu bekleme süresi uygula
+            consecutiveFailedLogins = 0
+            loginLockedUntilMs = System.currentTimeMillis() + LOGIN_COOLDOWN_MS
+            persistLockoutState()
+            return
+        }
+        val parts = raw.split("|")
+        if (parts.size == 2) {
+            consecutiveFailedLogins = parts[0].toIntOrNull()?.coerceAtLeast(0) ?: 0
+            loginLockedUntilMs = parts[1].toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+        }
+    }
+
+    private fun persistLockoutState() {
+        val payload = "$consecutiveFailedLogins|$loginLockedUntilMs"
+        val certs = AppIntegrityGuard.getRuntimeVaultCerts(appContext)
+        val hmac = RuntimeSecretVault.computePreferenceHmac(payload, appContext.packageName, certs)
+        prefs.edit()
+            .putString(KEY_LOCKOUT_STATE, payload)
+            .putString(KEY_LOCKOUT_HMAC, hmac)
+            .apply()
+    }
+
+    private fun resetLoginLockoutState() {
+        consecutiveFailedLogins = 0
+        loginLockedUntilMs = 0L
+        prefs.edit().remove(KEY_LOCKOUT_STATE).remove(KEY_LOCKOUT_HMAC).apply()
+    }
+
+    private fun recordFailedLoginAttempt() {
+        consecutiveFailedLogins += 1
+        if (consecutiveFailedLogins >= MAX_LOGIN_FAILS_BEFORE_COOLDOWN) {
+            loginLockedUntilMs = System.currentTimeMillis() + LOGIN_COOLDOWN_MS
+            consecutiveFailedLogins = 0
+        }
+        persistLockoutState()
+    }
+
     companion object {
         private const val TAG = "AuthRepo"
+        private const val MAX_LOGIN_FAILS_BEFORE_COOLDOWN = 5
+        private const val LOGIN_COOLDOWN_MS = 30_000L
+        private const val KEY_LOCKOUT_STATE = "login_lockout_state"
+        private const val KEY_LOCKOUT_HMAC = "login_lockout_hmac"
         private const val COLLECTION_USERNAMES = "usernames"
+        private const val COLLECTION_EMAIL_CLAIMS = "email_claims"
+        private const val COLLECTION_PASSWORD_CLAIMS = "password_claims"
+        private const val KEY_PW_CLAIM_PREFIX = "pw_claim_"
         private const val PREFS_NAME = "bugunde_doyduk_auth"
         private const val KEY_ACTIVE_UID_HMAC = "active_uid_hmac"
         private const val KEY_ACTIVE_UID = "active_uid"

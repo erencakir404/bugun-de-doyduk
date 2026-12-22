@@ -41,8 +41,8 @@ android {
         applicationId = "com.erencakir.bugundedoyduk"
         minSdk = 26
         targetSdk = 37
-        versionCode = 19
-        versionName = "0.17.2"
+        versionCode = 21
+        versionName = "0.18.0"
 
         buildConfigField("String", "DEFAULT_AI33_BASE_URL", escapeBuildConfig("https://api.ai33.pro"))
         buildConfigField("String", "DEFAULT_AI33_KEY_VAULT", escapeBuildConfig(""))
@@ -90,6 +90,30 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // Tersine mühendislik & SBOM sızıntı koruması: bağımlılık ağacını ve VCS/Kotlin meta verilerini APK'ya gömme
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "DebugProbesKt.bin",
+                "kotlin/**",
+                "**/*.kotlin_builtins",
+                "**/*.kotlin_module",
+                "META-INF/*.version",
+                "META-INF/com/android/build/gradle/**",
+                "META-INF/version-control-info.textproto"
+            )
+        }
+    }
+}
+
+tasks.matching { it.name.contains("VersionControlInfo") }.configureEach {
+    enabled = false
 }
 
 dependencies {

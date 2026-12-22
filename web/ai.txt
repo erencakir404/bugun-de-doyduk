@@ -1,7 +1,10 @@
 # TDM & AI Cloning Opt-Out Policy — Bugün de Doyduk (Pala Stüdyo)
-# Law No. 5846 (FSEK) / Law No. 6769 (SMK) / EU DSM Directive Art. 4 Reservation
+# Law No. 5846 (FSEK) / Law No. 6769 (SMK) / EU DSM Directive Art. 4 / W3C TDM Reservation Protocol
 User-Agent: *
 Disallow: /
 AI-Training: Disallow
+AI-Scraping: Disallow
 AI-Cloning: Disallow
+Multimodal-Vision-Extraction: Disallow
 TDM-Reservation: 1
+TDM-Policy: https://bugun-de-doyduk.web.app/terms.html

@@ -25,7 +25,11 @@ class NetworkSecurityPolicyUnitTest {
         assertTrue(NetworkSecurityPolicy.isSuspiciousMitmProxy("127.0.0.1", 8080))
         assertTrue(NetworkSecurityPolicy.isSuspiciousMitmProxy("localhost", 8888))
         assertTrue(NetworkSecurityPolicy.isSuspiciousMitmProxy("192.168.1.42", 8080))
+        assertTrue(NetworkSecurityPolicy.isSuspiciousMitmProxy("192.168.1.42", 8443))
+        assertTrue(NetworkSecurityPolicy.isSuspiciousMitmProxy("172.16.0.5", 1080))
         assertFalse(NetworkSecurityPolicy.isSuspiciousMitmProxy("proxy.isp.net.tr", 3128))
+        assertTrue(AuthValidator.validateComment("\u200B\u200C  \uFEFF") != null)
+        assertEquals(null, AuthValidator.validateComment("Çok lezzetli oldu!"))
     }
 
     @Test
@@ -66,5 +70,24 @@ class NetworkSecurityPolicyUnitTest {
         } catch (_: SecurityException) {
             // Expected
         }
+    }
+
+    @Test
+    fun `canonical email normalization and password commitment prevent duplicate accounts and shared passwords`() {
+        assertEquals("erencakir@gmail.com", AuthValidator.canonicalEmailKey("Eren.Cakir+test@googlemail.com"))
+        assertEquals(
+            AuthValidator.canonicalEmailClaimHash("eren.cakir@gmail.com"),
+            AuthValidator.canonicalEmailClaimHash("ERENCAKIR+2@gmail.com")
+        )
+        assertTrue(
+            AuthValidator.canonicalEmailClaimHash("eren@gmail.com") !=
+                AuthValidator.canonicalEmailClaimHash("ahmet@gmail.com")
+        )
+        val c1 = AuthValidator.passwordUniquenessCommitment("Sifre!2026")
+        val c2 = AuthValidator.passwordUniquenessCommitment("Sifre!2026")
+        val c3 = AuthValidator.passwordUniquenessCommitment("BaskaSifre!2026")
+        assertEquals(64, c1.length)
+        assertEquals(c1, c2)
+        assertTrue(c1 != c3)
     }
 }

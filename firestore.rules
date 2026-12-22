@@ -48,14 +48,15 @@ service cloud.firestore {
         && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
         && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
         && data.description is string && data.description.size() <= 400
-        && data.ingredients is list && data.ingredients.size() >= 1 && data.ingredients.size() <= 40
+        && data.ingredients is list && data.ingredients.size() >= 1 && data.ingredients.size() <= 35
         && data.steps is list && data.steps.size() >= 1 && data.steps.size() <= 20
-        && data.equipment is string && data.equipment.size() <= 40
-        && data.category is string && data.category.size() <= 30
+        && data.equipment in ['PISIRMESIZ', 'KETTLE', 'MIKRODALGA_ORTAK_MUTFAK', 'OCAK_TAVA']
+        && data.category in ['YEMEK', 'KAHVALTI', 'KEK_TATLI', 'ATISTIRMALIK']
         && data.portions is int && data.portions >= 1 && data.portions <= 24
         && data.prepMinutes is int && data.prepMinutes >= 1 && data.prepMinutes <= 240
         && data.proteinGrams is int && data.proteinGrams >= 0 && data.proteinGrams <= 500
         && data.kcal is int && data.kcal >= 0 && data.kcal <= 10000
+        && (!('isSporcu' in data) || data.isSporcu is bool)
         && (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 120000))
         && isValidTimestamp(data.createdAt);
     }
@@ -97,7 +98,7 @@ service cloud.firestore {
         && data.reason in [
           'CLONED_PACKAGE', 'CLONED_BRAND', 'VIRTUAL_CONTAINER_DETECTED', 'APK_PATH_TAMPERED',
           'DEBUGGABLE_MANIFEST', 'DEBUGGER_ATTACHED', 'PTRACE_DETECTED', 'HOOK_DETECTED',
-          'FRIDA_THREAD_DETECTED', 'ROOT_DETECTED', 'UNAUTHORIZED_SIGNER'
+          'PMS_SIGNATURE_SPOOF', 'FRIDA_THREAD_DETECTED', 'ROOT_DETECTED', 'UNAUTHORIZED_SIGNER'
         ]
         && data.reportedPackage is string && data.reportedPackage.size() >= 1 && data.reportedPackage.size() <= 80
         && data.certPrefix is string && data.certPrefix.size() >= 1 && data.certPrefix.size() <= 24
@@ -108,14 +109,49 @@ service cloud.firestore {
 
     // 1 defaya mahsus ban özür & itiraz başvurusu (yalnızca gerçekten banlı e-posta 1 kez başvurabilir; yalnızca admin onaylar/reddeder)
     match /ban_appeals/{emailKey} {
-      allow create: if exists(/databases/$(database)/documents/banned_emails/$(emailKey))
+      allow create: if emailKey.size() >= 5 && emailKey.size() <= 120
+        && emailKey.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && exists(/databases/$(database)/documents/banned_emails/$(emailKey))
         && !exists(/databases/$(database)/documents/ban_appeals/$(emailKey))
         && request.resource.data.keys().hasOnly(['email', 'apologyMessage', 'status', 'createdAt'])
         && request.resource.data.email is string && request.resource.data.email.lower() == emailKey
         && request.resource.data.apologyMessage is string && request.resource.data.apologyMessage.size() >= 20 && request.resource.data.apologyMessage.size() <= 600
+        && request.resource.data.apologyMessage.matches('.*\\S.*')
         && request.resource.data.status == 'PENDING'
         && isValidTimestamp(request.resource.data.createdAt);
       allow read, update, delete: if isAdmin();
+    }
+
+    // Benzersiz e-posta rezervasyonu (kanonik SHA-256 hash; düz metin e-posta içermez, dışarıya sorgu kapalı)
+    match /email_claims/{claimHash} {
+      allow list: if false;
+      allow get: if request.auth != null
+        && (resource == null || resource.data.uid == request.auth.uid);
+      allow create: if request.auth != null
+        && isNotBanned()
+        && claimHash.matches('^[a-f0-9]{64}$')
+        && !exists(/databases/$(database)/documents/email_claims/$(claimHash))
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && isValidTimestamp(request.resource.data.createdAt);
+      allow update: if false;
+      allow delete: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
+    }
+
+    // Benzersiz şifre taahhüdü (PBKDF2-65536 hex; düz metin şifre içermez, başka kullanıcı tarafından okunamaz/güncellenemez)
+    match /password_claims/{claimHash} {
+      allow list: if false;
+      allow get: if request.auth != null
+        && (resource == null || resource.data.uid == request.auth.uid);
+      allow create: if request.auth != null
+        && isNotBanned()
+        && claimHash.matches('^[a-f0-9]{64}$')
+        && !exists(/databases/$(database)/documents/password_claims/$(claimHash))
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && isValidTimestamp(request.resource.data.createdAt);
+      allow update: if false;
+      allow delete: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
     }
 
     // Benzersiz kullanıcı adı rezervasyonu (e-posta içermez; tekil sorgu açık, toplu listeleme kapalı, sıkı regex)
@@ -147,9 +183,10 @@ service cloud.firestore {
       allow delete: if (request.auth != null && request.auth.uid == uid) || isAdmin();
     }
 
-    // Topluluk tarifleri: herkes okuyabilir; engelli hesap paylaşamaz; güncellemede createdAt sabit kalır
+    // Topluluk tarifleri: tekil okuma açık, toplu listeleme sorgu başına en fazla 60 belgeyle sınırlı (toplu veri kazıma / AI scraping engeli)
     match /recipes/{recipeId} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if request.query.limit != null && request.query.limit <= 60;
       allow create: if isNotBanned()
         && isValidRecipeDoc(request.resource.data, request.auth.uid);
       allow update: if isNotBanned()
@@ -160,9 +197,10 @@ service cloud.firestore {
         || isAdmin();
     }
 
-    // Tarif yorumları: herkes okuyabilir; engelli hesap yazamaz; sahibi veya admin silebilir
+    // Tarif yorumları: tekil okuma açık, toplu listeleme sorgu başına en fazla 60 belgeyle sınırlı
     match /recipe_comments/{commentId} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if request.query.limit != null && request.query.limit <= 60;
       allow create: if isNotBanned()
         && isValidCommentDoc(request.resource.data, request.auth.uid);
       allow update: if false;
@@ -177,9 +215,10 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
-    // Kalıcı engellenen e-posta listesi: yalnızca geçerli uzunlukta tekil kontrol (get) açık, liste ve yazma yalnızca admin
+    // Kalıcı engellenen e-posta listesi: yalnızca geçerli e-posta biçiminde tekil kontrol (get) açık, liste ve yazma yalnızca admin
     match /banned_emails/{emailKey} {
-      allow get: if emailKey.size() >= 5 && emailKey.size() <= 120;
+      allow get: if emailKey.size() >= 5 && emailKey.size() <= 120
+        && emailKey.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
       allow list, create, update, delete: if isAdmin();
     }
 
@@ -202,11 +241,15 @@ service cloud.firestore {
       allow update: if false;
     }
 
-    // Uygulama geneli canlı güvenlik ayarları (ör. herkes için ekran görüntüsü/video izni)
+    // Uygulama geneli canlı güvenlik ayarları (yalnızca security belgesi, sıkı şema doğrulamasıyla)
     // Herkes okuyabilir; yalnızca geliştirici admin değiştirebilir
-    match /app_config/{docId} {
+    match /app_config/security {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['allowPublicScreenshots', 'updatedAt'])
+        && request.resource.data.allowPublicScreenshots is bool
+        && isValidTimestamp(request.resource.data.updatedAt);
+      allow delete: if false;
     }
 
     // Tanımlanmamış tüm diğer koleksiyonlara erişim tamamen kapalı

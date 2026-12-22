@@ -18,6 +18,12 @@ object NetworkSecurityPolicy {
     const val MAX_FEED_BYTES = 512 * 1024 // 512 KB JSON DoS koruma sınırı
     const val MAX_AUDIO_BYTES = 15 * 1024 * 1024 // 15 MB ses akışı DoS koruma sınırı
 
+    // BDDV3 kriptografik kasa anahtar türetimi için bölünmüş parça C (Split-Key Shard C)
+    internal val VAULT_SHARD_C = intArrayOf(
+        0xB7, 0x29, 0x5E, 0x81, 0x0D, 0xC4, 0x6F, 0x93,
+        0x3A, 0xE2, 0x74, 0x18, 0xA5, 0x4E, 0xD9, 0x61
+    )
+
     val ALLOWED_PRICE_HOSTS = setOf(
         "bugun-de-doyduk.web.app"
     )
@@ -35,7 +41,18 @@ object NetworkSecurityPolicy {
         "10.0.2.2"
     )
 
-    private val SUSPICIOUS_MITM_PORTS = setOf(8080, 8081, 8082, 8888, 8889, 9090)
+    private val SUSPICIOUS_MITM_PORTS = setOf(8080, 8081, 8082, 8443, 8888, 8889, 9090, 9999)
+
+    private fun isPrivateOrLinkLocalHost(host: String): Boolean {
+        if (host.startsWith("127.") || host.startsWith("10.") || host.startsWith("192.168.") || host.startsWith("169.254.")) {
+            return true
+        }
+        if (host.startsWith("172.")) {
+            val secondOctet = host.removePrefix("172.").substringBefore('.').toIntOrNull()
+            if (secondOctet != null && secondOctet in 16..31) return true
+        }
+        return false
+    }
 
     fun isAllowedFeedUrl(url: String): Boolean {
         val trimmed = url.trim()
@@ -61,14 +78,10 @@ object NetworkSecurityPolicy {
     }
 
     fun isSuspiciousMitmProxy(proxyHost: String?, proxyPort: Int?): Boolean {
-        val host = proxyHost?.trim()?.lowercase().orEmpty()
+        val host = proxyHost?.trim()?.lowercase()?.removePrefix("[")?.removeSuffix("]").orEmpty()
         if (host.isEmpty()) return false
-        if (host in SUSPICIOUS_MITM_HOSTS) return true
-        if (proxyPort != null && proxyPort in SUSPICIOUS_MITM_PORTS) {
-            if (host.startsWith("192.168.") || host.startsWith("10.") || host.startsWith("172.")) {
-                return true
-            }
-        }
+        if (host in SUSPICIOUS_MITM_HOSTS || isPrivateOrLinkLocalHost(host)) return true
+        if (proxyPort != null && proxyPort in SUSPICIOUS_MITM_PORTS) return true
         return false
     }
 

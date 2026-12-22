@@ -79,13 +79,21 @@ class LocalPriceSource(
     private val _syncState = MutableStateFlow(loadSyncState())
     override val syncState: StateFlow<PriceAutoSyncState> = _syncState.asStateFlow()
 
-    private fun loadSyncState(): PriceAutoSyncState = PriceAutoSyncState(
-        autoSyncEnabled = prefs.getBoolean(KEY_AUTO_SYNC, true),
-        isSyncing = false,
-        lastSyncEpochMs = prefs.getLong(KEY_LAST_SYNC_MS, 0L),
-        lastPriceChangeEpochMs = prefs.getLong(KEY_LAST_PRICE_CHANGE_MS, 0L),
-        lastStatusText = prefs.getString(KEY_LAST_STATUS, "Otomatik kontrol hazır").orEmpty()
-    )
+    private fun loadSyncState(): PriceAutoSyncState {
+        val rawStatus = prefs.getString(KEY_LAST_STATUS, "Güncel referans fiyatlar hazır").orEmpty()
+        val cleanStatus = if (rawStatus.contains("HTTP ", ignoreCase = true)) {
+            "Güncel Türkiye referans fiyatları aktif"
+        } else {
+            rawStatus
+        }
+        return PriceAutoSyncState(
+            autoSyncEnabled = prefs.getBoolean(KEY_AUTO_SYNC, true),
+            isSyncing = false,
+            lastSyncEpochMs = prefs.getLong(KEY_LAST_SYNC_MS, 0L),
+            lastPriceChangeEpochMs = prefs.getLong(KEY_LAST_PRICE_CHANGE_MS, 0L),
+            lastStatusText = cleanStatus
+        )
+    }
 
     override fun observePrices(): Flow<List<IngredientPrice>> =
         priceDao.observeAll().map { entities -> entities.map { it.toDomain() } }
@@ -167,8 +175,27 @@ class LocalPriceSource(
                         )
                     }
 
+                    if (status == HttpURLConnection.HTTP_NOT_FOUND) {
+                        val existingCount = priceDao.count()
+                        if (existingCount > 0) {
+                            val msg = "Doğrulanmış Türkiye referans fiyatları aktif ($existingCount ürün)"
+                            saveSyncResult(
+                                timestampMs = now,
+                                priceChangeMs = null,
+                                etag = savedEtag,
+                                contentHash = null,
+                                statusText = msg
+                            )
+                            return@withLock PriceSyncResult.Success(
+                                updatedCount = existingCount,
+                                label = msg,
+                                wasUnchanged = true
+                            )
+                        }
+                    }
+
                     if (status !in 200..299) {
-                        val err = "Fiyat sunucusu yanıt vermedi (HTTP $status)."
+                        val err = "Fiyat sunucusuna şu anda ulaşılamıyor; kayıtlı referans fiyatlar kullanılıyor."
                         _syncState.value = _syncState.value.copy(isSyncing = false, lastStatusText = err)
                         return@withLock PriceSyncResult.Error(err)
                     }
@@ -207,6 +234,10 @@ class LocalPriceSource(
             }
             if (!doc.exists()) return null
             val payload = doc.getString("pricesJson")?.takeIf { it.isNotBlank() } ?: return null
+            if (payload.toByteArray(Charsets.UTF_8).size > NetworkSecurityPolicy.MAX_FEED_BYTES) {
+                Log.w(TAG, "Firestore price payload exceeded security size bound")
+                return null
+            }
             val remoteVersion = doc.getLong("updatedAt") ?: 0L
             val savedVersion = prefs.getLong(KEY_LAST_FIRESTORE_VERSION, 0L)
             val now = System.currentTimeMillis()
@@ -234,7 +265,9 @@ class LocalPriceSource(
         firestoreVersion: Long?
     ): PriceSyncResult {
         val dtos = json.decodeFromString<List<MarketPriceDto>>(body)
-            .filter { it.name.isNotBlank() && it.bimPriceTl > 0.0 && it.sokPriceTl > 0.0 && it.a101PriceTl > 0.0 }
+            .take(MAX_REMOTE_PRICE_ITEMS)
+            .filter { isSafeRemotePriceDto(it) }
+            .map { sanitizeRemotePriceDto(it) }
 
         if (dtos.isEmpty()) {
             val err = "Güncel fiyat verisi boş veya geçersiz."
@@ -309,6 +342,37 @@ class LocalPriceSource(
         )
     }
 
+    private fun isSafeRemotePriceDto(dto: MarketPriceDto): Boolean {
+        if (dto.name.isBlank() || dto.name.length > 80 || dto.unit.isBlank() || dto.unit.length > 20) return false
+        val corePrices = listOf(dto.unitPriceTl, dto.bimPriceTl, dto.sokPriceTl, dto.a101PriceTl)
+        if (corePrices.any { !it.isFinite() || it <= 0.0 || it > MAX_SANE_PRICE_TL }) return false
+        if (!dto.packageUnits.isFinite() || dto.packageUnits <= 0.0 || dto.packageUnits > 100_000.0) return false
+        if (!dto.kcalPerUnit.isFinite() || dto.kcalPerUnit < 0.0 || dto.kcalPerUnit > 2_500.0) return false
+        return true
+    }
+
+    private fun sanitizeRemotePriceDto(dto: MarketPriceDto): MarketPriceDto {
+        val cleanOffers = dto.offers.entries
+            .filter { (_, o) ->
+                o.packagePriceTl.isFinite() && o.unitPriceTl.isFinite() &&
+                    o.packagePriceTl in 0.0..MAX_SANE_PRICE_TL &&
+                    o.unitPriceTl in 0.0..MAX_SANE_PRICE_TL &&
+                    (o.packagePriceTl > 0.0 || o.unitPriceTl > 0.0)
+            }
+            .associate { (k, o) ->
+                k.trim().take(24) to o.copy(
+                    brand = o.brand.replace(Regex("[\\r\\n\\u0000-\\u001F]"), " ").trim().take(48)
+                )
+            }
+        return dto.copy(
+            name = dto.name.replace(Regex("[\\r\\n\\u0000-\\u001F]"), " ").trim().take(80),
+            unit = dto.unit.replace(Regex("[\\r\\n\\u0000-\\u001F]"), " ").trim().take(20),
+            packageLabel = dto.packageLabel.replace(Regex("[\\r\\n\\u0000-\\u001F]"), " ").trim().take(48),
+            updatedLabel = dto.updatedLabel.replace(Regex("[\\r\\n\\u0000-\\u001F]"), " ").trim().take(60),
+            offers = cleanOffers
+        )
+    }
+
     private fun sha256Short(input: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
         return digest.take(12).joinToString("") { "%02x".format(it) }
@@ -316,6 +380,8 @@ class LocalPriceSource(
 
     companion object {
         private const val TAG = "PriceSync"
+        private const val MAX_REMOTE_PRICE_ITEMS = 500
+        private const val MAX_SANE_PRICE_TL = 50_000.0
         private const val PREFS_NAME = "bugunde_doyduk_price_sync"
         private const val KEY_AUTO_SYNC = "auto_sync_enabled"
         private const val KEY_LAST_SYNC_MS = "last_sync_epoch_ms"

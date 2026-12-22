@@ -13,8 +13,51 @@ object AuthValidator {
     private const val PBKDF2_PREFIX = "pbkdf2_v2"
     private const val PBKDF2_ITERATIONS = 65_536
     private const val SALT_BYTES = 16
+    private val PASSWORD_CLAIM_SALT = "bdd_pw_unique_v1::com.erencakir.bugundedoyduk::2026".toByteArray(Charsets.UTF_8)
 
     fun normalizeEmail(raw: String): String = raw.trim().lowercase()
+
+    /**
+     * Kanonik e-posta anahtarı: aynı posta kutusunun nokta/artı takma adlarıyla (ör. `e.ren+2@gmail.com`
+     * ile `eren@gmail.com`) ikinci bir hesap açılmasını engeller.
+     */
+    fun canonicalEmailKey(raw: String): String {
+        val normalized = normalizeEmail(raw)
+        val at = normalized.indexOf('@')
+        if (at <= 0 || at >= normalized.lastIndex) return normalized
+        var local = normalized.substring(0, at)
+        var domain = normalized.substring(at + 1)
+        if (domain == "googlemail.com") domain = "gmail.com"
+        val plusIdx = local.indexOf('+')
+        if (plusIdx > 0) local = local.substring(0, plusIdx)
+        if (domain == "gmail.com") {
+            local = local.replace(".", "")
+        }
+        return "$local@$domain"
+    }
+
+    /**
+     * E-posta benzersizlik mührü (SHA-256 hex, 64 karakter — düz metin e-posta içermez).
+     */
+    fun canonicalEmailClaimHash(raw: String): String {
+        val canonical = canonicalEmailKey(raw)
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest("bdd_email_claim_v1::$canonical".toByteArray(Charsets.UTF_8))
+        return digest.toHex()
+    }
+
+    /**
+     * Şifre benzersizlik taahhüdü (65.536 turlu PBKDF2-HMAC-SHA256 hex, 64 karakter):
+     * - Düz metin şifre asla ağa veya veritabanına yazılmaz; geri çevrilemez.
+     * - İki farklı kullanıcının aynı şifreyi kullanmasını kriptografik olarak engeller.
+     */
+    fun passwordUniquenessCommitment(password: String): String {
+        val spec = PBEKeySpec("pw_claim_v1::$password".toCharArray(), PASSWORD_CLAIM_SALT, PBKDF2_ITERATIONS, 256)
+        val derived = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(spec)
+            .encoded
+        return derived.toHex()
+    }
 
     fun isValidEmail(raw: String): Boolean {
         val cleaned = normalizeEmail(raw)
@@ -43,10 +86,10 @@ object AuthValidator {
     }
 
     fun validateComment(text: String): String? {
-        val trimmed = text.trim()
+        val cleaned = text.replace(Regex("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u200B-\\u200F\\uFEFF]"), "").trim()
         return when {
-            trimmed.length < 2 -> "Yorum en az 2 karakter olmalıdır."
-            trimmed.length > 1000 -> "Yorum en fazla 1000 karakter olabilir."
+            cleaned.length < 2 -> "Yorum en az 2 karakter olmalıdır."
+            cleaned.length > 1000 -> "Yorum en fazla 1000 karakter olabilir."
             else -> null
         }
     }

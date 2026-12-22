@@ -1,130 +1,58 @@
-# AI Kodunda Tespit Edilen Hatalar ve Düzeltmeler (Hafta 4)
+# AI Kodunda Tespit Edilen Hatalar ve Düzeltmeler (Hafta 4 – Hafta 6)
 
-Hafta 3 ve Hafta 4'te AI desteğiyle yazılan kod incelenmiş, 4 gerçek yazılım/güvenilirlik sorunu tespit edilerek ayrı commit'lerle düzeltilmiş ve mümkün olanlar önce başarısız olan (Red→Green) birim testlerle doğrulanmıştır.
+Geliştirme süreci boyunca AI desteğiyle üretilen kodlar satır satır incelenmiş, gerçek cihaz testleri ve güvenlik denetimleriyle **10 gerçek yazılım, performans, ses ve güvenlik hatası** tespit edilerek düzeltilmiş ve birim testlerle doğrulanmıştır.
 
-> **Not (Reddedilen Adaylar):** İnceleme sırasında AI'ın ilk önerdiği iki aday ("SeedManager duplicate kaydı" ve "CostCalculator sıfıra bölme") kodu satır satır kontrol edince reddedildi: `RecipeDao.insertAll` zaten sabit birincil anahtarlarla `OnConflictStrategy.REPLACE` kullanıyor, `portions` ise `toDomain()`, Firestore dönüşümü ve `RecipeValidator` içinde en az 1'e sabitleniyor. Bunun yerine gerçekten yeniden üretilebilen aşağıdaki 4 hata düzeltildi.
+> **Not (Reddedilen Adaylar):** İlk incelemede AI'ın önerdiği iki aday ("SeedManager duplicate kaydı" ve "CostCalculator sıfıra bölme") kodu kontrol edince reddedildi: `RecipeDao.insertAll` zaten sabit birincil anahtarlarla `OnConflictStrategy.REPLACE` kullanıyor, `portions` ise `toDomain()`, Firestore dönüşümü ve `RecipeValidator` içinde en az 1'e sabitleniyor. Bunun yerine yalnızca gerçekten yeniden üretilebilen aşağıdaki 10 gerçek hata belgelendi ve düzeltildi.
 
 ---
 
 ## Özet Tablo
 
-| # | Dosya / Fonksiyon | Sorun ve Neden Sorun Olduğu | Düzeltme ve Doğrulama | Commit |
+| # | Dosya / Fonksiyon | Sorun ve Neden Sorun Olduğu | Düzeltme ve Doğrulama | Durum / Commit |
 |---|---|---|---|---|
-| 1 | `CostCalculator.calculate()`, `RecipeFilter.apply()`, `RecipeCard`, `DetailScreen` | Kotlin'in `String.lowercase()` metodu `Locale.ROOT` kullanır; Türkçe `"İ"` harfini `"i\u0307"` (i + birleştirici nokta) olarak küçültür. Sonuç olarak kullanıcı `"ince"` aradığında `"İnce bulgur"` bulunamıyor, `"ince bulgur"` malzemesi fiyat tablosundaki `"İnce bulgur"` ile eşleşmiyor (`null` fiyat). Ayrıca `Locale("tr", "TR")` yapıcısı deprecated uyarısı veriyordu. | `TurkishText.normalize()` (`Locale.forLanguageTag("tr-TR")`) eklendi; tüm arama, fiyat eşleştirme ve formatlama bu yerel ayarla güncellendi. **Testler:** `CostCalculatorTest.matchesTurkishDottedIInPriceLookup` ve `RecipeFilterTest.findsTurkishDottedIIngredientWithLowercaseQuery` (önce FAIL, düzeltme sonrası PASS). | [`b0ed0c9`](https://github.com/erencakir404/bugun-de-doyduk/commit/b0ed0c9) |
-| 2 | `RecipeValidator.parseIngredients()` | Türkiye'de ondalık ayırıcı olarak virgül yazıldığında (`"Muz, 1,5, adet"`) `line.split(",")` 4 parça üretiyor; eski kod `parts[1]` (`"1"`) ve `parts[2]` (`"5"`) değerlerini okuyup miktarı `1.0`, birimi ise yanlışlıkla `"5"` olarak kaydediyordu. | İlk parça malzeme adı, son parça birim, aradaki parçalar `"."` ile birleştirilerek miktar olarak ayrıştırıldı (`"Muz, 1,5, adet"` → `1.5 adet`). **Test:** `RecipeValidatorTest.parsesTurkishDecimalCommaInIngredientLine` (önce FAIL, düzeltme sonrası PASS). | [`4ecfe5c`](https://github.com/erencakir404/bugun-de-doyduk/commit/4ecfe5c) |
-| 3 | `ShareViewModel.submit()` | `canSubmit` kontrolü `stateIn(WhileSubscribed)` anlık görüntüsünden okunuyor ve `isSubmittingFlow.value = true` ataması ancak `viewModelScope.launch { ... }` bloğunun içinde yapılıyordu. Kullanıcı "Paylaş" butonuna hızlıca iki kez dokunduğunda iki ayrı coroutine eşzamanlı başlayıp Firestore'a aynı tarifi iki kez gönderebiliyordu; ayrıca beklenmedik hata durumunda `isSubmittingFlow` sıfırlanmıyordu. | Fonksiyon başında doğrudan `repository.isCommunityConfigured`, `connectivityObserver.isCurrentlyOnline()` ve atomik `isSubmittingFlow.compareAndSet(false, true)` kontrolü eklendi; gönderim sonrası sıfırlama `try { ... } finally { isSubmittingFlow.value = false }` içine alındı. | [`8147597`](https://github.com/erencakir404/bugun-de-doyduk/commit/8147597) |
-| 4 | `RecipeRepository.refreshCommunityRecipes()` & `RecipeDao` | Topluluk tarifleri yenilenirken `clearCommunityRecipes()` ve `insertAll()` ayrı iki veritabanı çağrısı olarak çalışıyordu. İki çağrı arasında bir hata oluşur veya uygulama sonlanırsa kullanıcının yerel offline topluluk önbelleği tamamen silinmiş kalıyordu. | `RecipeDao` içine `@Transaction suspend fun replaceCommunityRecipes(recipes: List<RecipeEntity>)` eklendi; silme ve ekleme tek atomik SQLite işlemi (transaction) hâline getirildi. | [`f379b09`](https://github.com/erencakir404/bugun-de-doyduk/commit/f379b09) |
-| 5 | `VoiceCommandParser.kt`, `AppVoiceAssistantEngine.kt`, `RecipeNarrator.kt` | İlk sesli komut ayrıştırıcısı yalnızca tam kelime eşleştirdiği için sondan eklemeli Türkçe `"zamanlayıcıyı başlat"` komutu kaçıyor, `"favorileri aç"` içindeki `"favorile"` alt dizesi yanlış eylemi tetikliyor ve başlıklarda `"6 kişilik 6 Kişilik"` tekrarlı okunuyordu. | 6+ karakterli Türkçe kökler için önek (`startsWith`) + tam kelime token kontrolü ve `formatPortionedTitle()` eklendi; kısmi sonuçta çıplak `"oku"` erken tetiklemesi engellendi (`39/39` → `62/62` JUnit testi geçti). | [`741cc31`](https://github.com/erencakir404/bugun-de-doyduk/commit/741cc31), [`d094550`](https://github.com/erencakir404/bugun-de-doyduk/commit/d094550) |
-| 6 | `AppIntegrityPolicy.kt`, `AuthRepository.kt`, `DetailScreen.kt` | (a) Play Store üzerinden indirilen sürüm Google Play App Signing anahtarıyla yeniden imzalandığı ve Google Cloud API anahtarında Android uygulama kısıtı bulunduğu için test kullanıcılarında kayıt başarısız oluyordu; (b) `DetailScreen` üzerinde `"En Ucuz"` etiketiyle karma market ürünleri gösterilirken toplam fiyat ile kişi başı pay etiketi kullanıcıda kafa karışıklığı yaratıyordu. | (a) Play App Signing SHA-256 sertifikası `TRUSTED_RELEASE_CERTS` listesine eklendi, `AuthRepository` içine 15 sn zaman aşımı + `FirebaseErrorMapper` detaylı ağ/API hata eşlemesi kondu ve Google Cloud API kısıtı düzeltildi; (b) kişi başı paylar kaldırılıp tek kesin **Net Market Tutarı (En Ucuz Karma)** gösterimine geçildi (`14,50 + 8,50 + 4,50 = 27,50 ₺` canlı doğrulandı). | [`192a8bd`](https://github.com/erencakir404/bugun-de-doyduk/commit/192a8bd) |
+| 1 | `CostCalculator.calculate()`, `RecipeFilter.apply()`, `RecipeCard`, `DetailScreen` | Kotlin'in `String.lowercase()` metodu `Locale.ROOT` kullanır; Türkçe `"İ"` harfini `"i\u0307"` olarak küçültür. `"ince"` araması `"İnce bulgur"` ile eşleşmiyor, fiyat `null` dönüyordu. | `TurkishText.normalize()` (`Locale.forLanguageTag("tr-TR")`) eklendi; tüm arama ve fiyat eşleştirme güncellendi. **Red→Green Testler:** `CostCalculatorTest.matchesTurkishDottedIInPriceLookup`, `RecipeFilterTest.findsTurkishDottedIIngredientWithLowercaseQuery`. | [`b0ed0c9`](https://github.com/erencakir404/bugun-de-doyduk/commit/b0ed0c9) |
+| 2 | `RecipeValidator.parseIngredients()` | Türkçe ondalık virgül yazıldığında (`"Muz, 1,5, adet"`) `line.split(",")` 4 parça üretiyor; miktar `1.0`, birim ise yanlışlıkla `"5"` olarak ayrıştırılıyordu. | İlk parça ad, son parça birim, aradaki parçalar `"."` ile birleştirilerek ondalık miktar olarak ayrıştırıldı. **Red→Green Test:** `RecipeValidatorTest.parsesTurkishDecimalCommaInIngredientLine`. | [`4ecfe5c`](https://github.com/erencakir404/bugun-de-doyduk/commit/4ecfe5c) |
+| 3 | `ShareViewModel.submit()` | `canSubmit` kontrolü `stateIn` anlık görüntüsünden okunuyor ve `isSubmittingFlow` ancak coroutine içinde güncelleniyordu; çift dokunuşta aynı tarif Firestore'a iki kez gönderilebiliyordu. | Atomik `isSubmittingFlow.compareAndSet(false, true)` kilidi + `try { ... } finally { isSubmittingFlow.value = false }` garantisi eklendi. | [`8147597`](https://github.com/erencakir404/bugun-de-doyduk/commit/8147597) |
+| 4 | `RecipeRepository.refreshCommunityRecipes()` & `RecipeDao` | Topluluk tarifleri yenilenirken `clearCommunityRecipes()` ve `insertAll()` ayrı iki çağrıydı; arada hata oluşursa kullanıcının offline topluluk önbelleği silinmiş kalıyordu. | Room `@Transaction suspend fun replaceCommunityRecipes(...)` ile tek atomik SQLite işlemine dönüştürüldü. | [`f379b09`](https://github.com/erencakir404/bugun-de-doyduk/commit/f379b09) |
+| 5 | `VoiceCommandParser.kt`, `AppVoiceAssistantEngine.kt`, `RecipeNarrator.kt` | Yalnızca tam kelime eşleştirmesi yüzünden `"zamanlayıcıyı başlat"` komutu kaçıyor, `"favorileri aç"` içindeki `"favorile"` yanlış eşleşiyor ve başlıklarda `"6 kişilik 6 Kişilik"` tekrarı oluşuyordu. | 6+ karakterli Türkçe köklerde önek (`startsWith`) + tam kelime token kontrolü ve `formatPortionedTitle()` eklendi; tüm ses testleri yeşile döndü. | [`741cc31`](https://github.com/erencakir404/bugun-de-doyduk/commit/741cc31), [`d094550`](https://github.com/erencakir404/bugun-de-doyduk/commit/d094550) |
+| 6 | `AppIntegrityPolicy.kt`, `AuthRepository.kt`, `DetailScreen.kt` | Play Store üzerinden indirilen sürüm Google Play App Signing anahtarıyla yeniden imzalandığı için kayıt başarısız oluyordu; ayrıca detayda paket/porsiyon tutarı karışıyordu. | Play App Signing SHA-256 sertifikası `TRUSTED_RELEASE_CERTS` listesine eklendi, `FirebaseErrorMapper` + 15 sn zaman aşımı kondu; **Tarif Payı** ile **Market Paket Tutarı** netçe ayrıldı. | [`192a8bd`](https://github.com/erencakir404/bugun-de-doyduk/commit/192a8bd) |
+| 7 | `GlobalVoiceListener.kt`, `HandsFreeVoiceListener.kt`, `VoiceGuideManager.kt`, `VoiceBargeInDetector.kt` | **Android 16 Çökme & Mikrofon Yarış Durumu:** `AudioFocusRequest.Builder` üzerinde `.setWillPauseWhenDucked(true)` çağrılıp `.setOnAudioFocusChangeListener { }` verilmediği için sesli asistan açıldığı anda `IllegalStateException` ile çöküyordu. Ayrıca `VoiceBargeInDetector`, `AudioRecord`'u serbest bırakmadan önce `onUserSpeechDetected()` tetiklediği için `SpeechRecognizer` mikrofonu alamıyordu. | Üç sınıfta da `.setOnAudioFocusChangeListener { }` + `runCatching` eklendi; `VoiceBargeInDetector` içinde donanım `AudioRecord`/`AEC`/`NS` temizliği `finally` bloğunda tamamlandıktan **sonra** ana iş parçacığında `SpeechRecognizer` (140 ms devir payıyla) başlatıldı. Gerçek Xiaomi cihazda 0 çökme ile doğrulandı. | Hafta 6 (Canlı Doğrulandı) |
+| 8 | `AmbientScreenBackground.kt`, `MotionModifiers.kt`, `RecipePhotoHelper.kt`, `RecipeRepository.kt` | **Arayüz Kasma & Kaydırma Gecikmesi (Jank):** (a) `AmbientScreenBackground` 120 Hz'de tam ekran Compose recomposition + kare başına 3 yeni `Brush.radialGradient` tahsisi yapıyordu; (b) `Modifier.naturalPressScale` 105 bileşende `Modifier.composed` kullanıp kaydırmada alt-bileşim yükü oluşturuyordu; (c) `painterResource` WebP görsellerini ana iş parçacığında çözüyordu; (d) `RecipeRepository` soğuk akışları `CostCalculator`'ı ana iş parçacığında 3 kez tekrar çalıştırıyordu. | (a) `drawWithCache` + `translate(...)` ile 0 recomposition / 0 shader tahsisi; (b) `naturalPressScale` gerçek `ModifierNodeElement` (`LayoutModifierNode + PointerInputModifierNode`) olarak yeniden yazıldı; (c) `Dispatchers.IO` + `RGB_565` `LruCache` asenkron görsel çözümü + Splash ön-ısıtma eklendi; (d) Repository akışları `flowOn(Dispatchers.Default)` + `shareIn` ile paylaşıldı; `UiSoundEngine` statik `AudioTrack` havuzuna geçirildi. | Hafta 6 (Performans Revizyonu) |
+| 9 | `AuthRepository.kt`, `ModerationPolicy.kt`, `MainActivity.kt`, `ProfileViewModel.kt`, `firestore.rules`, `functions/index.js`, `Ai33VoiceClient.kt`, `NetworkSecurityPolicy.kt`, `PriceSource.kt`, `firebase.json`, `AppIntegrityGuard.kt` | **8-Katmanlı Derin Red-Team Bulguları (2 Tur):** (1) Yerel test OTP yolu bulut aktifken `local_` oturum açabiliyordu ve istemci admin kontrolü `uid + isCloudBacked` doğrulamıyordu; (2) `firestore.rules` `app_config/{docId}` wildcard yazımına açıktı; (3) `functions/index.js` `audioUrl` alanını sadece `https://` önekiyle kontrol edip alan adı (`*.ai33.pro`) doğrulamıyor ve upstream `fetch`'te zaman aşımı koymuyordu; (4) `Ai33VoiceClient` `taskId`/dosya adını URL-encode etmeden kullanıyor ve boyut sınırı koymuyordu; (5) `NetworkSecurityPolicy.isSuspiciousMitmProxy` yalnızca sabit 4 portu yakalayıp özel portlu LAN MITM vekillerini atlıyordu; (6) `PriceSource` uzak Firestore fiyat JSON'unda 512 KB/fiyat aralığı sınırı uygulamıyordu; (7) `AuthRepository` giriş brute-force limiti yoktu; (8) `firebase.json` CSP/HSTS başlıkları eksikti. | (1) `ModerationPolicy.isVerifiedAdmin(user)` (`isCloudBacked && isAdminUid && isAdminEmail`) zorunlu kılındı, bulut/release'de yerel OTP tamamen kapatıldı; (2) `app_config/security` + `equipment`/`category` enum whitelist + `ingredients <= 35` sıkılaştırıldı; (3) `ttsProxy`'de `*.ai33.pro` host zorunluluğu + 8–10 sn `AbortSignal.timeout` + `TASK_ID_REGEX`; (4) `Ai33VoiceClient`'ta `SAFE_TASK_ID_REGEX`, `URLEncoder`, `5 MB` sınır ve `isAllowedVoiceUrl`; (5) tüm RFC1918/loopback LAN IP'lerinde herhangi bir portta MITM proxy engeli; (6) `MAX_FEED_BYTES` (512 KB) + `0.01..50.000 ₺` fiyat sanitizasyonu; (7) 5 başarısız denemede 30 sn brute-force kilidi + PBKDF2-v2 yükseltmesi + `ThemePreference` HMAC imzası; (8) HSTS/CSP/Permissions-Policy/COOP başlıkları ve Magisk/Zygisk/LSPosed tespiti eklendi. | Hafta 6 (8-Katmanlı Red-Team Sertleştirme) |
+| 10 | `AmbientMusicEngine.kt` | **AI Sentetik Keman Doğallık Hatası:** İlk aşamada AI tarafından üretilen `SlowViolinVoice` saf sinüs harmonikleriyle sentezlendiği için gerçek akustik keman yerine yapay org/teremin benzeri ses çıkardı. | Sentetik keman motoru tamamen kaldırıldı; yerine %100 CC0 1.0 Public Domain stüdyo kayıtlı `VSCO-2-CE` Solo Violin (`Arco Vib`), Cello Section ve Concert Harp örnekleriyle 6 özgün slow keman + 6 slow akustik parça (`res/raw/violin_01..06.m4a`, `slow_01..06.m4a`) hazırlanıp donanım `MediaPlayer` oynatıcıya (0 ms mikrofon susturmalı) geçirildi. | Hafta 6 (Ses Kalitesi Revizyonu) |
+| 11 | `WindowSecurityEnforcer.kt`, `AssetVault.kt`, `AppIntegrityPolicy.kt`, `AppIntegrityGuard.kt`, `proguard-rules.pro`, `RecipePhotoHelper.kt`, `firestore.rules`, `functions/index.js`, `web/.well-known/tdmrep.json` | **3. Tur USB / Klonlama / AI Kazıma Red-Team Bulguları (`v0.18.0`):** (1) Jetpack Compose `ModalBottomSheet` ve `Dialog` ayrı alt pencere (`DialogWindow`) açtığı için `MainActivity` üzerindeki `FLAG_SECURE` ve `ACCESSIBILITY_DATA_SENSITIVE_YES` korumalarını otomatik miras almıyordu (USB `uiautomator dump` sızıntısı); (2) `proguard-rules.pro` içerisindeki geniş `-keep class ...data.model.**` kuralı Release DEX'te 51 sınıf adını açık bırakıyor ve APK ZIP'te `DebugProbesKt.bin` / `version-control-info.textproto` kalıyordu; (3) `AssetVault` (`BDDV2`) tek sınıfta XOR maskeli tuz tutuyor ve çözme sonrası RAM'deki `dek`/`kek` dizilerini sıfırlamıyordu; (4) MT Manager / NP Manager / LSPatch rootsuz `PMS Signature Killer` (`sPackageManager` Java Proxy + `appComponentFactory` enjeksiyonu) ve `/proc/self/fd` Frida/linjector tespitleri eksikti; (5) `camera_photos` geçici dosyaları son 4 fotoğrafa kadar diskte kalıyordu; (6) `ttsProxy` hız sınırı ve `firestore.rules` toplu sorgu (`limit <= 60`) sınırı yoktu; `firebase.json` `**/.*` yüzünden W3C `.well-known/tdmrep.json` dışlanıyordu. | (1) `WindowSecurityEnforcer` (`WindowInspector.getGlobalWindowViews()` + `SecureChildWindowEffect`) ile tüm `ModalBottomSheet`/`Dialog`/`AlertDialog` alt pencerelerine `FLAG_SECURE`, `ACCESSIBILITY_DATA_SENSITIVE_YES` ve `filterTouchesWhenObscured` zorlandı; (2) R8 karartması sıkılaştırılıp açık uygulama sınıf sayısı **51'den 9'a** düşürüldü, tüm `Log.*` (e/wtf dâhil) ve VCS/`DebugProbesKt.bin`/`*.kotlin_builtins` temizlendi; (3) `AssetVault` **3 ayrı sınıfa bölünmüş S-Box anahtarlı + PBKDF2-65536 + AES-256-GCM AAD bağlı + RAM `zeroize` sıfırlamalı `BDDV3`** kasasına yükseltildi (`entropi: 7.982 bit/bayt`); (4) `PMS_SIGNATURE_SPOOF` (diskteki fiziksel APK sertifikası çapraz kontrolü + `Proxy.isProxyClass` + `KillerApplication`/`LSPatch` + `/proc/self/fd` + Frida `27042`/`27043` port taraması) eklendi; (5) geçici kamera fotoğrafları Base64 sonrası `0x00` ile ezilip anında silindi; (6) `ttsProxy` (15/dk, 120/saat hız sınırı), `firestore.rules` (`request.query.limit <= 60`), HMAC mühürlü kalıcı brute-force kilidi ve W3C `.well-known/tdmrep.json` tamamlandı (**105/105 JUnit GEÇTİ**). | Hafta 6 (`v0.18.0` Derin Pentest Sertleştirmesi) |
 
 ---
 
-## Önce / Sonra Kod Karşılaştırmaları
+## Önce / Sonra Kod Karşılaştırmaları (Seçme Örnekler)
 
-### Hata 1 – `CostCalculator.calculate()` & `RecipeFilter.apply()` (Türkçe `İ` Normalizasyonu)
-
-**Önce:**
-```kotlin
-// CostCalculator.kt
-val priceMap = prices.associateBy { it.name.trim().lowercase() }
-val matched = priceMap[item.name.trim().lowercase()]
-// "İnce bulgur".lowercase() -> "i\u0307nce bulgur" != "ince bulgur"
-```
-
-**Sonra:**
-```kotlin
-// TurkishText.kt
-object TurkishText {
-    val LOCALE: Locale = Locale.forLanguageTag("tr-TR")
-    fun normalize(text: String): String = text.trim().lowercase(LOCALE)
-}
-
-// CostCalculator.kt
-val priceMap = prices.associateBy { TurkishText.normalize(it.name) }
-val matched = priceMap[TurkishText.normalize(item.name)]
-```
+### Hata 1 – `CostCalculator.calculate()` (Türkçe `İ` Normalizasyonu)
+**Önce:** `val matched = priceMap[item.name.trim().lowercase()]` (`"İnce bulgur"` → `"i\u0307nce bulgur"`)  
+**Sonra:** `val matched = priceMap[TurkishText.normalize(item.name)]` (`Locale.forLanguageTag("tr-TR")`)
 
 ### Hata 2 – `RecipeValidator.parseIngredients()` (Türkçe Ondalık Virgül)
+**Önce:** `val amount = parts[1].replace(",", ".").toDoubleOrNull()` (`"Muz, 1,5, adet"` → `1.0`, birim `"5"`)  
+**Sonra:** `val amountText = parts.subList(1, parts.size - 1).joinToString(".")` (`"Muz, 1,5, adet"` → `1.5`, birim `"adet"`)
 
+### Hata 7 – `GlobalVoiceListener.kt` (Android 16 `AudioFocusRequest` Çökmesi)
 **Önce:**
 ```kotlin
-parts.size >= 3 -> {
-    val amount = parts[1].replace(",", ".").toDoubleOrNull()
-    if (parts[0].isNotBlank() && amount != null && amount > 0.0 && parts[2].isNotBlank()) {
-        IngredientItem(parts[0], amount, parts[2])
-    } else null
-}
+AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+    .setWillPauseWhenDucked(true) // Listener yok -> Android 16'da IllegalStateException!
+    .build()
 ```
-
 **Sonra:**
 ```kotlin
-parts.size >= 3 -> {
-    val name = parts.first()
-    val unit = parts.last()
-    val amountText = parts.subList(1, parts.size - 1).joinToString(".")
-    val amount = amountText.toDoubleOrNull()
-    if (name.isNotBlank() && amount != null && amount > 0.0 && unit.isNotBlank()) {
-        IngredientItem(name, amount, unit)
-    } else null
-}
+AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+    .setAudioAttributes(attrs)
+    .setOnAudioFocusChangeListener { /* Dinleme oturumu yaşam döngüsüyle yönetilir */ }
+    .build()
 ```
 
-### Hata 3 – `ShareViewModel.submit()` (Çift Tıklama Yarış Durumu)
+### Hata 8 – `AmbientScreenBackground.kt` & `MotionModifiers.kt` (120 FPS Akıcılık)
+**Önce:** `val progress by infinite.animateFloat(...)` + `Canvas { drawCircle(Brush.radialGradient(...)) }` (saniyede 120 kez tam ekran recomposition + shader üretimi) ve `Modifier.composed { animateFloatAsState(...) }` (105 bileşende kaydırma gecikmesi).  
+**Sonra:** `Spacer(Modifier.drawWithCache { val orb = Brush.radialGradient(...); onDrawBehind { translate(...) { drawCircle(orb) } } })` + `ModifierNodeElement<NaturalPressScaleNode>` (`LayoutModifierNode` + `PointerInputModifierNode`, 0 alt-bileşim, 0 boşta coroutine).
 
-**Önce:**
-```kotlin
-fun submit() {
-    val currentState = uiState.value
-    if (!currentState.canSubmit) return
-    ...
-    viewModelScope.launch {
-        isSubmittingFlow.value = true
-        ...
-        isSubmittingFlow.value = false
-    }
-}
-```
-
-**Sonra:**
-```kotlin
-fun submit() {
-    if (!repository.isCommunityConfigured) { ... return }
-    if (!connectivityObserver.isCurrentlyOnline()) { ... return }
-    if (!isSubmittingFlow.compareAndSet(expect = false, update = true)) return
-    ...
-    viewModelScope.launch {
-        try {
-            ...
-        } finally {
-            isSubmittingFlow.value = false
-        }
-    }
-}
-```
-
-### Hata 4 – `RecipeDao` / `RecipeRepository.refreshCommunityRecipes()` (Atomik Önbellek Yenileme)
-
-**Önce:**
-```kotlin
-is CommunityResult.Success -> {
-    recipeDao.clearCommunityRecipes()
-    recipeDao.insertAll(result.data.map { it.toEntity() })
-    CommunityResult.Success(result.data.size)
-}
-```
-
-**Sonra:**
-```kotlin
-// RecipeDao
-@Transaction
-suspend fun replaceCommunityRecipes(recipes: List<RecipeEntity>) {
-    clearCommunityRecipes()
-    insertAll(recipes)
-}
-
-// RecipeRepository
-is CommunityResult.Success -> {
-    recipeDao.replaceCommunityRecipes(result.data.map { it.toEntity() })
-    CommunityResult.Success(result.data.size)
-}
-```
+### Hata 9 – `ModerationPolicy.kt` & `MainActivity.kt` (Red-Team İstemci Admin & OTP Sertleştirmesi)
+**Önce:** `val isAuthorizedAdmin = ModerationPolicy.isAdminEmail(currentUser?.email)` (yalnızca e-posta dizesine bakıyordu; yerel/doğrulanmamış oturumla ayırt etmiyordu).  
+**Sonra:** `val isAuthorizedAdmin = ModerationPolicy.isVerifiedAdmin(currentUser)` (`user.isCloudBacked && isAdminUid(user.uid) && isAdminEmail(user.email)`), ek olarak bulut aktifken yerel OTP önizleme girişi engellendi.

@@ -5,25 +5,25 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Debug
+import android.system.Os
 import android.util.Log
 import com.erencakir.bugundedoyduk.BuildConfig
 import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.domain.AppIntegrityPolicy
 import com.erencakir.bugundedoyduk.domain.IntegrityReport
+import com.erencakir.bugundedoyduk.ui.components.RecipePhotoHelper
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
 import java.io.File
+import java.lang.reflect.Proxy
 import java.security.MessageDigest
+import java.security.cert.CertificateFactory
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.jar.JarFile
 
 /**
- * Çalışma zamanı APK imza, paket, anti-debug ve anti-hook doğrulayıcısı + Klon Alarmı (Tamper Canary).
- *
- * - Klonlanmış, paket adı değiştirilmiş, debuggable yapılmış, Frida/Xposed enjekte edilmiş
- *   veya yetkisiz anahtarla yeniden imzalanmış APK'ları tespit eder.
- * - MainActivity açılışında tam kilit (Kill-Switch) uygular ve bulut erişimini keser.
- * - İhlal tespit edildiğinde kişisel veri TOPLAMADAN (sıfır PII) teknik ihbarı Firestore
- *   `security_alerts` koleksiyonuna gönderir; yalnızca yetkili yönetici hesabı okuyabilir.
+ * Çalışma zamanı APK imza, PMS kanca karşıtı disk-APK doğrulaması, anti-debug, anti-Frida/LSPatch
+ * doğrulayıcısı + Klon Alarmı (Tamper Canary).
  */
 object AppIntegrityGuard {
     private const val TAG = "AppIntegrity"
@@ -53,6 +53,7 @@ object AppIntegrityGuard {
             val installer = readInstallerPackage(appContext)
             val isDebuggableFlag = (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
             val debuggerAttached = Debug.isDebuggerConnected() || Debug.waitingForDebugger()
+            val pmsSpoof = detectPmsSignatureSpoof(appContext, certs)
             val ptraceDetected = detectPtraceTracer()
             val hookDetected = detectRuntimeHooks()
             val fridaThreadDetected = detectFridaThreads()
@@ -67,6 +68,7 @@ object AppIntegrityGuard {
                 isDebuggerAttached = debuggerAttached,
                 isPtraceDetected = ptraceDetected,
                 isHookDetected = hookDetected,
+                isPmsSignatureSpoofDetected = pmsSpoof,
                 isFridaThreadDetected = fridaThreadDetected,
                 isRootDetected = rootDetected,
                 dataDirPath = appContext.applicationInfo?.dataDir,
@@ -93,23 +95,140 @@ object AppIntegrityGuard {
 
     private fun purgeSensitiveCaches(appContext: Context) {
         runCatching {
+            RecipePhotoHelper.purgeTempCameraFiles(appContext)
             File(appContext.cacheDir, "ai33_tts_cache").listFiles()?.forEach { it.delete() }
-            File(appContext.cacheDir, "camera_photos").listFiles()?.forEach { it.delete() }
+            File(appContext.cacheDir, "voice_samples").listFiles()?.forEach { it.delete() }
+            File(appContext.filesDir, "voice_samples").listFiles()?.forEach { it.delete() }
+            File(appContext.filesDir, "voice_notes").listFiles()?.forEach { it.delete() }
         }
+    }
+
+    /**
+     * MT Manager / NP Manager / LSPatch / AppCloner rootsuz PMS imza sahteciliği (Signature Killer) tespiti:
+     * 1. `ActivityThread.sPackageManager` nesnesinin Java `Proxy` ile sarılıp sarılmadığını denetler.
+     * 2. `appComponentFactory` ve `Application` sınıf adını bilinen enjektörlere karşı denetler.
+     * 3. Bilinen PMS Killer / LSPatch sınıflarının ClassLoader'da varlığını kontrol eder.
+     * 4. Disk üzerindeki gerçek `base.apk` (`sourceDir`) arşiv sertifikasını `PackageManager` yanıtıyla çapraz doğrular.
+     */
+    private fun detectPmsSignatureSpoof(appContext: Context, reportedCerts: List<String>): Boolean {
+        return runCatching {
+            val appInfo = appContext.applicationInfo
+            val factoryName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                appInfo?.appComponentFactory
+            } else null
+            if (AppIntegrityPolicy.isSuspiciousComponentFactoryOrAppClass(factoryName, appContext.javaClass.name)) {
+                return@runCatching true
+            }
+
+            // Bilinen rootsuz imza katili / LSPatch sınıfları
+            val killerClasses = listOf(
+                "bin.mt.signature.KillerApplication",
+                "cc.binmt.signature.PmsHookApplication",
+                "org.lsposed.lspatch.metaloader.LSPAppComponentFactoryStub",
+                "org.lsposed.lspatch.loader.LSPLoader",
+                "com.applisto.appcloner.classes.DefaultProvider",
+                "np.manager.signature.PmsHook"
+            )
+            if (killerClasses.any { cls ->
+                    runCatching { Class.forName(cls, false, appContext.classLoader); true }.getOrDefault(false)
+                }
+            ) {
+                return@runCatching true
+            }
+
+            // ActivityThread.sPackageManager Java Dynamic Proxy kancası kontrolü
+            val pmsProxied = runCatching {
+                val atClass = Class.forName("android.app.ActivityThread")
+                val pmField = atClass.getDeclaredField("sPackageManager").apply { isAccessible = true }
+                val sPm = pmField.get(null)
+                sPm != null && Proxy.isProxyClass(sPm.javaClass)
+            }.getOrDefault(false)
+            if (pmsProxied) return@runCatching true
+
+            if (BuildConfig.DEBUG) return@runCatching false
+
+            // Diskteki fiziksel APK dosyasının imzasıyla PackageManager'ın bildirdiği imzayı çapraz doğrula
+            val sourceApk = appInfo?.sourceDir?.let { File(it) }
+            if (sourceApk != null && sourceApk.exists() && sourceApk.canRead() && reportedCerts.isNotEmpty()) {
+                val normalizedReported = reportedCerts.map { it.replace(":", "").trim().lowercase() }.toSet()
+                val archiveCerts = readApkArchiveCertsFromDisk(appContext, sourceApk)
+                if (archiveCerts.isNotEmpty() && archiveCerts.none { it in normalizedReported }) {
+                    return@runCatching true
+                }
+            }
+            false
+        }.getOrDefault(false)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readApkArchiveCertsFromDisk(context: Context, apkFile: File): Set<String> {
+        val out = mutableSetOf<String>()
+        val sha256 = MessageDigest.getInstance("SHA-256")
+        // 1. PackageArchiveInfo ile doğrudan APK dosyasından oku
+        runCatching {
+            val pm = context.packageManager
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+            val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+            val sigs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val si = archiveInfo?.signingInfo
+                if (si != null) {
+                    if (si.hasMultipleSigners()) si.apkContentsSigners.toList()
+                    else si.signingCertificateHistory.toList()
+                } else emptyList()
+            } else {
+                archiveInfo?.signatures?.toList().orEmpty()
+            }
+            sigs.forEach { s ->
+                out += sha256.digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+            }
+        }
+        // 2. V1 META-INF/*.RSA|DSA|EC varsa doğrudan X.509 sertifika baytlarından oku (PMS'yi tamamen baypas eder)
+        runCatching {
+            JarFile(apkFile, false).use { jar ->
+                val entries = jar.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    val upper = entry.name.uppercase()
+                    if (upper.startsWith("META-INF/") &&
+                        (upper.endsWith(".RSA") || upper.endsWith(".DSA") || upper.endsWith(".EC"))
+                    ) {
+                        jar.getInputStream(entry).use { stream ->
+                            val cf = CertificateFactory.getInstance("X.509")
+                            cf.generateCertificates(stream).forEach { cert ->
+                                out += sha256.digest(cert.encoded).joinToString("") { "%02x".format(it) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return out
     }
 
     private fun detectRootBinaries(): Boolean {
         if (BuildConfig.DEBUG) return false
         return runCatching {
+            val buildTags = Build.TAGS.orEmpty()
+            if (buildTags.contains("test-keys", ignoreCase = true)) return@runCatching true
             val suPaths = listOf(
                 "/system/xbin/su",
                 "/system/bin/su",
                 "/sbin/su",
+                "/vendor/bin/su",
                 "/system/sd/xbin/su",
                 "/system/bin/failsafe/su",
                 "/data/local/su",
                 "/data/local/xbin/su",
-                "/data/local/bin/su"
+                "/data/local/bin/su",
+                "/sbin/.magisk",
+                "/data/adb/magisk",
+                "/data/adb/ksu",
+                "/data/adb/ap",
+                "/system/bin/magisk"
             )
             suPaths.any { path -> File(path).exists() }
         }.getOrDefault(false)
@@ -130,18 +249,44 @@ object AppIntegrityGuard {
                 return@runCatching true
             }
 
+            // 1. /proc/self/maps bellek eşlemeleri taraması
             val mapsFile = File("/proc/self/maps")
             if (mapsFile.canRead()) {
-                val suspicious = listOf("frida-agent", "frida-gadget", "libxposed", "lsposed", "libsubstrate")
-                mapsFile.bufferedReader().useLines { lines ->
+                val suspicious = listOf(
+                    "frida-agent", "frida-gadget", "libgadget", "libxposed",
+                    "lsposed", "lspatch", "libsubstrate", "zygisk", "riru",
+                    "libwhale", "libsandhook", "libpine", "dobby"
+                )
+                val foundInMaps = mapsFile.bufferedReader().useLines { lines ->
                     lines.any { line ->
                         val lower = line.lowercase()
                         suspicious.any { token -> lower.contains(token) }
                     }
                 }
-            } else {
-                false
+                if (foundInMaps) return@runCatching true
             }
+
+            // 2. /proc/self/fd açık dosya tanıtıcı sembolik bağlantı taraması (linjector / frida-agent)
+            val fdDir = File("/proc/self/fd")
+            val fdEntries = fdDir.listFiles()
+            if (fdEntries != null) {
+                val targets = fdEntries.take(128).mapNotNull { f ->
+                    runCatching { Os.readlink(f.absolutePath) }.getOrNull()
+                }
+                if (AppIntegrityPolicy.hasSuspiciousFdTargets(targets)) return@runCatching true
+            }
+
+            // 3. /proc/net/tcp & tcp6 yerel Frida sunucu portları (27042 / 27043)
+            val tcp4 = File("/proc/net/tcp")
+            if (tcp4.canRead() && AppIntegrityPolicy.hasFridaListeningPort(tcp4.readText())) {
+                return@runCatching true
+            }
+            val tcp6 = File("/proc/net/tcp6")
+            if (tcp6.canRead() && AppIntegrityPolicy.hasFridaListeningPort(tcp6.readText())) {
+                return@runCatching true
+            }
+
+            false
         }.getOrDefault(false)
     }
 
@@ -202,11 +347,6 @@ object AppIntegrityGuard {
         }
     }
 
-    /**
-     * Çalışma zamanı kasa (AssetVault) çözümü için gerçek Android OS imza sertifikalarını döndürür.
-     * Release derlemelerinde yalnızca OS'tan okunan gerçek sertifikalar kullanılır; klon/sahte
-     * imzalı APK'da şifreli zarf matematiksel olarak açılamaz.
-     */
     fun getRuntimeVaultCerts(context: Context): List<String> {
         val liveCerts = runCatching { readSigningSha256(context.applicationContext) }.getOrDefault(emptyList())
         return if (BuildConfig.DEBUG) {

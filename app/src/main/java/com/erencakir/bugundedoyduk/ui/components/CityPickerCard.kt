@@ -96,7 +96,7 @@ fun CityMarketSelectorCard(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${activeMarkets.size} aktif süpermarket: ${activeMarkets.joinToString(", ") { it.label }}",
+                            text = "${activeMarkets.size} aktif süpermarket karşılaştırılıyor",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -108,6 +108,15 @@ fun CityMarketSelectorCard(
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text("81 İl", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+
+            // Seçili ildeki aktif süpermarket logoları
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(activeMarkets, key = { it.name }) { market ->
+                    SupermarketLogoChip(market = market)
                 }
             }
 
@@ -149,7 +158,10 @@ fun CityMarketSelectorCard(
         }
         AlertDialog(
             onDismissRequest = { showAllCitiesDialog = false },
-            title = { Text("Şehrini Seç (81 İl)") },
+            title = {
+                com.erencakir.bugundedoyduk.ui.security.SecureChildWindowEffect()
+                Text("Şehrini Seç (81 İl)")
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(

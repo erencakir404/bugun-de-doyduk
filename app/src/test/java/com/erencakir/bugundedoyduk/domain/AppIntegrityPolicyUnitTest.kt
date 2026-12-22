@@ -144,9 +144,11 @@ class AppIntegrityPolicyUnitTest {
     }
 
     @Test
-    fun `asset vault v2 envelope encrypts decrypts for both official certs rejects fake cert and bit flip`() {
+    fun `asset vault v3 split-key envelope encrypts decrypts for official certs binds AAD and rejects bit flip`() {
         val secret = """{"title":"Ton Balıklı Nohut Salatası","kcal":410}"""
         val encrypted = AssetVault.encrypt(secret)
+        // Yeni zarf BDDV3 başlığıyla mühürlenmeli
+        assertEquals("BDDV3", String(encrypted.copyOfRange(0, 5), Charsets.UTF_8))
         assertFalse(String(encrypted).contains("Nohut"))
 
         // Yerel upload sertifikası ile çözülür
@@ -167,6 +169,17 @@ class AppIntegrityPolicyUnitTest {
                 listOf(AppIntegrityPolicy.PLAY_SIGNING_CERT_SHA256)
             )
         )
+        // Doğru sertifika olsa bile klon paket adıyla AAD + KEK uyuşmazlığından AÇILAMAZ
+        try {
+            AssetVault.decryptForInstall(
+                encrypted,
+                "com.cloned.bugundedoyduk",
+                listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256)
+            )
+            fail("Cloned package name must fail AAD + KEK unwrapping")
+        } catch (_: SecurityException) {
+            // Expected
+        }
         // Sahte/klon sertifika ile MATEMATİKSEL OLARAK AÇILAMAZ
         try {
             AssetVault.decryptForInstall(
@@ -187,6 +200,53 @@ class AppIntegrityPolicyUnitTest {
         } catch (_: SecurityException) {
             // Expected
         }
+    }
+
+    @Test
+    fun `detects rootless PMS signature killer LSPatch fd symlinks and Frida listening ports`() {
+        assertFalse(
+            AppIntegrityPolicy.isSuspiciousComponentFactoryOrAppClass(
+                "androidx.core.app.CoreComponentFactory",
+                "com.erencakir.bugundedoyduk.BugundeDoydukApp"
+            )
+        )
+        assertTrue(
+            AppIntegrityPolicy.isSuspiciousComponentFactoryOrAppClass(
+                "org.lsposed.lspatch.metaloader.LSPAppComponentFactoryStub",
+                "com.erencakir.bugundedoyduk.BugundeDoydukApp"
+            )
+        )
+        assertTrue(
+            AppIntegrityPolicy.isSuspiciousComponentFactoryOrAppClass(
+                null,
+                "bin.mt.signature.KillerApplication"
+            )
+        )
+
+        assertFalse(AppIntegrityPolicy.hasSuspiciousFdTargets(listOf("/dev/null", "socket:[12485]", "/data/app/base.apk")))
+        assertTrue(AppIntegrityPolicy.hasSuspiciousFdTargets(listOf("/dev/null", "/data/local/tmp/re.frida.server/frida-agent-64.so")))
+        assertTrue(AppIntegrityPolicy.hasSuspiciousFdTargets(listOf("anon_inode:[linjector]")))
+
+        val cleanTcp = """
+            sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
+             0: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 12345
+        """.trimIndent()
+        val fridaTcp = """
+            sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
+             0: 00000000:69A2 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 54321
+        """.trimIndent()
+        assertFalse(AppIntegrityPolicy.hasFridaListeningPort(cleanTcp))
+        assertTrue(AppIntegrityPolicy.hasFridaListeningPort(fridaTcp))
+
+        val pmsSpoofReport = AppIntegrityPolicy.evaluate(
+            packageName = AppIntegrityPolicy.EXPECTED_PACKAGE_NAME,
+            isDebugBuild = false,
+            signingCertSha256List = listOf(AppIntegrityPolicy.RELEASE_CERT_SHA256),
+            installerPackageName = AppIntegrityPolicy.PLAY_STORE_INSTALLER,
+            isPmsSignatureSpoofDetected = true
+        )
+        assertFalse(pmsSpoofReport.isAuthentic)
+        assertEquals(IntegrityStatus.PMS_SIGNATURE_SPOOF, pmsSpoofReport.status)
     }
 
     @Test

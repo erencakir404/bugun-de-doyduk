@@ -46,6 +46,7 @@ fun ReportContentDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
+            com.erencakir.bugundedoyduk.ui.security.SecureChildWindowEffect()
             Text(
                 text = "Yemek Dışı Olumsuz Davranış Bildir",
                 style = MaterialTheme.typography.titleLarge

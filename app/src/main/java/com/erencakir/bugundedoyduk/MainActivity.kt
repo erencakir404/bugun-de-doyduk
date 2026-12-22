@@ -54,11 +54,14 @@ import androidx.lifecycle.lifecycleScope
 import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
 import com.erencakir.bugundedoyduk.domain.IntegrityReport
 import com.erencakir.bugundedoyduk.domain.ModerationPolicy
+import com.erencakir.bugundedoyduk.ui.components.RecipePhotoHelper
 import com.erencakir.bugundedoyduk.ui.navigation.BugundeDoydukRoot
+import com.erencakir.bugundedoyduk.ui.security.ProvideGlobalWindowSecurity
 import com.erencakir.bugundedoyduk.ui.theme.BugundeDoydukTheme
 import com.erencakir.bugundedoyduk.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.system.exitProcess
 
 class MainActivity : ComponentActivity() {
@@ -66,6 +69,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Dış kaynaklı güvenilmeyen Intent extra yüklerini temizle (Intent fuzzing / deep-link injection engeli)
+        runCatching { intent?.replaceExtras(Bundle()) }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
@@ -116,7 +121,7 @@ class MainActivity : ComponentActivity() {
 
         // Yönetici (admin) her zaman ekran görüntüsü & video kaydı alabilir.
         // Diğer tüm kullanıcılar yalnızca yönetici küresel izni AÇIK yaptığında alabilir; kapalıysa FLAG_SECURE kilitlidir!
-        val bootIsAdmin = ModerationPolicy.isAdminEmail(appContainer.authRepository.currentUser.value?.email)
+        val bootIsAdmin = ModerationPolicy.isVerifiedAdmin(appContainer.authRepository.currentUser.value)
         val bootAllowPublic = appContainer.themePreferenceManager.adminReportScreenshotsAllowed.value
         if (!BuildConfig.DEBUG && !bootIsAdmin && !bootAllowPublic) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -129,7 +134,7 @@ class MainActivity : ComponentActivity() {
             val themeMode by appContainer.themePreferenceManager.themeMode.collectAsStateWithLifecycle()
             val currentUser by appContainer.authRepository.currentUser.collectAsStateWithLifecycle()
             val allowPublicScreenshots by appContainer.themePreferenceManager.adminReportScreenshotsAllowed.collectAsStateWithLifecycle()
-            val isAuthorizedAdmin = ModerationPolicy.isAdminEmail(currentUser?.email)
+            val isAuthorizedAdmin = ModerationPolicy.isVerifiedAdmin(currentUser)
             // Yönetici her zaman serbest; diğer kullanıcılar yalnızca küresel izin açıksa serbest
             val shouldBlockScreenshots = !BuildConfig.DEBUG && !isAuthorizedAdmin && !allowPublicScreenshots
 
@@ -141,7 +146,7 @@ class MainActivity : ComponentActivity() {
             }
             val view = LocalView.current
             if (!view.isInEditMode) {
-                SideEffect {
+                LaunchedEffect(useDarkTheme, shouldBlockScreenshots) {
                     val controller = WindowCompat.getInsetsController(window, view)
                     controller.isAppearanceLightStatusBars = !useDarkTheme
                     controller.isAppearanceLightNavigationBars = !useDarkTheme
@@ -150,7 +155,6 @@ class MainActivity : ComponentActivity() {
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     }
-                    // Otomatik USB UI-ağacı / erişilebilirlik veri kazıma koruması her zaman aktif
                     if (!BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                         window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
                         view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
@@ -158,12 +162,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Sürekli çalışma zamanı bekçisi (Watchdog): oturum sırasında debugger/ptrace/Frida bağlanırsa anında dondurur ve sonlandırır
+            // Sürekli çalışma zamanı bekçisi (Watchdog): arka plan iş parçacığında (Dispatchers.Default) çalışır;
+            // ana UI iş parçacığını 1 ms bile kilitlemeden debugger/ptrace/Frida tespiti yapar.
             LaunchedEffect(Unit) {
                 if (!BuildConfig.DEBUG) {
                     while (true) {
-                        delay(5_000L)
-                        val liveReport = AppIntegrityGuard.evaluateInstall(this@MainActivity, forceRecheck = true)
+                        delay(15_000L)
+                        val liveReport = withContext(Dispatchers.Default) {
+                            AppIntegrityGuard.evaluateInstall(this@MainActivity, forceRecheck = true)
+                        }
                         if (!liveReport.isAuthentic) {
                             integrityReport = liveReport
                             enforceHardFreeze()
@@ -176,25 +183,30 @@ class MainActivity : ComponentActivity() {
             }
 
             BugundeDoydukTheme(darkTheme = useDarkTheme) {
-                val report = integrityReport
-                if (report != null && !report.isAuthentic) {
-                    BackHandler(enabled = true) { /* Geri tuşu tamamen kilitli */ }
-                    TamperLockScreen(
-                        report = report,
-                        onOpenOfficialStore = {
-                            runCatching {
-                                startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://play.google.com/store/apps/details?id=com.erencakir.bugundedoyduk")
+                ProvideGlobalWindowSecurity(
+                    shouldBlockScreenshots = shouldBlockScreenshots,
+                    activityWindow = window
+                ) {
+                    val report = integrityReport
+                    if (report != null && !report.isAuthentic) {
+                        BackHandler(enabled = true) { /* Geri tuşu tamamen kilitli */ }
+                        TamperLockScreen(
+                            report = report,
+                            onOpenOfficialStore = {
+                                runCatching {
+                                    startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://play.google.com/store/apps/details?id=com.erencakir.bugundedoyduk")
+                                        )
                                     )
-                                )
-                            }
-                        },
-                        onExit = { terminateTamperedProcess() }
-                    )
-                } else {
-                    BugundeDoydukRoot(container = appContainer)
+                                }
+                            },
+                            onExit = { terminateTamperedProcess() }
+                        )
+                    } else {
+                        BugundeDoydukRoot(container = appContainer)
+                    }
                 }
             }
         }
@@ -217,28 +229,39 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        val report = AppIntegrityGuard.evaluateInstall(this, forceRecheck = true)
-        integrityReport = report
         val app = application as BugundeDoydukApp
-        if (!report.isAuthentic || app.isIntegrityLocked) {
-            enforceHardFreeze()
-            return
-        }
-
         val appContainer = app.container
         // Uygulamaya geri dönüldüğünde ambiyans müziği kullanıcıda açıksa devam etsin
         appContainer.ambientMusicEngine.resumeFromBackground()
-        // Uygulama ön plana her döndüğünde (15 dk aralıkla, ETag 304 ile ~0 KB) otomatik fiyat kontrolü
-        lifecycleScope.launch(Dispatchers.IO) {
-            if (appContainer.connectivityObserver.isCurrentlyOnline()) {
-                appContainer.recipeRepository.autoSyncMarketPricesIfStale()
+
+        // Bütünlük kontrolü + ETag fiyat senkronunu arka plan iş parçacığında çalıştır (ana UI iş parçacığında 0 ms donma)
+        lifecycleScope.launch(Dispatchers.Default) {
+            val report = AppIntegrityGuard.evaluateInstall(this@MainActivity, forceRecheck = true)
+            withContext(Dispatchers.Main) {
+                integrityReport = report
+                if (!report.isAuthentic || app.isIntegrityLocked) {
+                    enforceHardFreeze()
+                }
+            }
+            if (report.isAuthentic && !app.isIntegrityLocked) {
+                withContext(Dispatchers.IO) {
+                    if (appContainer.connectivityObserver.isCurrentlyOnline()) {
+                        appContainer.recipeRepository.autoSyncMarketPricesIfStale()
+                    }
+                }
             }
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        intent.replaceExtras(Bundle())
+        super.onNewIntent(intent)
+    }
+
     override fun onStop() {
         super.onStop()
-        // Ana ekrana çıkıldığında veya başka uygulamaya geçildiğinde arka plan müziğini anında durdur
+        // Arka plana geçildiğinde geçici kamera önbelleğini sıfırlayarak temizle ve müziği durdur
+        RecipePhotoHelper.purgeTempCameraFiles(this)
         runCatching {
             (application as BugundeDoydukApp).container.ambientMusicEngine.pauseForBackground()
         }
