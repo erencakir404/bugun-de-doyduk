@@ -1,6 +1,7 @@
 package com.erencakir.bugundedoyduk.ui.navigation
 
 import android.Manifest
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -12,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,25 +25,28 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -84,12 +90,19 @@ import androidx.navigation.navArgument
 import com.erencakir.bugundedoyduk.AppContainer
 import com.erencakir.bugundedoyduk.R
 import com.erencakir.bugundedoyduk.data.voice.GlobalVoiceListener
+import com.erencakir.bugundedoyduk.data.voice.VoiceBargeInDetector
+import com.erencakir.bugundedoyduk.data.voice.VoiceSessionPhase
 import com.erencakir.bugundedoyduk.domain.AppVoiceAction
 import com.erencakir.bugundedoyduk.domain.AppVoiceAssistantEngine
 import com.erencakir.bugundedoyduk.domain.AppVoiceTab
+import com.erencakir.bugundedoyduk.domain.DietaryFilter
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.VoiceAssistantContext
 import com.erencakir.bugundedoyduk.ui.components.AmbientScreenBackground
+import com.erencakir.bugundedoyduk.ui.components.RecipePhotoHelper
+import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
+import com.erencakir.bugundedoyduk.ui.components.UiSoundEngine
+import com.erencakir.bugundedoyduk.ui.components.consumedTapSound
 import com.erencakir.bugundedoyduk.ui.components.gentleButtonWave
 import com.erencakir.bugundedoyduk.ui.components.naturalPressScale
 import com.erencakir.bugundedoyduk.ui.theme.SuccessGreen
@@ -131,8 +144,8 @@ data class BottomNavItem(
 )
 
 val bottomNavItems = listOf(
-    BottomNavItem(Routes.HOME, R.string.nav_recipes, Icons.Rounded.Home, Icons.Outlined.Home),
-    BottomNavItem(Routes.DISCOVER, R.string.nav_community, Icons.Rounded.Explore, Icons.Outlined.Explore),
+    BottomNavItem(Routes.HOME, R.string.nav_recipes, Icons.Rounded.Explore, Icons.Outlined.Explore),
+    BottomNavItem(Routes.DISCOVER, R.string.nav_community, Icons.Rounded.Storefront, Icons.Outlined.Storefront),
     BottomNavItem(Routes.SHARE, R.string.nav_share, Icons.Rounded.Add, Icons.Rounded.Add, isPrimaryAction = true),
     BottomNavItem(Routes.FAVORITES, R.string.nav_favorites, Icons.Rounded.Favorite, Icons.Outlined.FavoriteBorder),
     BottomNavItem(Routes.PROFILE, R.string.nav_profile, Icons.Rounded.Person, Icons.Outlined.PersonOutline)
@@ -155,18 +168,50 @@ fun BugundeDoydukRoot(container: AppContainer) {
     var detailGuidedSheetOpen by remember { mutableStateOf(false) }
     var externalMicBusy by remember { mutableStateOf(false) }
     var requestedDiscoverTab by remember { mutableStateOf<DiscoverTab?>(null) }
+    var requestedHomePantry by remember { mutableStateOf(false) }
+    var requestedDietaryFilter by remember { mutableStateOf<DietaryFilter?>(null) }
+    // Adım adım sekme geçmişi: Geri tuşu uygulamadan çıkmak yerine girilen sekmeleri sırayla geri sarar!
+    val tabVisitHistory = remember { mutableStateListOf(Routes.HOME) }
 
-    // Uygulama geneli eller serbest sesli asistan verileri (42 tarif, 66 ürün × 7 market, sepet)
-    val catalogRecipes by remember { container.recipeRepository.observeCatalogRecipes() }
-        .collectAsStateWithLifecycle(initialValue = emptyList())
-    val communityRecipes by remember { container.recipeRepository.observeCommunityRecipes() }
-        .collectAsStateWithLifecycle(initialValue = emptyList())
-    val allRecipes = remember(catalogRecipes, communityRecipes) { catalogRecipes + communityRecipes }
-    val allPrices by remember { container.recipeRepository.observePrices() }
-        .collectAsStateWithLifecycle(initialValue = emptyList())
-    val basketSummary by remember { container.shoppingListRepository.observeBasket() }
-        .collectAsStateWithLifecycle(initialValue = null)
-    val selectedCity by container.themePreferenceManager.selectedCity.collectAsStateWithLifecycle()
+    // Sesli asistan verileri Compose Snapshot yerine hafif arka plan referansında tutulur:
+    // Tarif açıldığında (`recordRecentRecipe`), favori değiştiğinde veya sepete ürün eklendiğinde
+    // kök `BugundeDoydukRoot` + `Scaffold` + `NavHost` ASLA yeniden çizilmez (0 kök recomposition)!
+    class VoiceDataHolder {
+        @Volatile var catalog: List<RecipeWithCost> = emptyList()
+        @Volatile var community: List<RecipeWithCost> = emptyList()
+        @Volatile var prices: List<com.erencakir.bugundedoyduk.data.model.IngredientPrice> = emptyList()
+        @Volatile var basket: com.erencakir.bugundedoyduk.data.repository.ShoppingBasketSummary? = null
+        @Volatile var city: String = com.erencakir.bugundedoyduk.domain.CityMarketCatalog.ALL_TURKEY
+        val allRecipes: List<RecipeWithCost> get() = catalog + community
+    }
+    val voiceData = remember { VoiceDataHolder() }
+
+    LaunchedEffect(container) {
+        var warmedUp = false
+        launch(kotlinx.coroutines.Dispatchers.Default) {
+            container.recipeRepository.observeCatalogRecipes().collect { list ->
+                voiceData.catalog = list
+                if (!warmedUp && list.isNotEmpty()) {
+                    warmedUp = true
+                    val topResIds = list.take(14).map { RecipePhotoMapper.drawableFor(it.recipe) }
+                    RecipePhotoHelper.warmUpDrawables(context, topResIds)
+                }
+            }
+        }
+        launch(kotlinx.coroutines.Dispatchers.Default) {
+            container.recipeRepository.observeCommunityRecipes().collect { voiceData.community = it }
+        }
+        launch(kotlinx.coroutines.Dispatchers.Default) {
+            container.recipeRepository.observePrices().collect { voiceData.prices = it }
+        }
+        launch(kotlinx.coroutines.Dispatchers.Default) {
+            container.shoppingListRepository.observeBasket().collect { voiceData.basket = it }
+        }
+        launch(kotlinx.coroutines.Dispatchers.Default) {
+            container.themePreferenceManager.selectedCity.collect { voiceData.city = it }
+        }
+    }
+
     val isSpeaking by container.voiceGuideManager.isSpeaking.collectAsStateWithLifecycle()
     val isLoadingAudio by container.voiceGuideManager.isLoadingAudio.collectAsStateWithLifecycle()
 
@@ -175,23 +220,52 @@ fun BugundeDoydukRoot(container: AppContainer) {
     var lastHeardText by remember { mutableStateOf<String?>(null) }
     var showAssistantCard by remember { mutableStateOf(false) }
 
-    val activeRecipe = remember(activeDetailRecipeId, allRecipes) {
-        activeDetailRecipeId?.let { id -> allRecipes.firstOrNull { it.recipe.id == id } }
-    }
-
-    fun navigateToTab(route: String) {
+    fun navigateToTab(route: String, recordHistory: Boolean = true) {
+        if (recordHistory && tabVisitHistory.lastOrNull() != route) {
+            tabVisitHistory.add(route)
+            if (tabVisitHistory.size > 16) {
+                tabVisitHistory.removeAt(0)
+            }
+        }
+        // Yalnızca sık dönülen ana liste sekmelerinin (HOME & DISCOVER) kaydırma durumunu bellekte tut;
+        // ağır form/ayar ekranları (SHARE, PROFILE) kapatıldığında bellekten anında düşsün!
+        val keepSaved = route == Routes.HOME || route == Routes.DISCOVER
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
             }
             launchSingleTop = true
-            restoreState = true
+            restoreState = keepSaved
         }
     }
 
+    fun openRecipeDetail(recipeId: String) {
+        container.themePreferenceManager.recordRecentRecipe(recipeId)
+        navController.navigate(Routes.detailRoute(recipeId))
+    }
+
     fun openDiscover(tab: DiscoverTab) {
-        requestedDiscoverTab = tab
-        navigateToTab(Routes.DISCOVER)
+        when (tab) {
+            DiscoverTab.PANTRY -> {
+                requestedHomePantry = true
+                navigateToTab(Routes.HOME)
+            }
+            DiscoverTab.COMMUNITY -> {
+                requestedDiscoverTab = DiscoverTab.COMMUNITY
+                navigateToTab(Routes.DISCOVER)
+            }
+            DiscoverTab.SHOPPING -> {
+                requestedDiscoverTab = DiscoverTab.SHOPPING
+                navigateToTab(Routes.DISCOVER)
+            }
+        }
+    }
+
+    // Adım adım Android Geri Tuşu: Sekmeler arası gezindiysen uygulamadan çıkmaz, bir önceki sekmeye döner!
+    BackHandler(enabled = showBottomBar && tabVisitHistory.size > 1) {
+        tabVisitHistory.removeAt(tabVisitHistory.lastIndex)
+        val previousTab = tabVisitHistory.lastOrNull() ?: Routes.HOME
+        navigateToTab(previousTab, recordHistory = false)
     }
 
     val listenerHolder = remember { arrayOfNulls<GlobalVoiceListener>(1) }
@@ -199,15 +273,18 @@ fun BugundeDoydukRoot(container: AppContainer) {
     val handleUtterance by rememberUpdatedState<(List<String>) -> Unit> { candidates ->
         val heard = candidates.firstOrNull().orEmpty()
         lastHeardText = heard
+        val currentRecipes = voiceData.allRecipes
+        val currentBasket = voiceData.basket
+        val activeRec = activeDetailRecipeId?.let { id -> currentRecipes.firstOrNull { it.recipe.id == id } }
         val assistantCtx = VoiceAssistantContext(
-            recipes = allRecipes,
-            prices = allPrices,
-            selectedCity = selectedCity,
-            activeRecipe = activeRecipe,
+            recipes = currentRecipes,
+            prices = voiceData.prices,
+            selectedCity = voiceData.city,
+            activeRecipe = activeRec,
             lastSuggestedRecipe = lastSuggestedRecipe,
-            shoppingItemNames = basketSummary?.entries?.map { it.name }.orEmpty(),
-            shoppingCheapestMarket = basketSummary?.marketTotals?.cheapestCheckoutMarket,
-            shoppingCheapestTotalTl = basketSummary?.marketTotals?.cheapestSingleCheckoutTotalTl
+            shoppingItemNames = currentBasket?.entries?.map { it.name }.orEmpty(),
+            shoppingCheapestMarket = currentBasket?.marketTotals?.cheapestCheckoutMarket,
+            shoppingCheapestTotalTl = currentBasket?.marketTotals?.cheapestSingleCheckoutTotalTl
         )
         val action = AppVoiceAssistantEngine.resolve(candidates, assistantCtx)
         if (action == null) {
@@ -241,7 +318,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
             }
             is AppVoiceAction.OpenRecipe -> {
                 lastSuggestedRecipe = action.recipe
-                navController.navigate(Routes.detailRoute(action.recipe.recipe.id))
+                openRecipeDetail(action.recipe.recipe.id)
                 if (action.startGuideImmediately) {
                     lastAssistantReply = action.spokenReply
                     showAssistantCard = false
@@ -262,6 +339,21 @@ fun BugundeDoydukRoot(container: AppContainer) {
                 scope.launch {
                     container.shoppingListRepository.addRecipeIngredients(action.recipe.recipe)
                 }
+                lastAssistantReply = action.spokenReply
+                showAssistantCard = true
+                container.voiceGuideManager.speak(action.spokenReply)
+            }
+            is AppVoiceAction.AddProductsToShoppingList -> {
+                scope.launch {
+                    container.shoppingListRepository.addDirectProducts(action.products)
+                }
+                lastAssistantReply = action.spokenReply
+                showAssistantCard = true
+                container.voiceGuideManager.speak(action.spokenReply)
+            }
+            is AppVoiceAction.ApplyDietaryFilter -> {
+                requestedDietaryFilter = action.filter
+                navigateToTab(Routes.HOME)
                 lastAssistantReply = action.spokenReply
                 showAssistantCard = true
                 container.voiceGuideManager.speak(action.spokenReply)
@@ -287,7 +379,12 @@ fun BugundeDoydukRoot(container: AppContainer) {
                 container.voiceGuideManager.speak(action.spokenReply)
             }
             is AppVoiceAction.GoBack -> {
-                navController.popBackStack()
+                if (currentRoute == Routes.DETAIL) {
+                    navController.popBackStack()
+                } else if (tabVisitHistory.size > 1) {
+                    tabVisitHistory.removeAt(tabVisitHistory.lastIndex)
+                    navigateToTab(tabVisitHistory.lastOrNull() ?: Routes.HOME, recordHistory = false)
+                }
                 lastAssistantReply = action.spokenReply
                 showAssistantCard = true
                 container.voiceGuideManager.speak(action.spokenReply)
@@ -307,24 +404,48 @@ fun BugundeDoydukRoot(container: AppContainer) {
     }
 
     val globalVoiceListener = remember {
-        GlobalVoiceListener(context) { candidates ->
-            handleUtterance(candidates)
-        }.also { listenerHolder[0] = it }
+        GlobalVoiceListener(
+            context = context,
+            onUtterance = { candidates ->
+                handleUtterance(candidates)
+            },
+            onSessionFinishedWithoutMatch = { msg ->
+                lastAssistantReply = msg
+            }
+        ).also { listenerHolder[0] = it }
     }
     val globalVoiceEnabled by globalVoiceListener.isEnabled.collectAsStateWithLifecycle()
+    val globalVoiceContinuous by globalVoiceListener.isContinuousMode.collectAsStateWithLifecycle()
     val globalVoiceListening by globalVoiceListener.isListening.collectAsStateWithLifecycle()
-    val globalVoiceRms by globalVoiceListener.rmsLevel.collectAsStateWithLifecycle()
-    val globalVoicePartial by globalVoiceListener.partialTranscript.collectAsStateWithLifecycle()
+    val globalVoicePhase by globalVoiceListener.phase.collectAsStateWithLifecycle()
+
+    // Barge-In: Asistan karşılama veya yanıt okurken kullanıcı konuşmaya başlarsa KENDİ SESİNİ ANINDA KESER!
+    val bargeInDetector = remember {
+        VoiceBargeInDetector(context) {
+            container.voiceGuideManager.stop()
+            globalVoiceListener.listenOnceNow(delayMs = 90L)
+        }
+    }
+
+    fun startFreshAssistantSession() {
+        container.ambientMusicEngine.setDucked(true)
+        showAssistantCard = true
+        lastHeardText = null
+        val welcome = "Dinliyorum. Tarif, ürün veya market sorabilirsin."
+        lastAssistantReply = welcome
+        container.voiceGuideManager.speak(welcome) {
+            bargeInDetector.stop()
+            if (showAssistantCard && !externalMicBusy) {
+                globalVoiceListener.listenOnceNow(delayMs = 140L)
+            }
+        }
+    }
 
     val globalAudioPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            globalVoiceListener.setEnabled(true)
-            showAssistantCard = true
-            val welcome = "Seni dinliyorum. Tarif açabilir, ürün ve market fiyatı sorabilir ya da sesli rehberi başlatabilirsin."
-            lastAssistantReply = welcome
-            container.voiceGuideManager.speak(welcome)
+            startFreshAssistantSession()
         } else {
             lastAssistantReply = "Sesli asistan için mikrofon izni gerekli."
             showAssistantCard = true
@@ -333,13 +454,28 @@ fun BugundeDoydukRoot(container: AppContainer) {
 
     val isGuidedOpen = quickGuideItem != null || detailGuidedSheetOpen
 
-    // GuidedCookingSheet, başka bir mikrofon işlemi veya konuşma aktifken global mikrofonu askıya al;
-    // sesli rehber konuşurken arka plan doğa müziğini otomatik kıs (audio ducking)
-    LaunchedEffect(isSpeaking, isLoadingAudio, isGuidedOpen, externalMicBusy, currentRoute) {
+    // GuidedCookingSheet, başka bir mikrofon işlemi veya TTS aktifken global SpeechRecognizer'ı askıya al;
+    // asistan paneli açıkken veya konuşurken arka plan müziğini ANINDA TAMAMEN SUSTUR (0 ms sızıntı).
+    LaunchedEffect(isSpeaking, isLoadingAudio, isGuidedOpen, externalMicBusy, currentRoute, showAssistantCard, globalVoiceEnabled, globalVoiceListening) {
         globalVoiceListener.setSuspended(
             isSpeaking || isLoadingAudio || isGuidedOpen || externalMicBusy || currentRoute == Routes.SPLASH
         )
-        container.ambientMusicEngine.setDucked(isSpeaking || isLoadingAudio || globalVoiceListening)
+        val shouldHardMuteMusic = isSpeaking || isLoadingAudio || showAssistantCard || globalVoiceEnabled || globalVoiceListening || isGuidedOpen || externalMicBusy
+        container.ambientMusicEngine.setDucked(shouldHardMuteMusic)
+        UiSoundEngine.setMutedForVoice(globalVoiceListening)
+    }
+
+    // Barge-in yalnızca asistan kendi sesini okurken aktifleşir (SpeechRecognizer kapalıyken!)
+    LaunchedEffect(isSpeaking, showAssistantCard, isGuidedOpen, externalMicBusy, globalVoiceListening) {
+        if (isSpeaking && showAssistantCard && !isGuidedOpen && !externalMicBusy && !globalVoiceListening) {
+            bargeInDetector.start()
+        } else {
+            bargeInDetector.stop()
+        }
+    }
+
+    DisposableEffect(bargeInDetector) {
+        onDispose { bargeInDetector.stop() }
     }
 
     // Sesli asistan açıkken ekran kilitlenmesin
@@ -359,7 +495,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
         onDispose { globalVoiceListener.release() }
     }
 
-    // Uygulama açılırken rahatlatıcı müzik otomatik başlar (kullanıcı Profil'den kapatmadıysa)
+    // Uygulama açılırken rahatlatıcı müzik otomatik başlar
     LaunchedEffect(Unit) {
         container.ambientMusicEngine.startIfUserEnabled()
     }
@@ -368,6 +504,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
     }
 
     Scaffold(
+        modifier = Modifier.consumedTapSound(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
@@ -400,13 +537,20 @@ fun BugundeDoydukRoot(container: AppContainer) {
                 .fillMaxSize()
                 .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
-            // Yalnızca arka arayüzde (kartların ve butonların arkasında) harlanan ince çizgi ateş animasyonu
+            // Yalnızca arka arayüzde: opak Detay ekranında veya tam ekran Sesli Rehber açıkken %0 GPU harcaması için duraklatılır
             if (currentRoute != null && currentRoute != Routes.SPLASH) {
-                AmbientScreenBackground(modifier = Modifier.fillMaxSize())
+                AmbientScreenBackground(
+                    modifier = Modifier.fillMaxSize(),
+                    paused = currentRoute == Routes.DETAIL || isGuidedOpen
+                )
             }
             NavHost(
                 navController = navController,
-                startDestination = Routes.SPLASH
+                startDestination = Routes.SPLASH,
+                enterTransition = { fadeIn(tween(130)) },
+                exitTransition = { fadeOut(tween(90)) },
+                popEnterTransition = { fadeIn(tween(120)) },
+                popExitTransition = { fadeOut(tween(90)) }
             ) {
                 composable(Routes.SPLASH) {
                     SplashScreen(
@@ -422,37 +566,38 @@ fun BugundeDoydukRoot(container: AppContainer) {
                         factory = HomeViewModel.factory(
                             repository = container.recipeRepository,
                             shoppingListRepository = container.shoppingListRepository,
-                            authRepository = container.authRepository
+                            authRepository = container.authRepository,
+                            themePreferenceManager = container.themePreferenceManager
                         )
                     )
                     HomeScreen(
                         viewModel = homeVm,
-                        onRecipeClick = { id -> navController.navigate(Routes.detailRoute(id)) },
+                        onRecipeClick = { id -> openRecipeDetail(id) },
                         onQuickGuideClick = { item -> quickGuideItem = item },
                         onOpenShoppingList = { openDiscover(DiscoverTab.SHOPPING) },
                         onOpenDiscover = { openDiscover(DiscoverTab.PANTRY) },
                         onOpenCommunity = { openDiscover(DiscoverTab.COMMUNITY) },
                         onOpenProfile = { navigateToTab(Routes.PROFILE) },
+                        onOpenShare = { navigateToTab(Routes.SHARE) },
+                        requestedPantryOpen = requestedHomePantry,
+                        onConsumedPantryOpen = { requestedHomePantry = false },
+                        requestedDietaryFilter = requestedDietaryFilter,
+                        onConsumedDietaryFilter = { requestedDietaryFilter = null },
                         onExternalMicActive = { busy -> externalMicBusy = busy },
                         onStartVoiceAssistant = {
-                            if (globalVoiceEnabled) {
-                                if (isSpeaking) {
-                                    container.voiceGuideManager.stop()
-                                } else {
-                                    globalVoiceListener.setEnabled(false)
-                                    showAssistantCard = false
-                                }
+                            if (showAssistantCard && (isSpeaking || globalVoiceListening || globalVoiceEnabled)) {
+                                bargeInDetector.stop()
+                                container.voiceGuideManager.stop()
+                                globalVoiceListener.setEnabled(false)
+                                showAssistantCard = false
                             } else if (globalVoiceListener.hasAudioPermission()) {
-                                globalVoiceListener.setEnabled(true)
-                                showAssistantCard = true
-                                val welcome = "Seni dinliyorum. Tarif açabilir, ürün ve market fiyatı sorabilir ya da sesli rehberi başlatabilirsin."
-                                lastAssistantReply = welcome
-                                container.voiceGuideManager.speak(welcome)
+                                startFreshAssistantSession()
                             } else {
                                 globalAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             }
                         },
-                        isVoiceAssistantActive = globalVoiceEnabled || isSpeaking
+                        isVoiceAssistantActive = showAssistantCard || globalVoiceEnabled || isSpeaking,
+                        isVoiceSpeaking = isSpeaking || isLoadingAudio
                     )
                 }
                 composable(Routes.DISCOVER) {
@@ -462,7 +607,8 @@ fun BugundeDoydukRoot(container: AppContainer) {
                             shoppingListRepository = container.shoppingListRepository,
                             connectivityObserver = container.connectivityObserver,
                             priceAlertRepository = container.priceAlertRepository,
-                            themePreferenceManager = container.themePreferenceManager
+                            themePreferenceManager = container.themePreferenceManager,
+                            savingsScorecardStore = container.savingsScorecardStore
                         )
                     )
                     DiscoverScreen(
@@ -470,7 +616,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
                         moderationRepository = container.moderationRepository,
                         requestedTab = requestedDiscoverTab,
                         onRequestedTabConsumed = { requestedDiscoverTab = null },
-                        onRecipeClick = { id -> navController.navigate(Routes.detailRoute(id)) },
+                        onRecipeClick = { id -> openRecipeDetail(id) },
                         onQuickGuideClick = { item -> quickGuideItem = item },
                         onShareClick = { navigateToTab(Routes.SHARE) }
                     )
@@ -497,10 +643,24 @@ fun BugundeDoydukRoot(container: AppContainer) {
                     val favVm: FavoritesViewModel = viewModel(
                         factory = FavoritesViewModel.factory(container.recipeRepository)
                     )
+                    val recentIds by container.themePreferenceManager.recentRecipeIds.collectAsStateWithLifecycle()
+                    val catList by remember { container.recipeRepository.observeCatalogRecipes() }
+                        .collectAsStateWithLifecycle(initialValue = voiceData.catalog)
+                    val commList by remember { container.recipeRepository.observeCommunityRecipes() }
+                        .collectAsStateWithLifecycle(initialValue = voiceData.community)
+                    val localRecent = remember(recentIds, catList, commList) {
+                        if (recentIds.isEmpty()) emptyList()
+                        else {
+                            val byId = (catList + commList).associateBy { it.recipe.id }
+                            recentIds.mapNotNull { byId[it] }
+                        }
+                    }
                     FavoritesScreen(
                         viewModel = favVm,
-                        onRecipeClick = { id -> navController.navigate(Routes.detailRoute(id)) },
-                        onQuickGuideClick = { item -> quickGuideItem = item }
+                        onRecipeClick = { id -> openRecipeDetail(id) },
+                        onQuickGuideClick = { item -> quickGuideItem = item },
+                        recentRecipes = localRecent,
+                        onExploreClick = { navigateToTab(Routes.HOME) }
                     )
                 }
                 composable(Routes.PROFILE) {
@@ -513,12 +673,13 @@ fun BugundeDoydukRoot(container: AppContainer) {
                             voiceGuideManager = container.voiceGuideManager,
                             themePreferenceManager = container.themePreferenceManager,
                             shoppingListRepository = container.shoppingListRepository,
-                            moderationRepository = container.moderationRepository
+                            moderationRepository = container.moderationRepository,
+                            savingsScorecardStore = container.savingsScorecardStore
                         )
                     )
                     ProfileScreen(
                         viewModel = profileVm,
-                        onRecipeClick = { id -> navController.navigate(Routes.detailRoute(id)) },
+                        onRecipeClick = { id -> openRecipeDetail(id) },
                         onQuickGuideClick = { item -> quickGuideItem = item },
                         onOpenShoppingList = { openDiscover(DiscoverTab.SHOPPING) }
                     )
@@ -537,13 +698,15 @@ fun BugundeDoydukRoot(container: AppContainer) {
                             shoppingListRepository = container.shoppingListRepository
                         )
                     )
+                    val detailPrices by remember { container.recipeRepository.observePrices() }
+                        .collectAsStateWithLifecycle(initialValue = voiceData.prices)
                     DetailScreen(
                         viewModel = detailVm,
                         voiceGuideManager = container.voiceGuideManager,
                         ai33VoiceClient = container.ai33VoiceClient,
                         moderationRepository = container.moderationRepository,
                         priceAlertRepository = container.priceAlertRepository,
-                        allPrices = allPrices,
+                        allPrices = detailPrices,
                         onBack = { navController.popBackStack() },
                         onNavigateToProfile = { navigateToTab(Routes.PROFILE) },
                         onGuidedSheetVisibleChange = { visible -> detailGuidedSheetOpen = visible }
@@ -556,37 +719,47 @@ fun BugundeDoydukRoot(container: AppContainer) {
             if (currentRoute != null && currentRoute != Routes.SPLASH && !isGuidedOpen && (showAssistantCard || globalVoiceEnabled)) {
                 GlobalVoiceAssistantOverlay(
                     enabled = globalVoiceEnabled,
-                    listening = globalVoiceListening || (globalVoiceEnabled && !(isSpeaking || isLoadingAudio)),
+                    continuousMode = globalVoiceContinuous,
+                    listening = globalVoiceListening,
+                    phase = globalVoicePhase,
                     speaking = isSpeaking || isLoadingAudio,
-                    rmsLevel = globalVoiceRms,
-                    partialTranscript = globalVoicePartial,
+                    rmsLevelFlow = globalVoiceListener.rmsLevel,
+                    partialTranscriptFlow = globalVoiceListener.partialTranscript,
                     lastHeard = lastHeardText,
                     lastReply = lastAssistantReply,
                     showCard = showAssistantCard,
+                    onToggleContinuous = {
+                        val next = !globalVoiceContinuous
+                        globalVoiceListener.setContinuousMode(next)
+                    },
                     onToggleAssistant = {
-                        if (globalVoiceEnabled) {
-                            if (isSpeaking) {
-                                container.voiceGuideManager.stop()
-                            } else {
-                                globalVoiceListener.setEnabled(false)
-                                showAssistantCard = false
-                            }
+                        if (isSpeaking || isLoadingAudio) {
+                            // Kullanıcı konuşmaya hazır → asistanı anında sustur ve hemen dinlemeye başla!
+                            bargeInDetector.stop()
+                            container.voiceGuideManager.stop()
+                            globalVoiceListener.listenOnceNow(delayMs = 80L)
+                        } else if (globalVoiceListening || globalVoiceEnabled) {
+                            globalVoiceListener.setEnabled(false)
                         } else if (globalVoiceListener.hasAudioPermission()) {
-                            globalVoiceListener.setEnabled(true)
-                            showAssistantCard = true
-                            val welcome = "Seni dinliyorum. Tarif açabilir, ürün ve market fiyatı sorabilir ya da sesli rehberi başlatabilirsin."
-                            lastAssistantReply = welcome
-                            container.voiceGuideManager.speak(welcome)
+                            container.ambientMusicEngine.setDucked(true)
+                            globalVoiceListener.listenOnceNow(delayMs = 80L)
                         } else {
                             globalAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
                     },
                     onDismissCard = {
+                        bargeInDetector.stop()
                         globalVoiceListener.setEnabled(false)
                         container.voiceGuideManager.stop()
+                        container.ambientMusicEngine.setDucked(false)
                         showAssistantCard = false
                     },
-                    onQuickPrompt = { prompt -> handleUtterance(listOf(prompt)) },
+                    onQuickPrompt = { prompt ->
+                        bargeInDetector.stop()
+                        globalVoiceListener.setEnabled(false)
+                        container.voiceGuideManager.stop()
+                        handleUtterance(listOf(prompt))
+                    },
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .let { mod -> if (!showBottomBar) mod.navigationBarsPadding() else mod }
@@ -611,21 +784,26 @@ fun BugundeDoydukRoot(container: AppContainer) {
 @Composable
 private fun GlobalVoiceAssistantOverlay(
     enabled: Boolean,
+    continuousMode: Boolean,
     listening: Boolean,
+    phase: VoiceSessionPhase,
     speaking: Boolean,
-    rmsLevel: Float,
-    partialTranscript: String,
+    rmsLevelFlow: kotlinx.coroutines.flow.StateFlow<Float>,
+    partialTranscriptFlow: kotlinx.coroutines.flow.StateFlow<String>,
     lastHeard: String?,
     lastReply: String?,
     showCard: Boolean,
+    onToggleContinuous: () -> Unit,
     onToggleAssistant: () -> Unit,
     onDismissCard: () -> Unit,
     onQuickPrompt: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val rmsLevel by rmsLevelFlow.collectAsStateWithLifecycle()
+    val partialTranscript by partialTranscriptFlow.collectAsStateWithLifecycle()
     val pillBg by animateColorAsState(
         targetValue = when {
-            enabled && speaking -> Terracotta
+            speaking -> Terracotta
             listening -> SuccessGreen
             else -> MaterialTheme.colorScheme.primary
         },
@@ -648,19 +826,34 @@ private fun GlobalVoiceAssistantOverlay(
             enter = fadeIn(tween(150)),
             exit = fadeOut(tween(150))
         ) {
+            val statusAccent = when {
+                speaking -> Terracotta
+                listening -> SuccessGreen
+                phase == VoiceSessionPhase.PROCESSING -> MaterialTheme.colorScheme.tertiary
+                phase == VoiceSessionPhase.ERROR -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.primary
+            }
+            val statusHeadline = when {
+                speaking -> "Konuşuyor…"
+                listening -> "Dinliyorum…"
+                phase == VoiceSessionPhase.PROCESSING -> "Yanıt hazırlanıyor…"
+                phase == VoiceSessionPhase.ERROR -> "Tekrar dene"
+                else -> "Hazır • Konuş'a dokun"
+            }
+
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = BorderStroke(
-                    width = if (listening) 1.5.dp else 1.dp,
-                    color = if (listening) SuccessGreen else MaterialTheme.colorScheme.outlineVariant
+                    width = if (listening || speaking || phase == VoiceSessionPhase.PROCESSING) 1.5.dp else 1.dp,
+                    color = statusAccent.copy(alpha = if (listening || speaking) 0.85f else 0.45f)
                 ),
-                shadowElevation = 8.dp,
+                shadowElevation = 10.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -669,62 +862,114 @@ private fun GlobalVoiceAssistantOverlay(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(dotSize)
                                     .clip(CircleShape)
-                                    .background(if (speaking) Terracotta else if (listening) SuccessGreen else MaterialTheme.colorScheme.primary)
+                                    .background(statusAccent)
                             )
                             Text(
-                                text = when {
-                                    speaking -> "Yanıtlıyor..."
-                                    listening -> "Dinliyor..."
-                                    else -> "Sesli Asistan"
-                                },
-                                style = MaterialTheme.typography.titleSmall,
+                                text = statusHeadline,
+                                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp),
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(
+                            onClick = onToggleContinuous,
+                            shape = CircleShape,
+                            color = if (continuousMode) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (continuousMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier.naturalPressScale(0.94f)
+                        ) {
+                            Text(
+                                text = if (continuousMode) "Sürekli: Açık" else "Bas-Konuş",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (continuousMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
                         IconButton(
                             onClick = onDismissCard,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(30.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Kapat",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
 
                     val liveHeard = partialTranscript.takeIf { it.isNotBlank() && listening } ?: lastHeard
                     if (!liveHeard.isNullOrBlank()) {
-                        Text(
-                            text = "Duyulan: \"$liveHeard\"",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Duyulan: \"$liveHeard\"",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 14.5.sp,
+                                    lineHeight = 20.sp
+                                ),
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
                     }
 
                     if (!lastReply.isNullOrBlank()) {
-                        Text(
-                            text = lastReply,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 190.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 13.dp, vertical = 11.dp)
+                            ) {
+                                Text(
+                                    text = lastReply,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontSize = 15.5.sp,
+                                        lineHeight = 23.sp
+                                    ),
+                                    fontWeight = FontWeight.Normal,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                     }
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
                             "Ayran en ucuz hangi markette",
@@ -736,13 +981,16 @@ private fun GlobalVoiceAssistantOverlay(
                                 onClick = { onQuickPrompt(sample) },
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.naturalPressScale(0.95f)
                             ) {
                                 Text(
                                     text = "\"$sample\"",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp),
+                                    fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                 )
                             }
                         }
@@ -751,20 +999,19 @@ private fun GlobalVoiceAssistantOverlay(
             }
         }
 
-        val pillContentColor = if (listening || (enabled && speaking)) {
+        val pillContentColor = if (listening || speaking) {
             Color.White
         } else {
             MaterialTheme.colorScheme.onPrimary
         }
 
-        // Yalnızca aktif dinleme veya konuşma sırasında canlı durum hapını göster;
-        // bekleme modunda ekranda hiçbir yüzen yuvarlak buton bırakma.
-        if (enabled || listening || speaking) {
+        if (showCard || enabled || listening || speaking) {
             Surface(
                 onClick = onToggleAssistant,
                 shape = CircleShape,
                 color = pillBg,
-                shadowElevation = 6.dp
+                shadowElevation = 6.dp,
+                modifier = Modifier.naturalPressScale(0.94f)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -779,9 +1026,9 @@ private fun GlobalVoiceAssistantOverlay(
                     )
                     Text(
                         text = when {
-                            enabled && speaking -> "Yanıtlıyor..."
-                            listening -> "● Dinliyor..."
-                            else -> "Sesli Asistan"
+                            speaking -> "Sustur & Konuş"
+                            listening -> "● Dinliyorum (Bitir)"
+                            else -> "Konuş"
                         },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,

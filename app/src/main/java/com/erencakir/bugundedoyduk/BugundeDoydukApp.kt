@@ -1,10 +1,13 @@
 package com.erencakir.bugundedoyduk
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import androidx.work.WorkManager
 import com.erencakir.bugundedoyduk.data.price.PriceSyncWorker
 import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
 import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
+import com.erencakir.bugundedoyduk.ui.components.RecipePhotoHelper
+import com.erencakir.bugundedoyduk.ui.components.UiSoundEngine
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
@@ -46,8 +49,11 @@ class BugundeDoydukApp : Application() {
             }
         }
         container = AppContainer(this)
+        UiSoundEngine.ensureLoaded(this)
 
         appScope.launch {
+            // Kalıntı geçici kamera dosyalarını açılışta temizle
+            RecipePhotoHelper.purgeTempCameraFiles(this@BugundeDoydukApp)
             // Arka planda 6 saatte bir (internet bağlıyken) otomatik 7 market fiyat güncellemesi
             PriceSyncWorker.schedule(this@BugundeDoydukApp)
             container.recipeRepository.ensureSeeded()
@@ -77,5 +83,17 @@ class BugundeDoydukApp : Application() {
                     }
                 }
         }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        RecipePhotoHelper.onTrimMemory(level)
+    }
+
+    @Suppress("DEPRECATION")
+    @Deprecated("Deprecated in Java")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        RecipePhotoHelper.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
     }
 }

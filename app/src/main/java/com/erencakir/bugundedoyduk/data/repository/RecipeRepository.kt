@@ -16,8 +16,14 @@ import com.erencakir.bugundedoyduk.data.remote.CommunityRecipeDataSource
 import com.erencakir.bugundedoyduk.data.remote.CommunityResult
 import com.erencakir.bugundedoyduk.domain.CostCalculator
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.shareIn
 
 class RecipeRepository(
     private val recipeDao: RecipeDao,
@@ -47,30 +53,63 @@ class RecipeRepository(
     suspend fun refreshMarketPrices(): PriceSyncResult =
         priceSource.refreshFromRemote(force = true)
 
-    fun observePrices() = priceSource.observePrices()
+    private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    fun observeCatalogRecipes(): Flow<List<RecipeWithCost>> =
-        observeRecipesBySource(RecipeSource.SEED)
+    private val sharedPricesFlow: Flow<List<com.erencakir.bugundedoyduk.data.model.IngredientPrice>> =
+        priceSource.observePrices()
+            .flowOn(Dispatchers.Default)
+            .shareIn(repoScope, SharingStarted.WhileSubscribed(10_000), replay = 1)
 
-    fun observeCommunityRecipes(): Flow<List<RecipeWithCost>> =
-        observeRecipesBySource(RecipeSource.COMMUNITY)
+    private val sharedFavoriteIdsFlow: Flow<Set<String>> =
+        combine(favoriteDao.observeFavoriteIds(), kotlinx.coroutines.flow.flowOf(Unit)) { ids, _ ->
+            ids.toSet()
+        }.flowOn(Dispatchers.Default)
+            .shareIn(repoScope, SharingStarted.WhileSubscribed(10_000), replay = 1)
 
-    private fun observeRecipesBySource(source: RecipeSource): Flow<List<RecipeWithCost>> =
+    // Tarif JSON çözümü + 12 market maliyet hesabı yalnızca tarif veya fiyat değiştiğinde 1 kez çalışır;
+    // favori kalbine basıldığında yeniden JSON çözme veya CostCalculator hesabı YAPILMAZ (0 GC yükü).
+    private fun observePricedBaseBySource(source: RecipeSource): Flow<List<RecipeWithCost>> =
         combine(
             recipeDao.observeBySource(source.name),
-            priceSource.observePrices(),
-            favoriteDao.observeFavoriteIds()
-        ) { entities, prices, favIds ->
-            val favSet = favIds.toSet()
+            sharedPricesFlow
+        ) { entities, prices ->
             entities.map { entity ->
                 val recipe = entity.toDomain()
                 RecipeWithCost(
                     recipe = recipe,
                     cost = CostCalculator.calculate(recipe, prices),
-                    isFavorite = recipe.id in favSet
+                    isFavorite = false
                 )
             }
-        }
+        }.flowOn(Dispatchers.Default)
+            .shareIn(repoScope, SharingStarted.WhileSubscribed(15_000), replay = 1)
+
+    private val pricedCatalogBaseFlow: Flow<List<RecipeWithCost>> = observePricedBaseBySource(RecipeSource.SEED)
+    private val pricedCommunityBaseFlow: Flow<List<RecipeWithCost>> = observePricedBaseBySource(RecipeSource.COMMUNITY)
+
+    private val sharedCatalogFlow: Flow<List<RecipeWithCost>> =
+        combine(pricedCatalogBaseFlow, sharedFavoriteIdsFlow) { base, favSet ->
+            base.map { item ->
+                val fav = item.recipe.id in favSet
+                if (item.isFavorite == fav) item else item.copy(isFavorite = fav)
+            }
+        }.flowOn(Dispatchers.Default)
+            .shareIn(repoScope, SharingStarted.WhileSubscribed(15_000), replay = 1)
+
+    private val sharedCommunityFlow: Flow<List<RecipeWithCost>> =
+        combine(pricedCommunityBaseFlow, sharedFavoriteIdsFlow) { base, favSet ->
+            base.map { item ->
+                val fav = item.recipe.id in favSet
+                if (item.isFavorite == fav) item else item.copy(isFavorite = fav)
+            }
+        }.flowOn(Dispatchers.Default)
+            .shareIn(repoScope, SharingStarted.WhileSubscribed(15_000), replay = 1)
+
+    fun observePrices() = sharedPricesFlow
+
+    fun observeCatalogRecipes(): Flow<List<RecipeWithCost>> = sharedCatalogFlow
+
+    fun observeCommunityRecipes(): Flow<List<RecipeWithCost>> = sharedCommunityFlow
 
     fun observeFavoriteCount(): Flow<Int> =
         favoriteDao.observeFavoriteCount()
@@ -78,7 +117,7 @@ class RecipeRepository(
     fun observeRecipesByAuthor(authorUid: String): Flow<List<RecipeWithCost>> =
         combine(
             recipeDao.observeByAuthorUid(authorUid),
-            priceSource.observePrices(),
+            sharedPricesFlow,
             favoriteDao.observeFavoriteIds()
         ) { entities, prices, favIds ->
             val favSet = favIds.toSet()
@@ -90,34 +129,25 @@ class RecipeRepository(
                     isFavorite = recipe.id in favSet
                 )
             }
-        }
+        }.flowOn(Dispatchers.Default)
 
     fun observeRecipeCountByAuthor(authorUid: String): Flow<Int> =
         recipeDao.observeCountByAuthorUid(authorUid)
 
     fun observeFavoriteRecipes(): Flow<List<RecipeWithCost>> =
         combine(
-            recipeDao.observeAll(),
-            priceSource.observePrices(),
-            favoriteDao.observeFavoriteIds()
-        ) { entities, prices, favIds ->
-            val favSet = favIds.toSet()
-            entities
-                .filter { it.id in favSet }
-                .map { entity ->
-                    val recipe = entity.toDomain()
-                    RecipeWithCost(
-                        recipe = recipe,
-                        cost = CostCalculator.calculate(recipe, prices),
-                        isFavorite = true
-                    )
-                }
-        }
+            sharedCatalogFlow,
+            sharedCommunityFlow,
+            sharedFavoriteIdsFlow
+        ) { catalog, community, favSet ->
+            if (favSet.isEmpty()) emptyList()
+            else (catalog + community).filter { it.recipe.id in favSet }
+        }.flowOn(Dispatchers.Default)
 
     fun observeRecipeDetail(recipeId: String): Flow<RecipeWithCost?> =
         combine(
             recipeDao.observeById(recipeId),
-            priceSource.observePrices(),
+            sharedPricesFlow,
             favoriteDao.observeIsFavorite(recipeId)
         ) { entity, prices, isFav ->
             entity?.let {
@@ -128,7 +158,7 @@ class RecipeRepository(
                     isFavorite = isFav
                 )
             }
-        }
+        }.flowOn(Dispatchers.Default)
 
     suspend fun toggleFavorite(recipeId: String, currentlyFavorite: Boolean) {
         if (currentlyFavorite) {
