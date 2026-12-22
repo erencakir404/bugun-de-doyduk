@@ -56,6 +56,16 @@ sealed interface AppVoiceAction {
         override val spokenReply: String
     ) : AppVoiceAction
 
+    data class AddProductsToShoppingList(
+        val products: List<IngredientPrice>,
+        override val spokenReply: String
+    ) : AppVoiceAction
+
+    data class ApplyDietaryFilter(
+        val filter: DietaryFilter,
+        override val spokenReply: String
+    ) : AppVoiceAction
+
     data class ToggleFavorite(
         val recipe: RecipeWithCost,
         val wantFavorite: Boolean,
@@ -134,7 +144,7 @@ object AppVoiceAssistantEngine {
         )
         val mentionedProductsEarly = findAllMentionedProducts(folded, tokens, ctx.prices)
         if (isCitySetOnly && mentionedProductsEarly.isEmpty() && !containsAny(folded, "fiyat", "ucuz", "almak", "alacagim", "tarif")) {
-            val activeList = CityMarketCatalog.marketsForCity(spokenCity!!)
+            val activeList = CityMarketCatalog.marketsForCity(spokenCity)
             return AppVoiceAction.ChangeCity(
                 city = spokenCity,
                 spokenReply = "Şehrin $spokenCity olarak ayarlandı. $spokenCity için ${activeList.size} aktif süpermarket karşılaştırılıyor: ${activeList.joinToString(", ") { it.label }}."
@@ -179,8 +189,52 @@ object AppVoiceAssistantEngine {
             }
         }
 
-        // 5. Alışveriş listesine ekle / sepet sorusu
-        if (containsAny(folded, "alisveris listesine ekle", "alisveris listeme ekle", "sepete ekle", "listeye ekle", "listeme ekle")) {
+        // 4b. Sonraki tarife geç ("Bir sonraki tarife geç", "Sonraki tarif")
+        if (containsAny(folded, "bir sonraki tarife gec", "sonraki tarife gec", "sonraki tarif", "diger tarife gec")) {
+            val pool = ctx.recipes
+            if (pool.isNotEmpty()) {
+                val currentIdx = focusRecipe?.let { cur -> pool.indexOfFirst { it.recipe.id == cur.recipe.id } } ?: -1
+                val nextRecipe = pool[(currentIdx + 1).coerceAtLeast(0) % pool.size]
+                return AppVoiceAction.OpenRecipe(
+                    recipe = nextRecipe,
+                    startGuideImmediately = false,
+                    spokenReply = "Sonraki tarife geçildi: ${nextRecipe.recipe.title}."
+                )
+            }
+        }
+
+        // 4c. Alerjen / Beslenme filtreleri ("Glutensiz tarifleri filtrele", "Sütsüz tarifleri göster")
+        if (containsAny(folded, "glutensiz", "gluten icermeyen")) {
+            return AppVoiceAction.ApplyDietaryFilter(
+                filter = DietaryFilter.GLUTEN_FREE,
+                spokenReply = "Keşfet ekranında doğrulanmış glutensiz tarifler filtrelendi."
+            )
+        }
+        if (containsAny(folded, "sutsuz", "laktozsuz", "sut icermeyen")) {
+            return AppVoiceAction.ApplyDietaryFilter(
+                filter = DietaryFilter.DAIRY_FREE,
+                spokenReply = "Süt ve laktoz içermeyen tarifler filtrelendi."
+            )
+        }
+        if (containsAny(folded, "kuruyemissiz", "fistiksiz", "kuruyemis icermeyen")) {
+            return AppVoiceAction.ApplyDietaryFilter(
+                filter = DietaryFilter.NUT_FREE,
+                spokenReply = "Kuruyemiş ve fıstık içermeyen tarifler filtrelendi."
+            )
+        }
+
+        // 5. Alışveriş listesine ürün veya tarif ekle ("Alışveriş listeme süt ekle", "Sepete ekle")
+        if (containsAny(folded, "alisveris listesine", "alisveris listeme", "sepete", "listeye", "listeme") &&
+            containsAny(folded, "ekle", "koy")
+        ) {
+            val directProducts = findAllMentionedProducts(folded, tokens, ctx.prices)
+            if (directProducts.isNotEmpty()) {
+                val names = directProducts.joinToString(", ") { it.name }
+                return AppVoiceAction.AddProductsToShoppingList(
+                    products = directProducts,
+                    spokenReply = "$names alışveriş listene eklendi."
+                )
+            }
             val target = focusRecipe
             return if (target != null) {
                 AppVoiceAction.AddToShoppingList(
@@ -188,7 +242,7 @@ object AppVoiceAssistantEngine {
                     spokenReply = "${target.recipe.title} malzemeleri alışveriş listene eklendi."
                 )
             } else {
-                AppVoiceAction.SpeakAnswer("Listeye eklemem için önce bir tarif seçmelisin.")
+                AppVoiceAction.SpeakAnswer("Listeye eklemem için ürün adını söyleyebilir veya bir tarif seçebilirsin. Örneğin alışveriş listeme süt ekle diyebilirsin.")
             }
         }
 
@@ -234,9 +288,10 @@ object AppVoiceAssistantEngine {
         )
         val isPriceOrMarketQuery = mentionedMarket != null || wantsProductInfo || containsAny(
             folded,
-            "kac lira", "kac tl", "ne kadar", "fiyat", "en ucuz", "hangi market",
-            "nerede ucuz", "marka", "maliyet", "tutar", "ucret", "almak istiyorum",
-            "alacagim", "nereden alayim", "nerden alayim", "tek market", "sepet"
+            "kac lira", "kac tl", "kac para", "kaca", "ne kadar", "eder", "fiyat",
+            "en ucuz", "hangi market", "nerede ucuz", "nerde ucuz", "nerede satilir",
+            "nerde satilir", "satiliyor", "marka", "maliyet", "tutar", "ucret",
+            "almak istiyorum", "alacagim", "nereden alayim", "nerden alayim", "tek market", "sepet"
         )
         val isRecipeCostIntent = containsAny(folded, "bu tarif", "tarif kac", "tarifin fiyati", "tarif maliyeti", "yemegin maliyeti")
 
@@ -252,6 +307,9 @@ object AppVoiceAssistantEngine {
 
         // 7b. Tekil Ürün & Şehre Özel Süpermarket Fiyat / Marka / Bilgi Soruları
         if (isPriceOrMarketQuery && !isRecipeCostIntent) {
+            if (ctx.prices.isEmpty()) {
+                return AppVoiceAction.SpeakAnswer("Market fiyatları şu an yükleniyor, birkaç saniye sonra tekrar sorabilirsin.")
+            }
             val matchedProduct = mentionedProductsEarly.firstOrNull() ?: findMentionedProduct(folded, tokens, ctx.prices)
             if (matchedProduct != null) {
                 return AppVoiceAction.SpeakAnswer(
@@ -263,6 +321,19 @@ object AppVoiceAssistantEngine {
                         includeKnowledge = wantsProductInfo
                     )
                 )
+            }
+            // Kullanıcı "peynir kaç lira" gibi genel bir ürün ailesi sorduysa ilk uyuşan peynirleri özetle
+            if (tokens.any { it.startsWith("peynir") }) {
+                val cheeses = ctx.prices.filter { foldClean(it.name).contains("peynir") }.take(3)
+                if (cheeses.isNotEmpty()) {
+                    return AppVoiceAction.SpeakAnswer(
+                        spokenReply = buildMultiProductBasketAnswer(
+                            products = cheeses,
+                            city = effectiveCity,
+                            allowedMarkets = effectiveMarkets
+                        )
+                    )
+                }
             }
         }
 
@@ -345,6 +416,7 @@ object AppVoiceAssistantEngine {
         }
 
         val requestedEquip = when {
+            containsAny(folded, "ocak", "tava", "tencere", "ev yemegi") -> EquipmentType.OCAK_TAVA
             containsAny(folded, "kettle", "su isitici") -> EquipmentType.KETTLE
             containsAny(folded, "mikrodalga") -> EquipmentType.MIKRODALGA_ORTAK_MUTFAK
             containsAny(folded, "pisirmesiz", "ekipmansiz", "ocaksiz") -> EquipmentType.PISIRMESIZ
@@ -462,6 +534,27 @@ object AppVoiceAssistantEngine {
                     allowedMarkets = effectiveMarkets,
                     includeKnowledge = wantsProductInfo
                 )
+            )
+        }
+
+        // 17. Genel selamlama / "Beni duyuyor musun?"
+        if (containsAny(folded, "merhaba", "selam", "hey", "oradamisin", "orada misin", "duyuyor musun", "sesimi")) {
+            return AppVoiceAction.SpeakAnswer(
+                "Evet, seni net duyuyorum! İstediğin ürünün fiyatını, market sıralamasını veya yurt dostu bir tarifi sorabilirsin."
+            )
+        }
+
+        // 18. Katalogda olmayan bilinen bir tarif sorulduysa (ör. menemen, tost, makarna, omlet) yararlı yönlendirme ver
+        if (containsAny(folded, "nasil yapilir", "tarifi", "tarif", "yapimi") && ctx.recipes.isNotEmpty()) {
+            val suggestion = ctx.recipes
+                .sortedBy { it.cost.marketTotals.cheapestSingleCheckoutTotalTl }
+                .firstOrNull()
+            val extra = suggestion?.let {
+                " Örneğin yurtta kolayca yapabileceğin ${it.recipe.title} tarifini açmamı ister misin?"
+            }.orEmpty()
+            return AppVoiceAction.SpeakAnswer(
+                spokenReply = "Bu tarif şu an yurt dostu 42 tarif listemizde yok; ocak gerektirmeyen alternatiflerimiz hazır.$extra",
+                highlightRecipe = suggestion
             )
         }
 
@@ -646,6 +739,7 @@ object AppVoiceAssistantEngine {
     ): List<IngredientPrice> {
         val meaningful = tokens.filter { it.length >= 3 && it !in STOP_WORDS }
         if (meaningful.isEmpty()) return emptyList()
+        val stemmedUserTokens = tokens.map { normalizeTurkishStem(it) }
 
         val matches = mutableListOf<Pair<Int, IngredientPrice>>()
         for (item in prices) {
@@ -659,15 +753,17 @@ object AppVoiceAssistantEngine {
             val pTokens = pFolded.split(" ").filter { it.length >= 3 }
             // Kısa tek kelimelik ürünler ("sut", "muz", "bal", "un") ve özel bileşikler ("biber" -> "yesil biber")
             val primaryToken = pTokens.lastOrNull() ?: continue
-            val tokenMatchIdx = tokens.indexOfFirst { ut ->
-                ut == primaryToken ||
-                    (primaryToken.length >= 4 && ut.startsWith(primaryToken)) ||
-                    (pTokens.size == 1 && ut.startsWith(primaryToken) && ut.length <= primaryToken.length + 3)
+            val primaryStem = normalizeTurkishStem(primaryToken)
+            val tokenMatchIdx = stemmedUserTokens.indexOfFirst { ut ->
+                val rawUt = tokens.getOrElse(stemmedUserTokens.indexOf(ut)) { ut }
+                rawUt == primaryToken || ut == primaryStem ||
+                    (primaryStem.length >= 4 && ut.startsWith(primaryStem)) ||
+                    (pTokens.size == 1 && ut.startsWith(primaryStem) && ut.length <= primaryStem.length + 3)
             }
             if (tokenMatchIdx >= 0 && (pTokens.size == 1 || primaryToken in setOf("biber", "yumurta", "peynir", "yulaf", "bulgur", "nohut", "fasulye", "mercimek", "misir", "ton"))) {
                 // "süzme yoğurt" vs "yoğurt" veya "beyaz peynir" vs "kaşar peyniri" çakışmasını önle
-                if (primaryToken == "peynir" && !folded.contains(pTokens.first())) continue
-                if (primaryToken == "yogurt" && pTokens.size > 1 && !folded.contains(pTokens.first())) continue
+                if (primaryToken == "peynir" && !folded.contains(normalizeTurkishStem(pTokens.first()))) continue
+                if (primaryToken == "yogurt" && pTokens.size > 1 && !folded.contains(normalizeTurkishStem(pTokens.first()))) continue
                 matches.add((tokenMatchIdx * 10) to item)
             }
         }
@@ -697,7 +793,14 @@ object AppVoiceAssistantEngine {
                 val pTokens = pFolded.split(" ").filter { it.length >= 3 }
                 var matchedCount = 0
                 for (pt in pTokens) {
-                    if (meaningful.any { ut -> ut == pt || (pt.length >= 4 && ut.startsWith(pt)) || (ut.length >= 4 && pt.startsWith(ut)) }) {
+                    val pStem = normalizeTurkishStem(pt)
+                    if (meaningful.any { rawUt ->
+                            val uStem = normalizeTurkishStem(rawUt)
+                            rawUt == pt || uStem == pStem ||
+                                (pStem.length >= 4 && uStem.startsWith(pStem)) ||
+                                (uStem.length >= 4 && pStem.startsWith(uStem))
+                        }
+                    ) {
                         matchedCount += 1
                     }
                 }
@@ -805,6 +908,37 @@ object AppVoiceAssistantEngine {
 
     private fun containsAny(folded: String, vararg phrases: String): Boolean =
         phrases.any { phrase -> folded.contains(phrase) }
+
+    /**
+     * Türkçe ünsüz yumuşaması ve belirtme/tamlayan eklerini sadeleştirir:
+     * "yogurdun" -> "yogurt", "ekmegin" -> "ekmek", "simidin" -> "simit",
+     * "nohudun" -> "nohut", "baligin" -> "balik", "cilegin" -> "cilek", "sutun" -> "sut".
+     */
+    private fun normalizeTurkishStem(word: String): String {
+        val w = word.trim()
+        if (w.length < 3) return w
+        return when {
+            w.startsWith("yogurd") -> "yogurt"
+            w.startsWith("ekmeg") -> "ekmek"
+            w.startsWith("simid") -> "simit"
+            w.startsWith("nohud") -> "nohut"
+            w.startsWith("balig") -> "balik"
+            w.startsWith("cileg") -> "cilek"
+            w.startsWith("tavug") -> "tavuk"
+            w.startsWith("peynir") -> "peynir"
+            w.startsWith("sutun") || w.startsWith("sutu") || w.startsWith("sude") || w.startsWith("sutte") -> "sut"
+            w.startsWith("yumurt") -> "yumurta"
+            w.startsWith("kasar") -> "kasar"
+            w.startsWith("biber") -> "biber"
+            w.startsWith("domates") -> "domates"
+            w.startsWith("salatalig") -> "salatalik"
+            w.startsWith("zeytin") -> "zeytin"
+            w.startsWith("sucug") -> "sucuk"
+            w.startsWith("yulaf") -> "yulaf"
+            w.startsWith("ayran") -> "ayran"
+            else -> w
+        }
+    }
 
     private fun foldClean(raw: String): String =
         TurkishText.foldForSearch(raw)

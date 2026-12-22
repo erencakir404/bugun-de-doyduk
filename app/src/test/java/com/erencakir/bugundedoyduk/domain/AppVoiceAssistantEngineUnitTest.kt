@@ -149,4 +149,42 @@ class AppVoiceAssistantEngineUnitTest {
         assertTrue(reply.contains("Ton Balıklı Nohut Salatası"))
         assertTrue(reply.contains("yüzde 100"))
     }
+
+    @Test
+    fun answersTurkishConsonantMutationAndKacParaQueries() {
+        val extraPrices = prices + listOf(
+            IngredientPrice(
+                name = "Yoğurt",
+                unit = "g",
+                unitPriceTl = 0.055,
+                packageLabel = "1 kg",
+                packageUnits = 1000.0,
+                offers = mapOf(MarketOption.BIM to MarketOffer("Dost", 55.0, 0.055)),
+                updatedLabel = "Aralık 2026"
+            ),
+            IngredientPrice(
+                name = "Beyaz peynir",
+                unit = "g",
+                unitPriceTl = 0.299,
+                packageLabel = "500 g",
+                packageUnits = 500.0,
+                offers = mapOf(MarketOption.A101 to MarketOffer("Birşah", 149.5, 0.299)),
+                updatedLabel = "Aralık 2026"
+            )
+        )
+        val testCtx = VoiceAssistantContext(recipes = sampleRecipes, prices = extraPrices)
+
+        val yogurtAction = AppVoiceAssistantEngine.resolveSingle("Yoğurdun fiyatı kaç para", testCtx)
+        assertTrue(yogurtAction is AppVoiceAction.SpeakAnswer)
+        assertTrue(yogurtAction!!.spokenReply.contains("Dost"))
+        assertTrue(yogurtAction.spokenReply.contains("55 lira"))
+
+        val cheeseAction = AppVoiceAssistantEngine.resolveSingle("Peynir en ucuz nerede", testCtx)
+        assertTrue(cheeseAction is AppVoiceAction.SpeakAnswer)
+        assertTrue(cheeseAction!!.spokenReply.contains("Beyaz peynir"))
+        assertTrue(cheeseAction.spokenReply.contains("A101"))
+
+        val greeting = AppVoiceAssistantEngine.resolveSingle("Beni duyuyor musun", testCtx)
+        assertTrue(greeting is AppVoiceAction.SpeakAnswer)
+    }
 }

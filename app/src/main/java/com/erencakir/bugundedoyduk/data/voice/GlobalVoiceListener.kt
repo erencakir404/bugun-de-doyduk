@@ -4,6 +4,9 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -12,64 +15,57 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.core.content.ContextCompat
-import com.erencakir.bugundedoyduk.domain.SpeechUtteranceBuffer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+enum class VoiceSessionPhase {
+    IDLE,
+    LISTENING,
+    PROCESSING,
+    ERROR
+}
+
 /**
- * Uygulama geneli eller serbest Türkçe sesli asistan dinleyicisi.
- * - Uygulama konuşurken veya adım adım GuidedCookingSheet açıkken mikrofonu otomatik askıya alır (yankı ve çakışma önleme).
- * - Kullanıcının konuşması yarıda kesilmesin diye parça biriktirme tamponu kullanır: kullanıcı konuşmayı bitirdikten
- *   tam 5 saniye (5.000 ms) sessizlik geçtikten sonra tüm cümleyi tek seferde yanıtlar.
- * - "Durdur / Sus / Dinlemeyi kapat" komutlarını beklemeden anında işler.
+ * Uygulama geneli yüksek kararlılıklı Türkçe sesli asistan dinleyicisi.
+ *
+ * Önceki sürümdeki kritik hatalar giderildi:
+ * 1) 5 sn bekleme + 200 ms yeniden başlatma döngüsü KALDIRILDI → kullanıcı cümlesini bitirir
+ *    bitirmez (~1.2 sn sessizlik) sonuç ANINDA (0 ms ek gecikmeyle) yanıtlanır.
+ * 2) Varsayılan mod Bas-Konuş (tek tur) → sürekli açık kalıp TV/oda/müzik sesini dinlemez;
+ *    isteyen kullanıcı "Sürekli" anahtarıyla eller serbest moda geçebilir.
+ * 3) Dinleme sırasında AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE alınır; uygulama müziği ve dış sesler kesilir.
+ * 4) Yalnızca anlamlı Türkçe konuşmalar işlenir; tek harf/uğultu gürültüleri elenir.
  */
 class GlobalVoiceListener(
     context: Context,
-    private val onUtterance: (List<String>) -> Unit
+    private val onUtterance: (List<String>) -> Unit,
+    private val onSessionFinishedWithoutMatch: ((String) -> Unit)? = null
 ) {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val utteranceBuffer = SpeechUtteranceBuffer()
+    private val audioManager by lazy {
+        appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+    private val micFocusAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+    private var activeFocusRequest: AudioFocusRequest? = null
 
     private var recognizer: SpeechRecognizer? = null
     private var enabled = false
+    private var continuousMode = false
     private var suspended = false
     private var released = false
     private var preferOfflineFallback = false
     private var consecutiveErrors = 0
+    private var emptySilenceCycles = 0
     private var lastDispatchElapsedMs = 0L
-    private var userActivelySpeaking = false
 
     private val restartRunnable = Runnable {
         if (enabled && !suspended && !released) {
             startSessionOnMain()
-        }
-    }
-
-    private val flushBufferRunnable = Runnable {
-        if (!enabled || suspended || released) {
-            utteranceBuffer.clear()
-            return@Runnable
-        }
-        // Kullanıcı hâlâ konuşuyorsa kesme; konuşma bitince tekrar 5 sn say
-        if (userActivelySpeaking) {
-            scheduleFlush(SpeechUtteranceBuffer.POST_SPEECH_WAIT_MS)
-            return@Runnable
-        }
-        val candidates = utteranceBuffer.flushCandidates()
-        if (candidates.isNotEmpty()) {
-            mainHandler.removeCallbacks(restartRunnable)
-            cancelSessionOnMain()
-            _isListening.value = false
-            _rmsLevel.value = 0f
-            _partialTranscript.value = candidates.first()
-            _statusText.value = "Yanıtlanıyor…"
-            lastDispatchElapsedMs = SystemClock.elapsedRealtime()
-            onUtterance(candidates)
-            if (enabled && !suspended) {
-                scheduleRestart(800L)
-            }
         }
     }
 
@@ -79,8 +75,14 @@ class GlobalVoiceListener(
     private val _isEnabled = MutableStateFlow(false)
     val isEnabled: StateFlow<Boolean> = _isEnabled.asStateFlow()
 
+    private val _continuousMode = MutableStateFlow(false)
+    val isContinuousMode: StateFlow<Boolean> = _continuousMode.asStateFlow()
+
     private val _isListening = MutableStateFlow(false)
     val isListening: StateFlow<Boolean> = _isListening.asStateFlow()
+
+    private val _phase = MutableStateFlow(VoiceSessionPhase.IDLE)
+    val phase: StateFlow<VoiceSessionPhase> = _phase.asStateFlow()
 
     private val _rmsLevel = MutableStateFlow(0f)
     val rmsLevel: StateFlow<Float> = _rmsLevel.asStateFlow()
@@ -88,45 +90,81 @@ class GlobalVoiceListener(
     private val _partialTranscript = MutableStateFlow("")
     val partialTranscript: StateFlow<String> = _partialTranscript.asStateFlow()
 
-    private val _statusText = MutableStateFlow("Sesli Asistan kapalı")
+    private val _statusText = MutableStateFlow("Sesli Asistan hazır")
     val statusText: StateFlow<String> = _statusText.asStateFlow()
 
     fun hasAudioPermission(): Boolean =
         ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
 
+    fun setContinuousMode(continuous: Boolean) {
+        mainHandler.post {
+            continuousMode = continuous
+            _continuousMode.value = continuous
+            if (!continuous && !enabled) {
+                _statusText.value = "Bas-Konuş modu (ortam sesi kapalı)"
+            }
+        }
+    }
+
     fun setEnabled(enable: Boolean) {
         mainHandler.post {
-            if (released || enable == enabled) return@post
+            if (released) return@post
             if (enable) {
                 if (!hasAudioPermission() || !isAvailable) {
                     _isEnabled.value = false
+                    _phase.value = VoiceSessionPhase.ERROR
+                    _statusText.value = if (!hasAudioPermission()) {
+                        "Mikrofon izni gerekli."
+                    } else {
+                        "Bu cihazda ses tanıma servisi bulunamadı."
+                    }
                     return@post
                 }
                 enabled = true
                 consecutiveErrors = 0
-                userActivelySpeaking = false
-                utteranceBuffer.clear()
+                emptySilenceCycles = 0
                 _isEnabled.value = true
                 if (suspended) {
-                    _statusText.value = "Yanıtlanıyor…"
+                    _phase.value = VoiceSessionPhase.PROCESSING
+                    _statusText.value = "Konuşuyor… Sözünü kesmek için konuşabilirsin"
                 } else {
-                    _statusText.value = "Dinliyor... Konuşman bitince 5 sn sonra yanıtlanacak"
-                    scheduleRestart(250L)
+                    _phase.value = VoiceSessionPhase.LISTENING
+                    _statusText.value = "Dinliyorum… Tarif, ürün veya market sorabilirsin"
+                    scheduleRestart(120L)
                 }
             } else {
                 enabled = false
-                userActivelySpeaking = false
-                utteranceBuffer.clear()
                 _isEnabled.value = false
                 _isListening.value = false
+                _phase.value = VoiceSessionPhase.IDLE
                 _rmsLevel.value = 0f
                 _partialTranscript.value = ""
-                _statusText.value = "Sesli Asistan kapalı"
+                _statusText.value = "Sesli Asistan hazır"
                 mainHandler.removeCallbacks(restartRunnable)
-                mainHandler.removeCallbacks(flushBufferRunnable)
                 cancelSessionOnMain()
+                abandonExclusiveFocus()
             }
+        }
+    }
+
+    /**
+     * Tek bir soru sormak için mikrofonu hemen temiz biçimde başlatır (barge-in ve Bas-Konuş için).
+     */
+    fun listenOnceNow(delayMs: Long = 90L) {
+        mainHandler.post {
+            if (released || !hasAudioPermission() || !isAvailable) return@post
+            suspended = false
+            enabled = true
+            consecutiveErrors = 0
+            emptySilenceCycles = 0
+            _isEnabled.value = true
+            _phase.value = VoiceSessionPhase.LISTENING
+            _partialTranscript.value = ""
+            _statusText.value = "Dinliyorum… Tarif, ürün veya market sorabilirsin"
+            mainHandler.removeCallbacks(restartRunnable)
+            cancelSessionOnMain()
+            scheduleRestart(delayMs)
         }
     }
 
@@ -136,18 +174,27 @@ class GlobalVoiceListener(
             suspended = shouldSuspend
             if (!enabled) return@post
             if (shouldSuspend) {
-                userActivelySpeaking = false
-                utteranceBuffer.clear()
                 mainHandler.removeCallbacks(restartRunnable)
-                mainHandler.removeCallbacks(flushBufferRunnable)
                 cancelSessionOnMain()
+                abandonExclusiveFocus()
                 _isListening.value = false
                 _rmsLevel.value = 0f
                 _partialTranscript.value = ""
+                _phase.value = VoiceSessionPhase.PROCESSING
                 _statusText.value = "Yanıtlanıyor…"
             } else {
-                _statusText.value = "Dinliyor... Konuşman bitince 5 sn sonra yanıtlanacak"
-                scheduleRestart(500L)
+                if (continuousMode) {
+                    _phase.value = VoiceSessionPhase.LISTENING
+                    _statusText.value = "Dinliyorum… Yeni soruyu sorabilirsin"
+                    scheduleRestart(350L)
+                } else {
+                    // Tek tur (Bas-Konuş) modunda yanıt bitince mikrofonu kendiliğinden açma → ortam gürültüsünü dinlemez!
+                    enabled = false
+                    _isEnabled.value = false
+                    _isListening.value = false
+                    _phase.value = VoiceSessionPhase.IDLE
+                    _statusText.value = "Tekrar sormak için mikrofona dokun"
+                }
             }
         }
     }
@@ -156,25 +203,37 @@ class GlobalVoiceListener(
         mainHandler.post {
             released = true
             enabled = false
-            userActivelySpeaking = false
-            utteranceBuffer.clear()
             _isEnabled.value = false
             _isListening.value = false
+            _phase.value = VoiceSessionPhase.IDLE
             _rmsLevel.value = 0f
             mainHandler.removeCallbacks(restartRunnable)
-            mainHandler.removeCallbacks(flushBufferRunnable)
             destroyRecognizerOnMain()
+            abandonExclusiveFocus()
         }
+    }
+
+    private fun requestExclusiveFocus() {
+        val am = audioManager ?: return
+        runCatching {
+            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+                .setAudioAttributes(micFocusAttributes)
+                .setOnAudioFocusChangeListener { }
+                .build()
+            activeFocusRequest = req
+            am.requestAudioFocus(req)
+        }
+    }
+
+    private fun abandonExclusiveFocus() {
+        val req = activeFocusRequest ?: return
+        activeFocusRequest = null
+        runCatching { audioManager?.abandonAudioFocusRequest(req) }
     }
 
     private fun scheduleRestart(delayMs: Long) {
         mainHandler.removeCallbacks(restartRunnable)
         mainHandler.postDelayed(restartRunnable, delayMs)
-    }
-
-    private fun scheduleFlush(delayMs: Long) {
-        mainHandler.removeCallbacks(flushBufferRunnable)
-        mainHandler.postDelayed(flushBufferRunnable, delayMs)
     }
 
     private fun ensureRecognizerOnMain(): SpeechRecognizer? {
@@ -191,34 +250,28 @@ class GlobalVoiceListener(
     private fun startSessionOnMain() {
         if (!enabled || suspended || released || !hasAudioPermission()) return
         val sr = ensureRecognizerOnMain() ?: return
+        requestExclusiveFocus()
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "tr-TR")
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            // Uzun cümlelerin erken kesilmemesi için 5 saniyelik sessizlik toleransı
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 6_000L)
-            putExtra(
-                RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,
-                SpeechUtteranceBuffer.POST_SPEECH_WAIT_MS
-            )
-            putExtra(
-                RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS,
-                SpeechUtteranceBuffer.POST_SPEECH_WAIT_MS
-            )
+            // Hızlı ve doğal Türkçe algılama: cümle biter bitmez ~1.2 sn içinde hemen yanıtlar!
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1_500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1_250L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1_000L)
             if (preferOfflineFallback) {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
         }
         runCatching {
-            if (utteranceBuffer.isEmpty()) {
-                _partialTranscript.value = ""
-            }
+            _partialTranscript.value = ""
             sr.startListening(intent)
         }.onFailure {
             destroyRecognizerOnMain()
-            scheduleRestart(900L)
+            scheduleRestart(450L)
         }
     }
 
@@ -232,25 +285,29 @@ class GlobalVoiceListener(
         recognizer = null
     }
 
+    private fun isMeaningfulTranscript(text: String): Boolean {
+        val cleaned = text.trim().lowercase()
+        if (cleaned.length < 2) return false
+        if (cleaned in NOISE_FILLERS) return false
+        return cleaned.any { it.isLetterOrDigit() }
+    }
+
     private val listener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
             if (!enabled || suspended) {
                 cancelSessionOnMain()
+                abandonExclusiveFocus()
                 return
             }
             consecutiveErrors = 0
             _isListening.value = true
-            _statusText.value = if (utteranceBuffer.isEmpty()) {
-                "Dinliyor... Tarif, ürün veya market sorabilirsin"
-            } else {
-                "Devam edebilirsin… (sessizlikte 5 sn sonra yanıtlanacak)"
-            }
+            _phase.value = VoiceSessionPhase.LISTENING
+            _statusText.value = "Dinliyorum… Şimdi konuşabilirsin"
         }
 
         override fun onBeginningOfSpeech() {
-            userActivelySpeaking = true
-            // Kullanıcı konuşmaya devam ediyor; bekleyen yanıt sayacını iptal et
-            mainHandler.removeCallbacks(flushBufferRunnable)
+            emptySilenceCycles = 0
+            _phase.value = VoiceSessionPhase.LISTENING
             _statusText.value = "Seni dinliyorum…"
         }
 
@@ -263,83 +320,138 @@ class GlobalVoiceListener(
         override fun onBufferReceived(buffer: ByteArray?) = Unit
 
         override fun onEndOfSpeech() {
-            userActivelySpeaking = false
             _isListening.value = false
             _rmsLevel.value = 0f
+            if (enabled && !suspended) {
+                _phase.value = VoiceSessionPhase.PROCESSING
+                _statusText.value = "Algılanıyor…"
+            }
         }
 
         override fun onError(error: Int) {
-            userActivelySpeaking = false
             _isListening.value = false
             _rmsLevel.value = 0f
+            abandonExclusiveFocus()
             if (!enabled || suspended || released) return
+
             when (error) {
-                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> setEnabled(false)
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                    _phase.value = VoiceSessionPhase.ERROR
+                    _statusText.value = "Mikrofon izni verilmedi."
+                    setEnabled(false)
+                }
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                    _statusText.value = if (utteranceBuffer.isEmpty()) {
-                        "Dinliyor... Tarif, ürün veya market sorabilirsin"
-                    } else {
-                        "Konuşman alındı, 5 sn sessizlik bekleniyor…"
+                    if (!continuousMode) {
+                        enabled = false
+                        _isEnabled.value = false
+                        _phase.value = VoiceSessionPhase.IDLE
+                        val msg = "Seni duyamadım. Tekrar konuşmak için mikrofona dokun."
+                        _statusText.value = msg
+                        onSessionFinishedWithoutMatch?.invoke(msg)
+                        return
                     }
-                    scheduleRestart(250L)
+                    emptySilenceCycles += 1
+                    if (emptySilenceCycles >= 2) {
+                        enabled = false
+                        _isEnabled.value = false
+                        _phase.value = VoiceSessionPhase.IDLE
+                        val msg = "Sessizlik nedeniyle dinleme durdu — konuşmak için mikrofona dokun."
+                        _statusText.value = msg
+                        onSessionFinishedWithoutMatch?.invoke(msg)
+                        return
+                    }
+                    _phase.value = VoiceSessionPhase.LISTENING
+                    _statusText.value = "Tekrar dinliyorum…"
+                    scheduleRestart(280L)
                 }
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
-                    cancelSessionOnMain()
-                    scheduleRestart(600L)
+                    destroyRecognizerOnMain()
+                    scheduleRestart(420L)
                 }
                 SpeechRecognizer.ERROR_NETWORK,
                 SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> {
                     preferOfflineFallback = true
                     consecutiveErrors += 1
-                    scheduleRestart(900L * consecutiveErrors.coerceAtMost(3))
+                    if (consecutiveErrors >= 2 && !continuousMode) {
+                        enabled = false
+                        _isEnabled.value = false
+                        _phase.value = VoiceSessionPhase.ERROR
+                        val msg = "İnternet veya ses tanıma servisine ulaşılamadı. Cihaz ses paketini kontrol et."
+                        _statusText.value = msg
+                        onSessionFinishedWithoutMatch?.invoke(msg)
+                        return
+                    }
+                    scheduleRestart(500L * consecutiveErrors.coerceAtMost(2))
                 }
                 else -> {
                     consecutiveErrors += 1
                     destroyRecognizerOnMain()
-                    scheduleRestart(750L * consecutiveErrors.coerceAtMost(3))
+                    if (consecutiveErrors >= 2 || !continuousMode) {
+                        enabled = false
+                        _isEnabled.value = false
+                        _phase.value = VoiceSessionPhase.ERROR
+                        val msg = "Ses algılama başlatılamadı. Tekrar dokunabilirsin."
+                        _statusText.value = msg
+                        onSessionFinishedWithoutMatch?.invoke(msg)
+                    } else {
+                        scheduleRestart(500L)
+                    }
                 }
             }
         }
 
         override fun onResults(results: Bundle?) {
-            userActivelySpeaking = false
             _isListening.value = false
             _rmsLevel.value = 0f
+            abandonExclusiveFocus()
             if (!enabled || suspended || released) return
 
             val matches = results
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 .orEmpty()
-                .filter { it.isNotBlank() }
+                .map { it.trim() }
+                .filter { isMeaningfulTranscript(it) }
 
-            if (matches.isNotEmpty()) {
-                val first = matches.first()
-                // Acil durdurma/kapatma komutlarını 5 sn beklemeden anında uygula
-                if (utteranceBuffer.isEmpty() && SpeechUtteranceBuffer.isInstantStopCommand(first)) {
-                    val now = SystemClock.elapsedRealtime()
-                    if (now - lastDispatchElapsedMs >= 800L) {
-                        lastDispatchElapsedMs = now
-                        mainHandler.removeCallbacks(flushBufferRunnable)
-                        _partialTranscript.value = first
-                        onUtterance(matches)
+            if (matches.isEmpty()) {
+                if (!continuousMode) {
+                    enabled = false
+                    _isEnabled.value = false
+                    _phase.value = VoiceSessionPhase.IDLE
+                    val msg = "Net algılanamadı. Mikrofona dokunup tekrar söyleyebilirsin."
+                    _statusText.value = msg
+                    onSessionFinishedWithoutMatch?.invoke(msg)
+                } else {
+                    emptySilenceCycles += 1
+                    if (emptySilenceCycles >= 2) {
+                        enabled = false
+                        _isEnabled.value = false
+                        _phase.value = VoiceSessionPhase.IDLE
+                        _statusText.value = "Sessizlik nedeniyle dinleme durdu."
+                    } else {
+                        scheduleRestart(350L)
                     }
-                    if (enabled && !suspended) {
-                        scheduleRestart(600L)
-                    }
-                    return
                 }
-
-                // Konuşma parçasını tampona ekle ve tam 5 saniye sessizlik bekle
-                utteranceBuffer.append(matches)
-                _partialTranscript.value = utteranceBuffer.previewText()
-                _statusText.value = "Konuşmaya devam edebilirsin… (5 sn sessizlikte yanıtlanır)"
-                scheduleFlush(SpeechUtteranceBuffer.POST_SPEECH_WAIT_MS)
+                return
             }
 
-            if (enabled && !suspended) {
-                scheduleRestart(200L)
+            emptySilenceCycles = 0
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastDispatchElapsedMs < 400L) return
+            lastDispatchElapsedMs = now
+
+            _partialTranscript.value = matches.first()
+            _phase.value = VoiceSessionPhase.PROCESSING
+            _statusText.value = "Yanıtlanıyor…"
+
+            // Tek tur (Bas-Konuş) modunda hemen dinlemeyi kapat; sürekli modda TTS bitince devam eder
+            if (!continuousMode) {
+                enabled = false
+                _isEnabled.value = false
             }
+
+            // 0 MS GECİKME: 5 saniye beklemeden ANINDA işle ve sesli yanıt ver!
+            onUtterance(matches)
         }
 
         override fun onPartialResults(partialResults: Bundle?) {
@@ -347,16 +459,19 @@ class GlobalVoiceListener(
             val preview = partialResults
                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                 ?.firstOrNull()
+                ?.trim()
                 .orEmpty()
             if (preview.isNotBlank()) {
-                userActivelySpeaking = true
-                // Kullanıcı konuşmaya devam ederken 5 sn sayacını sıfırla (asla sözünü kesme)
-                mainHandler.removeCallbacks(flushBufferRunnable)
-                val existing = utteranceBuffer.previewText()
-                _partialTranscript.value = if (existing.isBlank()) preview else "$existing $preview"
+                _partialTranscript.value = preview
             }
         }
 
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
+    }
+
+    companion object {
+        private val NOISE_FILLERS = setOf(
+            "e", "ee", "eee", "a", "aa", "ı", "ıı", "m", "mm", "mmm", "hı", "hm", "hmm", "uh", "um"
+        )
     }
 }

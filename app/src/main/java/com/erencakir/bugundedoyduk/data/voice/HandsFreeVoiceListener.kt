@@ -4,6 +4,9 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -32,6 +35,14 @@ class HandsFreeVoiceListener(
 ) {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val audioManager by lazy {
+        appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+    private val focusAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+    private var activeFocusRequest: AudioFocusRequest? = null
 
     private var recognizer: SpeechRecognizer? = null
     private var enabled = false
@@ -39,6 +50,7 @@ class HandsFreeVoiceListener(
     private var released = false
     private var preferOfflineFallback = false
     private var consecutiveErrors = 0
+    private var emptySilenceCycles = 0
     private var lastCommandElapsedMs = 0L
 
     private val restartRunnable = Runnable {
@@ -89,6 +101,7 @@ class HandsFreeVoiceListener(
                 }
                 enabled = true
                 consecutiveErrors = 0
+                emptySilenceCycles = 0
                 _errorMessage.value = null
                 _isEnabled.value = true
                 if (pausedForPlayback) {
@@ -106,8 +119,27 @@ class HandsFreeVoiceListener(
                 _statusText.value = "Eller serbest kapalı"
                 mainHandler.removeCallbacks(restartRunnable)
                 cancelSessionOnMain()
+                abandonExclusiveFocus()
             }
         }
+    }
+
+    private fun requestExclusiveFocus() {
+        val am = audioManager ?: return
+        runCatching {
+            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+                .setAudioAttributes(focusAttributes)
+                .setOnAudioFocusChangeListener { }
+                .build()
+            activeFocusRequest = req
+            am.requestAudioFocus(req)
+        }
+    }
+
+    private fun abandonExclusiveFocus() {
+        val req = activeFocusRequest ?: return
+        activeFocusRequest = null
+        runCatching { audioManager?.abandonAudioFocusRequest(req) }
     }
 
     /**
@@ -124,6 +156,7 @@ class HandsFreeVoiceListener(
             if (active) {
                 mainHandler.removeCallbacks(restartRunnable)
                 cancelSessionOnMain()
+                abandonExclusiveFocus()
                 _isListening.value = false
                 _rmsLevel.value = 0f
                 _partialTranscript.value = ""
@@ -160,6 +193,7 @@ class HandsFreeVoiceListener(
             _rmsLevel.value = 0f
             mainHandler.removeCallbacks(restartRunnable)
             destroyRecognizerOnMain()
+            abandonExclusiveFocus()
         }
     }
 
@@ -184,15 +218,17 @@ class HandsFreeVoiceListener(
     private fun startSessionOnMain() {
         if (!enabled || pausedForPlayback || released || !hasAudioPermission()) return
         val sr = ensureRecognizerOnMain() ?: return
+        requestExclusiveFocus()
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "tr-TR")
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 2200L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1400L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 950L)
             if (preferOfflineFallback) {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
@@ -241,6 +277,7 @@ class HandsFreeVoiceListener(
         }
 
         override fun onBeginningOfSpeech() {
+            emptySilenceCycles = 0
             _statusText.value = "Komutun algılanıyor…"
         }
 
@@ -261,6 +298,7 @@ class HandsFreeVoiceListener(
         override fun onError(error: Int) {
             _isListening.value = false
             _rmsLevel.value = 0f
+            abandonExclusiveFocus()
             if (!enabled || pausedForPlayback || released) return
 
             when (error) {
@@ -270,9 +308,14 @@ class HandsFreeVoiceListener(
                 }
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                    // Mutfakta sessizlik — normal döngü, hemen yeniden dinlemeye başla
+                    emptySilenceCycles += 1
+                    if (emptySilenceCycles >= 3) {
+                        _statusText.value = "Sessizlik nedeniyle durdu — tekrar açmak için mikrofona dokun"
+                        setEnabled(false)
+                        return
+                    }
                     _statusText.value = "Dinliyor... \"Sonraki adım\", \"Tekrarla\", \"Malzemeleri oku\""
-                    scheduleRestart(350L)
+                    scheduleRestart(380L)
                 }
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
                     cancelSessionOnMain()
@@ -301,6 +344,7 @@ class HandsFreeVoiceListener(
         override fun onResults(results: Bundle?) {
             _isListening.value = false
             _rmsLevel.value = 0f
+            abandonExclusiveFocus()
             if (!enabled || pausedForPlayback || released) return
 
             val matches = results

@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -37,9 +38,16 @@ class VoiceGuideManager(
     private val audioManager by lazy {
         appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     }
+    // USAGE_MEDIA + ALLOW_CAPTURE_BY_ALL: Android Studio Running Devices (USB sunum/projeksiyon) üzerinden
+    // sesli asistan ve adım adım sesli rehber konuşmalarının bilgisayar hoparlörüne eksiksiz aktarılmasını sağlar.
     private val speechAudioAttributes: AudioAttributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ASSISTANT)
+        .setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                setAllowedCapturePolicy(AudioAttributes.ALLOW_CAPTURE_BY_ALL)
+            }
+        }
         .build()
     private var activeAudioFocusRequest: AudioFocusRequest? = null
     private var tts: TextToSpeech? = null
@@ -61,12 +69,14 @@ class VoiceGuideManager(
 
     private fun requestSpeechFocus() {
         val am = audioManager ?: return
-        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-            .setAudioAttributes(speechAudioAttributes)
-            .setWillPauseWhenDucked(false)
-            .build()
-        activeAudioFocusRequest = req
-        runCatching { am.requestAudioFocus(req) }
+        runCatching {
+            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(speechAudioAttributes)
+                .setOnAudioFocusChangeListener { }
+                .build()
+            activeAudioFocusRequest = req
+            am.requestAudioFocus(req)
+        }
     }
 
     private fun abandonSpeechFocus() {
@@ -252,12 +262,7 @@ class VoiceGuideManager(
             releasePlayer()
             val player = MediaPlayer().apply {
                 setWakeMode(appContext, PowerManager.PARTIAL_WAKE_LOCK)
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
+                setAudioAttributes(speechAudioAttributes)
                 setDataSource(file.absolutePath)
                 setOnPreparedListener { mp ->
                     _durationMs.value = mp.duration.coerceAtLeast(0)

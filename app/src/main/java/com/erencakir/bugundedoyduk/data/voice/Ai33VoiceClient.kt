@@ -255,12 +255,13 @@ class Ai33VoiceClient(context: Context) {
         if (base.isBlank() || key.isBlank()) {
             return@withContext Ai33VoicesResult.Error("Ses listesini almak için önce AI33 API anahtarınızı girin.")
         }
-        val encodedSearch = java.net.URLEncoder.encode(searchQuery.trim(), "UTF-8")
+        val encodedProvider = java.net.URLEncoder.encode(provider.trim().take(32), "UTF-8")
+        val encodedSearch = java.net.URLEncoder.encode(searchQuery.trim().take(64), "UTF-8")
         val endpoint = if (base.contains("ai33.pro", ignoreCase = true)) {
             if (encodedSearch.isNotBlank()) {
-                "$base/v3/voices?provider=$provider&search=$encodedSearch&page_size=30"
+                "$base/v3/voices?provider=$encodedProvider&search=$encodedSearch&page_size=30"
             } else {
-                "$base/v3/voices?provider=$provider&page_size=30"
+                "$base/v3/voices?provider=$encodedProvider&page_size=30"
             }
         } else {
             "$base/v1/voices"
@@ -491,7 +492,11 @@ class Ai33VoiceClient(context: Context) {
         if (!sampleFile.exists() || sampleFile.length() < 2048L) {
             return@withContext Ai33CloneResult.Error("Önce en az birkaç saniyelik kendi ses örneğinizi kaydedin.")
         }
-        val cleanName = voiceName.trim().ifBlank { "Benim Şef Sesim" }
+        if (sampleFile.length() > MAX_UPLOAD_SAMPLE_BYTES) {
+            return@withContext Ai33CloneResult.Error("Ses örneği 5 MB güvenlik sınırını aşıyor.")
+        }
+        val cleanName = voiceName.replace(Regex("[\\r\\n\\u0000-\\u001F]"), " ").trim().take(48).ifBlank { "Benim Şef Sesim" }
+        val safeFilename = sampleFile.name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(64).ifBlank { "sample.m4a" }
         val boundary = "----BugundeDoydukVoice${System.currentTimeMillis()}"
         try {
             val conn = openSecureVoiceConnection("${cfg.baseUrl}/v1/voices/add").apply {
@@ -508,9 +513,11 @@ class Ai33VoiceClient(context: Context) {
                 DataOutputStream(conn.outputStream).use { out ->
                     writeFormField(out, boundary, "name", cleanName)
                     out.writeBytes("--$boundary\r\n")
-                    out.writeBytes("Content-Disposition: form-data; name=\"files\"; filename=\"${sampleFile.name}\"\r\n")
+                    out.writeBytes("Content-Disposition: form-data; name=\"files\"; filename=\"$safeFilename\"\r\n")
                     out.writeBytes("Content-Type: audio/mp4\r\n\r\n")
-                    sampleFile.inputStream().use { input -> input.copyTo(out) }
+                    sampleFile.inputStream().use { input ->
+                        NetworkSecurityPolicy.copyBoundedBytes(input, out, maxBytes = MAX_UPLOAD_SAMPLE_BYTES.toInt())
+                    }
                     out.writeBytes("\r\n--$boundary--\r\n")
                     out.flush()
                 }
@@ -548,9 +555,14 @@ class Ai33VoiceClient(context: Context) {
         taskId: String,
         targetFile: File
     ): Ai33AudioResult {
+        val cleanTaskId = taskId.trim()
+        if (!SAFE_TASK_ID_REGEX.matches(cleanTaskId)) {
+            return Ai33AudioResult.Error("Geçersiz ses görev kimliği reddedildi.")
+        }
+        val encodedTaskId = java.net.URLEncoder.encode(cleanTaskId, "UTF-8")
         repeat(25) {
             delay(1_100L)
-            val conn = openSecureVoiceConnection("$baseUrl/v1/task/$taskId").apply {
+            val conn = openSecureVoiceConnection("$baseUrl/v1/task/$encodedTaskId").apply {
                 requestMethod = "GET"
                 connectTimeout = 10_000
                 readTimeout = 12_000
@@ -659,7 +671,7 @@ class Ai33VoiceClient(context: Context) {
             obj.optJSONObject("result")?.optString("audio_url").orEmpty(),
             obj.optString("url")
         )
-        return candidates.firstOrNull { it.startsWith("http", ignoreCase = true) }
+        return candidates.firstOrNull { NetworkSecurityPolicy.isAllowedVoiceUrl(it) }
     }
 
     private fun extractTaskId(obj: JSONObject): String? {
@@ -693,6 +705,8 @@ class Ai33VoiceClient(context: Context) {
     }
 
     companion object {
+        private val SAFE_TASK_ID_REGEX = Regex("^[A-Za-z0-9_-]{1,128}$")
+        private const val MAX_UPLOAD_SAMPLE_BYTES = 5L * 1024L * 1024L
         private const val PREFS_NAME = "bugunde_doyduk_voice"
         private const val CURRENT_SCHEMA_VERSION = 5
         private const val KEY_SCHEMA_VERSION = "ai33_schema_version"

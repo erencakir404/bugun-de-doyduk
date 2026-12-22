@@ -95,6 +95,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.erencakir.bugundedoyduk.data.model.Recipe
 import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
 import com.erencakir.bugundedoyduk.data.voice.HandsFreeVoiceListener
+import com.erencakir.bugundedoyduk.data.voice.VoiceBargeInDetector
 import com.erencakir.bugundedoyduk.data.voice.VoiceGuideManager
 import com.erencakir.bugundedoyduk.domain.CookingVoiceCommand
 import com.erencakir.bugundedoyduk.domain.ParsedVoiceCommand
@@ -102,6 +103,7 @@ import com.erencakir.bugundedoyduk.domain.RecipeNarrator
 import com.erencakir.bugundedoyduk.domain.StepTimerParser
 import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.domain.VoiceCommandParser
+import com.erencakir.bugundedoyduk.ui.components.naturalPressScale
 import com.erencakir.bugundedoyduk.ui.theme.DarkOnPrimary
 import com.erencakir.bugundedoyduk.ui.theme.DarkPrimary
 import com.erencakir.bugundedoyduk.ui.theme.LightSecondary
@@ -300,18 +302,32 @@ fun GuidedCookingSheet(
         onDispose { hostView.keepScreenOn = previous }
     }
 
-    // Mikrofon izni varsa eller serbest modu otomatik başlar; yoksa ilk açılışta izin ister
-    LaunchedEffect(Unit) {
-        if (handsFreeListener.hasAudioPermission() && handsFreeListener.isAvailable) {
-            handsFreeListener.setEnabled(true)
-        } else if (handsFreeListener.isAvailable) {
-            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    // Varsayılan olarak Bas-Konuş (mikrofon kendiliğinden açılıp ortam sesini komut sanmaz);
+    // kullanıcı elleri ıslakken tek dokunuşla "Eller Serbest" modunu açabilir.
+    // Eller serbest açıkken adım okunurken konuşulursa Barge-In anında sesi kesip komutu dinler!
+    val appForDuck = remember(context) { context.applicationContext as? com.erencakir.bugundedoyduk.BugundeDoydukApp }
+    val kitchenBargeIn = remember(recipe.id) {
+        VoiceBargeInDetector(context) {
+            voiceGuideManager.stop()
+            handsFreeListener.listenNow()
         }
     }
-
-    // Uygulama konuşurken mikrofonu duraklat, konuşma bitince otomatik dinlemeye geç (yankı korumalı)
-    LaunchedEffect(isSpeaking, isLoadingAudio) {
+    LaunchedEffect(isSpeaking, isLoadingAudio, handsFreeEnabled) {
         handsFreeListener.setPlaybackActive(isSpeaking || isLoadingAudio)
+        appForDuck?.container?.ambientMusicEngine?.setDucked(isSpeaking || isLoadingAudio || handsFreeEnabled)
+    }
+    LaunchedEffect(isSpeaking, handsFreeEnabled, handsFreeListening) {
+        if (handsFreeEnabled && isSpeaking && !handsFreeListening) {
+            kitchenBargeIn.start()
+        } else {
+            kitchenBargeIn.stop()
+        }
+    }
+    DisposableEffect(appForDuck, kitchenBargeIn) {
+        onDispose {
+            kitchenBargeIn.stop()
+            appForDuck?.container?.ambientMusicEngine?.setDucked(false)
+        }
     }
 
     LaunchedEffect(currentStep) {
@@ -406,7 +422,7 @@ fun GuidedCookingSheet(
     }
 
     val isHandsFreeWaitingOrListening = handsFreeEnabled && !(isSpeaking || isLoadingAudio)
-    val voiceChipLabel = if (isHandsFreeWaitingOrListening) "● Dinliyor..." else "Ses"
+    val voiceChipLabel = if (isHandsFreeWaitingOrListening) "● Dinliyor" else "Eller Serbest"
 
     val displayElapsedClock = if (durationMs > 0) {
         StepTimerParser.formatClock(positionMs / 1000)
@@ -419,6 +435,7 @@ fun GuidedCookingSheet(
         StepTimerParser.formatClock(estimatedTotalSec)
     }
 
+    val blockDialogScreenshots = com.erencakir.bugundedoyduk.ui.security.LocalShouldBlockScreenshots.current
     Dialog(
         onDismissRequest = {
             voiceGuideManager.stop()
@@ -426,9 +443,15 @@ fun GuidedCookingSheet(
         },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
+            decorFitsSystemWindows = false,
+            securePolicy = if (blockDialogScreenshots) {
+                androidx.compose.ui.window.SecureFlagPolicy.SecureOn
+            } else {
+                androidx.compose.ui.window.SecureFlagPolicy.Inherit
+            }
         )
     ) {
+        com.erencakir.bugundedoyduk.ui.security.SecureChildWindowEffect()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -463,7 +486,9 @@ fun GuidedCookingSheet(
                             shape = CircleShape,
                             color = StudioSurface,
                             border = BorderStroke(1.dp, StudioBorder),
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier
+                                .size(40.dp)
+                                .naturalPressScale(0.92f)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -511,7 +536,8 @@ fun GuidedCookingSheet(
                             border = BorderStroke(
                                 1.dp,
                                 if (isHandsFreeWaitingOrListening) Color.White.copy(alpha = 0.35f) else StudioBorder
-                            )
+                            ),
+                            modifier = Modifier.naturalPressScale(0.94f)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -544,14 +570,14 @@ fun GuidedCookingSheet(
                         }
                     }
 
-                    // Segmented Step Progress Bar (Stitch: Terracotta active segments)
+                    // Segmented Step Progress Bar (Mint active segments)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         guidedSteps.forEachIndexed { idx, _ ->
                             val segColor by animateColorAsState(
-                                targetValue = if (idx <= currentStep) Terracotta else StudioSurfaceHigh,
+                                targetValue = if (idx <= currentStep) DarkPrimary else StudioSurfaceHigh,
                                 animationSpec = tween(durationMillis = 180),
                                 label = "step_seg_$idx"
                             )
@@ -768,7 +794,8 @@ fun GuidedCookingSheet(
                                     Text(
                                         text = karaokeAnnotated,
                                         style = MaterialTheme.typography.headlineSmall.copy(
-                                            lineHeight = 30.sp
+                                            fontSize = 22.sp,
+                                            lineHeight = 31.sp
                                         )
                                     )
                                 }
@@ -857,7 +884,7 @@ fun GuidedCookingSheet(
                         }
                     }
 
-                    // ELLER SERBEST SESLİ KOMUT PANELİ (Kısıt: Dokunmadan sesinle yönet!)
+                    // 2. BÖLÜM — SESLİ KOMUT ALANI (Adım kartının hemen altında)
                     HandsFreeCommandCard(
                         enabled = handsFreeEnabled,
                         listening = handsFreeListening,
@@ -879,33 +906,29 @@ fun GuidedCookingSheet(
                             latestCommandHandler(ParsedVoiceCommand(cmd, cmd.displayLabel))
                         }
                     )
+                }
 
-                    // Animated Audio Waveform + Monospace Timestamps
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        StudioAudioWaveform(isActive = isSpeaking || isLoadingAudio || handsFreeListening)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(text = displayElapsedClock, style = MonoTextStyle, color = StudioOnSurfaceVariant)
-                            Text(text = displayTotalClock, style = MonoTextStyle, color = StudioOnSurfaceVariant)
-                        }
-                    }
+                // =========================================================================
+                // SABİT ALT DOCK — SPOTIFY TARZI SES OYNATICI + ÖNCEKİ / MİKROFON / SONRAKİ + OTO GEÇİŞ
+                // (Uzun tarif adımlarında bile kaydırmadan tek başparmakla her kontrol anında erişilebilir!)
+                // =========================================================================
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HorizontalDivider(color = StudioBorder)
 
-                    // Centered 80dp Terracotta Play/Pause Flanked by -10 sn / +10 sn
-                    Column(
+                    // Kompakt Spotify tarzı oynatıcı satırı (-10sn • Oynat/Duraklat • +10sn • Hız)
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Text(
+                            text = "$displayElapsedClock / $displayTotalClock",
+                            style = MonoTextStyle,
+                            color = StudioOnSurfaceVariant
+                        )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(24.dp)
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             Surface(
                                 onClick = {
@@ -917,51 +940,46 @@ fun GuidedCookingSheet(
                                     }
                                 },
                                 shape = CircleShape,
-                                color = StudioSurface,
+                                color = StudioSurfaceHigh,
                                 border = BorderStroke(1.dp, StudioBorder),
-                                modifier = Modifier.size(56.dp)
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .naturalPressScale(0.92f)
                             ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
+                                Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Rounded.Replay10,
                                         contentDescription = "10 saniye geri sar",
                                         tint = StudioOnSurface,
                                         modifier = Modifier.size(20.dp)
                                     )
-                                    Text(
-                                        text = "-10 sn",
-                                        style = MaterialTheme.typography.labelSmall.tabular().copy(fontSize = 10.sp),
-                                        color = StudioOnSurfaceVariant
-                                    )
                                 }
                             }
 
-                            // Primary 80dp Terracotta Play/Pause
                             Surface(
                                 onClick = {
                                     voiceGuideManager.togglePauseResume { speakStep(currentStep, selectedSpeed) }
                                 },
                                 shape = CircleShape,
-                                color = Terracotta,
-                                shadowElevation = 10.dp,
-                                modifier = Modifier.size(80.dp)
+                                color = DarkPrimary,
+                                shadowElevation = 6.dp,
+                                modifier = Modifier
+                                    .size(58.dp)
+                                    .naturalPressScale(0.91f)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     if (isLoadingAudio) {
                                         CircularProgressIndicator(
-                                            modifier = Modifier.size(30.dp),
-                                            color = Color.White,
-                                            strokeWidth = 3.dp
+                                            modifier = Modifier.size(24.dp),
+                                            color = DarkOnPrimary,
+                                            strokeWidth = 2.5.dp
                                         )
                                     } else {
                                         Icon(
                                             imageVector = if (isSpeaking) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                             contentDescription = if (isSpeaking) "Duraklat" else "Oynat",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(38.dp)
+                                            tint = DarkOnPrimary,
+                                            modifier = Modifier.size(30.dp)
                                         )
                                     }
                                 }
@@ -977,188 +995,160 @@ fun GuidedCookingSheet(
                                     }
                                 },
                                 shape = CircleShape,
-                                color = StudioSurface,
+                                color = StudioSurfaceHigh,
                                 border = BorderStroke(1.dp, StudioBorder),
-                                modifier = Modifier.size(56.dp)
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .naturalPressScale(0.92f)
                             ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
+                                Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Rounded.Forward10,
                                         contentDescription = "10 saniye ileri sar",
                                         tint = StudioOnSurface,
                                         modifier = Modifier.size(20.dp)
                                     )
-                                    Text(
-                                        text = "+10 sn",
-                                        style = MaterialTheme.typography.labelSmall.tabular().copy(fontSize = 10.sp),
-                                        color = StudioOnSurfaceVariant
-                                    )
                                 }
                             }
                         }
 
-                        // Speed Pills (Stitch: rounded-full studio-surface container + dark-primary active pill)
+                        // Hız döngü hapı (0.8x -> 1.0x -> 1.25x -> 1.5x)
                         Surface(
+                            onClick = {
+                                val curIdx = speedOptions.indexOfFirst { abs(it - selectedSpeed) < 0.05f }.coerceAtLeast(0)
+                                val nextSpd = speedOptions[(curIdx + 1) % speedOptions.size]
+                                selectedSpeed = nextSpd
+                                ai33VoiceClient.saveSettings(
+                                    voiceSettings.copy(ai33Speed = nextSpd, ttsRate = nextSpd)
+                                )
+                                speakStep(currentStep, nextSpd)
+                            },
                             shape = CircleShape,
-                            color = StudioSurface,
-                            border = BorderStroke(1.dp, StudioBorder)
+                            color = StudioSurfaceHigh,
+                            border = BorderStroke(1.dp, StudioBorder),
+                            modifier = Modifier.naturalPressScale(0.93f)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                speedOptions.forEach { spd ->
-                                    val active = abs(selectedSpeed - spd) < 0.05f
-                                    val pillBg by animateColorAsState(
-                                        targetValue = if (active) DarkPrimary else Color.Transparent,
-                                        animationSpec = tween(durationMillis = 120),
-                                        label = "speed_$spd"
-                                    )
-                                    Surface(
-                                        onClick = {
-                                            selectedSpeed = spd
-                                            ai33VoiceClient.saveSettings(
-                                                voiceSettings.copy(ai33Speed = spd, ttsRate = spd)
-                                            )
-                                            speakStep(currentStep, spd)
-                                        },
-                                        shape = CircleShape,
-                                        color = pillBg
-                                    ) {
-                                        Text(
-                                            text = "${spd}x",
-                                            style = MaterialTheme.typography.labelMedium.tabular(),
-                                            color = if (active) DarkOnPrimary else StudioOnSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Step Prev / Voice Command / Next compact strip
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                onClick = { if (currentStep > 0) currentStep -= 1 },
-                                enabled = currentStep > 0,
-                                shape = CircleShape,
-                                color = StudioSurface,
-                                border = BorderStroke(1.dp, StudioBorder),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 10.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = null,
-                                        tint = if (currentStep > 0) StudioOnSurface else StudioOnSurfaceVariant.copy(alpha = 0.4f),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Önceki",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (currentStep > 0) StudioOnSurface else StudioOnSurfaceVariant.copy(alpha = 0.4f)
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                onClick = {
-                                    voiceGuideManager.stop()
-                                    if (!handsFreeListener.hasAudioPermission()) {
-                                        audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                    } else if (handsFreeListener.isAvailable) {
-                                        handsFreeListener.listenNow()
-                                    } else {
-                                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
-                                            putExtra(RecognizerIntent.EXTRA_PROMPT, "\"Sonraki adım\", \"Tekrarla\" veya \"Malzemeleri oku\" deyin")
-                                        }
-                                        runCatching { voiceCommandLauncher.launch(intent) }
-                                            .onFailure { voiceCommandFeedback = "Bu cihazda sesli komut servisi bulunamadı." }
-                                    }
-                                },
-                                shape = CircleShape,
-                                color = if (handsFreeListening) SuccessGreen else StudioSurface,
-                                border = BorderStroke(
-                                    1.5.dp,
-                                    if (handsFreeListening) Color.White.copy(alpha = 0.7f) else StudioBorder
-                                ),
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (handsFreeEnabled) Icons.Rounded.Mic else Icons.Rounded.MicOff,
-                                        contentDescription = "Eller serbest sesli komut",
-                                        tint = if (handsFreeListening) Color.White else DarkPrimary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                onClick = {
-                                    if (currentStep < guidedSteps.lastIndex) {
-                                        currentStep += 1
-                                    } else {
-                                        voiceGuideManager.stop()
-                                        onDismiss()
-                                    }
-                                },
-                                shape = CircleShape,
-                                color = StudioSurfaceHigh,
-                                border = BorderStroke(1.dp, StudioBorder),
-                                modifier = Modifier.weight(1.25f)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 10.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (currentStep < guidedSteps.lastIndex) "Sonraki Adım" else "Tarifi Bitir",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = StudioOnSurface
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                        contentDescription = null,
-                                        tint = DarkPrimary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        voiceStatus?.let { msg ->
                             Text(
-                                text = msg,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = DarkPrimary
+                                text = "${selectedSpeed}x",
+                                style = MaterialTheme.typography.labelMedium.tabular(),
+                                fontWeight = FontWeight.Bold,
+                                color = DarkPrimary,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
                             )
                         }
                     }
-                }
 
-                // =========================================================================
-                // BOTTOM FOOTER ROW: Oto Geçiş Toggle + Tüm Yazılı Adımlar
-                // =========================================================================
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HorizontalDivider(color = StudioBorder)
+                    // Step Prev / Voice Command / Next compact strip
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            onClick = { if (currentStep > 0) currentStep -= 1 },
+                            enabled = currentStep > 0,
+                            shape = CircleShape,
+                            color = StudioSurface,
+                            border = BorderStroke(1.dp, StudioBorder),
+                            modifier = Modifier
+                                .weight(1f)
+                                .naturalPressScale(0.95f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = null,
+                                    tint = if (currentStep > 0) StudioOnSurface else StudioOnSurfaceVariant.copy(alpha = 0.4f),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Önceki",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (currentStep > 0) StudioOnSurface else StudioOnSurfaceVariant.copy(alpha = 0.4f)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = {
+                                voiceGuideManager.stop()
+                                if (!handsFreeListener.hasAudioPermission()) {
+                                    audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                } else if (handsFreeListener.isAvailable) {
+                                    handsFreeListener.listenNow()
+                                } else {
+                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
+                                        putExtra(RecognizerIntent.EXTRA_PROMPT, "\"Sonraki adım\", \"Tekrarla\" veya \"Malzemeleri oku\" deyin")
+                                    }
+                                    runCatching { voiceCommandLauncher.launch(intent) }
+                                        .onFailure { voiceCommandFeedback = "Bu cihazda sesli komut servisi bulunamadı." }
+                                }
+                            },
+                            shape = CircleShape,
+                            color = if (handsFreeListening) SuccessGreen else StudioSurface,
+                            border = BorderStroke(
+                                1.5.dp,
+                                if (handsFreeListening) Color.White.copy(alpha = 0.7f) else StudioBorder
+                            ),
+                            modifier = Modifier
+                                .size(44.dp)
+                                .naturalPressScale(0.92f)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (handsFreeEnabled) Icons.Rounded.Mic else Icons.Rounded.MicOff,
+                                    contentDescription = "Eller serbest sesli komut",
+                                    tint = if (handsFreeListening) Color.White else DarkPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = {
+                                if (currentStep < guidedSteps.lastIndex) {
+                                    currentStep += 1
+                                } else {
+                                    appForDuck?.container?.savingsScorecardStore?.recordRecipeCooked(recipe.id)
+                                    voiceGuideManager.stop()
+                                    onDismiss()
+                                }
+                            },
+                            shape = CircleShape,
+                            color = StudioSurfaceHigh,
+                            border = BorderStroke(1.dp, StudioBorder),
+                            modifier = Modifier
+                                .weight(1.25f)
+                                .naturalPressScale(0.95f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (currentStep < guidedSteps.lastIndex) "Sonraki Adım" else "Tarifi Bitir",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = StudioOnSurface
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = DarkPrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1184,7 +1174,8 @@ fun GuidedCookingSheet(
                             onClick = { showAllStepsSheet = true },
                             shape = CircleShape,
                             color = StudioSurfaceHigh,
-                            border = BorderStroke(1.dp, StudioBorder)
+                            border = BorderStroke(1.dp, StudioBorder),
+                            modifier = Modifier.naturalPressScale(0.95f)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -1390,9 +1381,10 @@ private fun HandsFreeCommandCard(
                             } else {
                                 statusText
                             },
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 19.sp),
+                            fontWeight = if (activelyListening) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (activelyListening) Color(0xFF9DF0BE) else StudioOnSurfaceVariant,
-                            maxLines = 2,
+                            maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -1403,7 +1395,8 @@ private fun HandsFreeCommandCard(
                 Surface(
                     onClick = onToggleHandsFree,
                     shape = CircleShape,
-                    color = badgeBg
+                    color = badgeBg,
+                    modifier = Modifier.naturalPressScale(0.94f)
                 ) {
                     Text(
                         text = badgeLabel,
@@ -1417,16 +1410,16 @@ private fun HandsFreeCommandCard(
 
             if (commandFeedback != null) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = StudioSurfaceHigh,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = commandFeedback,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.5.sp, lineHeight = 18.sp),
                         fontWeight = FontWeight.SemiBold,
                         color = Terracotta,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
             }
@@ -1447,14 +1440,15 @@ private fun HandsFreeCommandCard(
                         onClick = { onQuickVoiceAction(cmd) },
                         shape = CircleShape,
                         color = StudioSurfaceHigh,
-                        border = BorderStroke(1.dp, StudioBorder)
+                        border = BorderStroke(1.dp, StudioBorder),
+                        modifier = Modifier.naturalPressScale(0.94f)
                     ) {
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                             fontWeight = FontWeight.SemiBold,
                             color = StudioOnSurface,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                         )
                     }
                 }
@@ -1496,40 +1490,55 @@ private fun StudioPillToggle(checked: Boolean) {
 
 @Composable
 private fun StudioAudioWaveform(isActive: Boolean) {
-    val infiniteTransition = rememberInfiniteTransition(label = "studio_wave")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (Math.PI * 2.0).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "studio_wave_phase"
-    )
+    val phaseState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(isActive) {
+        if (!isActive) {
+            phaseState.floatValue = 0f
+            return@LaunchedEffect
+        }
+        var lastNs = 0L
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { nowNs ->
+                if (lastNs == 0L) {
+                    lastNs = nowNs
+                } else if (nowNs - lastNs >= 33_333_333L) {
+                    val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceIn(0f, 0.12f)
+                    lastNs = nowNs
+                    phaseState.floatValue = (phaseState.floatValue + dt * 5.236f) % (Math.PI * 2.0).toFloat()
+                }
+            }
+        }
+    }
 
-    val baseHeights = listOf(16, 28, 20, 36, 24, 40, 28, 20, 32, 24, 36, 16, 28, 20, 32, 16)
-    val terracottaIndices = setOf(2, 3, 5, 8, 11, 14)
+    val baseHeights = remember { intArrayOf(16, 28, 20, 36, 24, 40, 28, 20, 32, 24, 36, 16, 28, 20, 32, 16) }
+    val terracottaMask = remember { booleanArrayOf(false, false, true, true, false, true, false, false, true, false, false, true, false, false, true, false) }
 
-    Row(
+    androidx.compose.foundation.Canvas(
         modifier = Modifier
             .fillMaxWidth()
-            .height(40.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
+            .height(40.dp)
     ) {
-        baseHeights.forEachIndexed { i, maxH ->
+        val phase = phaseState.floatValue
+        val barW = 4.dp.toPx()
+        val gap = 5.dp.toPx()
+        val count = baseHeights.size
+        val totalW = count * barW + (count - 1) * gap
+        val startX = (size.width - totalW) * 0.5f
+        val centerY = size.height * 0.5f
+        val corner = androidx.compose.ui.geometry.CornerRadius(barW * 0.5f, barW * 0.5f)
+        for (i in 0 until count) {
             val scaleY = if (isActive) {
                 (0.35f + 0.65f * abs(sin(phase + i * 0.42f))).coerceIn(0.35f, 1f)
             } else {
                 0.35f
             }
-            val barColor = if (i in terracottaIndices) Terracotta else DarkPrimary
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .height((maxH * scaleY).dp)
-                    .clip(CircleShape)
-                    .background(barColor)
+            val barH = baseHeights[i].dp.toPx() * scaleY
+            val color = if (terracottaMask[i]) Terracotta else DarkPrimary
+            drawRoundRect(
+                color = color,
+                topLeft = androidx.compose.ui.geometry.Offset(startX + i * (barW + gap), centerY - barH * 0.5f),
+                size = androidx.compose.ui.geometry.Size(barW, barH),
+                cornerRadius = corner
             )
         }
     }
