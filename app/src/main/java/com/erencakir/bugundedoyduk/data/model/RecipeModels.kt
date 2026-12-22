@@ -1,16 +1,14 @@
 package com.erencakir.bugundedoyduk.data.model
 
-import androidx.annotation.Keep
 import kotlinx.serialization.Serializable
 
-@Keep
 enum class EquipmentType(val label: String) {
     PISIRMESIZ("Pişirmesiz"),
     KETTLE("Kettle"),
-    MIKRODALGA_ORTAK_MUTFAK("Mikrodalga (Ortak Mutfak)")
+    MIKRODALGA_ORTAK_MUTFAK("Mikrodalga (Ortak Mutfak)"),
+    OCAK_TAVA("Ocak & Tava (Ev / Aile)")
 }
 
-@Keep
 enum class RecipeCategory(val label: String) {
     YEMEK("Yemek"),
     KAHVALTI("Kahvaltı"),
@@ -18,7 +16,6 @@ enum class RecipeCategory(val label: String) {
     ATISTIRMALIK("Atıştırmalık")
 }
 
-@Keep
 enum class MarketOption(val label: String) {
     EN_UCUZ("En Ucuz"),
     BIM("BİM"),
@@ -49,7 +46,6 @@ enum class MarketOption(val label: String) {
     }
 }
 
-@Keep
 @Serializable
 data class MarketOffer(
     val brand: String = "",
@@ -57,13 +53,11 @@ data class MarketOffer(
     val unitPriceTl: Double = 0.0
 )
 
-@Keep
 enum class RecipeSource {
     SEED,
     COMMUNITY
 }
 
-@Keep
 @Serializable
 data class IngredientItem(
     val name: String = "",
@@ -71,7 +65,6 @@ data class IngredientItem(
     val unit: String = ""
 )
 
-@Keep
 data class Recipe(
     val id: String,
     val title: String,
@@ -93,7 +86,6 @@ data class Recipe(
     val createdAt: Long
 )
 
-@Keep
 data class UserProfile(
     val uid: String,
     val email: String,
@@ -116,7 +108,6 @@ data class UserProfile(
             .ifBlank { email.take(2).uppercase() }
 }
 
-@Keep
 data class RecipeComment(
     val id: String,
     val recipeId: String,
@@ -127,7 +118,6 @@ data class RecipeComment(
     val createdAt: Long
 )
 
-@Keep
 data class IngredientPrice(
     val name: String,
     val unit: String,

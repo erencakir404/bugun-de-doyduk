@@ -6,7 +6,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -86,9 +89,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -102,7 +105,8 @@ import com.erencakir.bugundedoyduk.data.voice.VoiceRecorderHelper
 import com.erencakir.bugundedoyduk.domain.RecipeNarrator
 import com.erencakir.bugundedoyduk.domain.RecipeSectionDraft
 import com.erencakir.bugundedoyduk.ui.components.RecipePhotoHelper
-import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
+import com.erencakir.bugundedoyduk.ui.components.UiSoundEngine
+import com.erencakir.bugundedoyduk.ui.components.naturalPressScale
 import com.erencakir.bugundedoyduk.ui.components.visual
 import com.erencakir.bugundedoyduk.ui.detail.GuidedCookingSheet
 import com.erencakir.bugundedoyduk.ui.theme.MonoTextStyle
@@ -139,6 +143,12 @@ fun ShareScreen(
     var previewGuideRecipe by remember { mutableStateOf<Recipe?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var isProcessingPhoto by remember { mutableStateOf(false) }
+    var currentWizardStep by rememberSaveable { mutableIntStateOf(0) }
+    var communityRulesApproved by rememberSaveable { mutableStateOf(true) }
+
+    BackHandler(enabled = currentWizardStep > 0) {
+        currentWizardStep -= 1
+    }
 
     fun processPickedPhoto(uri: Uri) {
         coroutineScope.launch {
@@ -256,7 +266,7 @@ fun ShareScreen(
     )
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
@@ -287,7 +297,9 @@ fun ShareScreen(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier
+                            .size(40.dp)
+                            .naturalPressScale(0.93f)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -344,8 +356,58 @@ fun ShareScreen(
             }
 
             // =========================================================================
+            // ADIM ADIM YAYINLAMA REHBERİ (4 Aşamalı Modern Süreç)
+            // =========================================================================
+            val wizardSteps = listOf(
+                "1. Bilgiler & Fotoğraf",
+                "2. Malzeme & Hazırlanış",
+                "3. Gıda Güvenliği",
+                "4. Kontrol & Paylaş"
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    wizardSteps.forEachIndexed { idx, label ->
+                        val active = currentWizardStep == idx
+                        val done = idx < currentWizardStep
+                        Surface(
+                            onClick = { currentWizardStep = idx },
+                            shape = CircleShape,
+                            color = when {
+                                active -> MaterialTheme.colorScheme.primary
+                                done -> MaterialTheme.colorScheme.primaryContainer
+                                else -> MaterialTheme.colorScheme.surfaceContainer
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier.naturalPressScale(0.95f)
+                        ) {
+                            Text(
+                                text = if (done) "✓ $label" else label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = when {
+                                    active -> MaterialTheme.colorScheme.onPrimary
+                                    done -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // =========================================================================
             // 1. COMPACT AI PROMPT BAR (Yapay Zeka ile Hızlı Taslak)
             // =========================================================================
+            if (currentWizardStep == 0) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -406,7 +468,10 @@ fun ShareScreen(
                                     }
                                     BasicTextField(
                                         value = uiState.aiPrompt,
-                                        onValueChange = viewModel::onAiPromptChange,
+                                        onValueChange = {
+                                            UiSoundEngine.playKeyTap(context)
+                                            viewModel.onAiPromptChange(it)
+                                        },
                                         singleLine = true,
                                         textStyle = MaterialTheme.typography.bodyMedium.copy(
                                             color = MaterialTheme.colorScheme.onSurface
@@ -438,7 +503,9 @@ fun ShareScreen(
                             onClick = viewModel::onGenerateFromPrompt,
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.height(42.dp)
+                            modifier = Modifier
+                                .height(42.dp)
+                                .naturalPressScale(0.94f)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp),
@@ -463,18 +530,8 @@ fun ShareScreen(
             }
 
             // =========================================================================
-            // 2. TARİF TEMEL BİLGİLERİ (Live Ingredient Cover + Title + Metadata)
+            // 2. TARİF TEMEL BİLGİLERİ (Kullanıcının Kendi Fotoğrafı + Başlık + Kategori)
             // =========================================================================
-            val draftIngredientNames = remember(uiState.sections) {
-                uiState.sections.flatMap { it.ingredients }.map { it.name }.distinct()
-            }
-            val (matchedPhotoRes, photoMatch) = remember(draft.title, draftIngredientNames, draft.category) {
-                RecipePhotoMapper.matchForDraft(
-                    title = draft.title,
-                    ingredientNames = draftIngredientNames,
-                    category = draft.category
-                )
-            }
             val customPhotoBitmap = remember(uiState.photoBase64) {
                 RecipePhotoHelper.decodeBase64Bitmap(uiState.photoBase64)
             }
@@ -487,70 +544,55 @@ fun ShareScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(152.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                    ) {
-                        if (customPhotoBitmap != null) {
+                    if (customPhotoBitmap != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(164.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                        ) {
                             Image(
                                 bitmap = customPhotoBitmap,
                                 contentDescription = draft.title.ifBlank { "Kendi tabağının fotoğrafı" },
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
-                        } else {
-                            Image(
-                                painter = painterResource(id = matchedPhotoRes),
-                                contentDescription = draft.title.ifBlank { "Tarif kapak görseli" },
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Black.copy(alpha = 0.28f),
-                                            Color.Transparent,
-                                            Color.Black.copy(alpha = 0.72f)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color.Black.copy(alpha = 0.28f),
+                                                Color.Transparent,
+                                                Color.Black.copy(alpha = 0.50f)
+                                            )
                                         )
                                     )
-                                )
-                        )
-                        Surface(
-                            shape = CircleShape,
-                            color = if (customPhotoBitmap != null) {
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.94f)
-                            } else {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
-                            },
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(10.dp)
-                        ) {
-                            Text(
-                                text = if (customPhotoBitmap != null) "Kendi tabağının fotoğrafı" else "Malzemelerden otomatik görsel",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (customPhotoBitmap != null) {
-                                    MaterialTheme.colorScheme.onSecondary
-                                } else {
-                                    MaterialTheme.colorScheme.onPrimary
-                                },
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
-                        }
-                        if (customPhotoBitmap != null) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.95f),
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(10.dp)
+                            ) {
+                                Text(
+                                    text = "✓ Kendi tabağının fotoğrafı",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onTertiary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                             Surface(
                                 onClick = viewModel::onClearPhoto,
                                 shape = CircleShape,
-                                color = Color.Black.copy(alpha = 0.65f),
+                                color = Color.Black.copy(alpha = 0.68f),
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .padding(10.dp)
+                                    .naturalPressScale(0.92f)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -570,32 +612,82 @@ fun ShareScreen(
                                     )
                                 }
                             }
-                        }
-                        if (isProcessingPhoto) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.45f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    strokeWidth = 2.5.dp,
-                                    modifier = Modifier.size(28.dp)
-                                )
+                            if (isProcessingPhoto) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.45f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = Color.White,
+                                        strokeWidth = 2.5.dp,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
                             }
                         }
-                        if (photoMatch.matchedTags.isNotEmpty()) {
-                            Text(
-                                text = photoMatch.matchedTags.take(4).joinToString(" • "),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                    } else {
+                        // Otomatik görsel atanmaz — kullanıcı kendi tabak fotoğrafını paylaşır
+                        Surface(
+                            onClick = {
+                                galleryPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .naturalPressScale(0.98f)
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                            )
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 22.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.tertiaryContainer),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CameraAlt,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.tertiary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "Kendi Tabak Fotoğrafını Paylaş",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = "Otomatik tarif görseli oluşturulmaz. Yaptığın yemeğin gerçek fotoğrafını çekebilir veya galeriden seçebilirsin.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                                if (isProcessingPhoto) {
+                                    CircularProgressIndicator(
+                                        color = MaterialTheme.colorScheme.tertiary,
+                                        strokeWidth = 2.5.dp,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -617,7 +709,9 @@ fun ShareScreen(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.primaryContainer,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .naturalPressScale(0.95f)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -649,7 +743,9 @@ fun ShareScreen(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .naturalPressScale(0.95f)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -681,7 +777,10 @@ fun ShareScreen(
                         )
                         OutlinedTextField(
                             value = draft.title,
-                            onValueChange = viewModel::onTitleChange,
+                            onValueChange = {
+                                UiSoundEngine.playKeyTap(context)
+                                viewModel.onTitleChange(it)
+                            },
                             placeholder = { Text("Örn. 6 Kişilik Yurt Katı Sofrası") },
                             trailingIcon = {
                                 IconButton(
@@ -708,6 +807,7 @@ fun ShareScreen(
                         EquipmentType.PISIRMESIZ -> "Ekipmansız"
                         EquipmentType.KETTLE -> "Kettle"
                         EquipmentType.MIKRODALGA_ORTAK_MUTFAK -> "Mikrodalga"
+                        EquipmentType.OCAK_TAVA -> "Ocak & Tava"
                     }
                     val narratorLabel = "Türkçe"
 
@@ -966,8 +1066,10 @@ fun ShareScreen(
                     }
                 }
             }
+            } // end step 0
 
             // ZORUNLU ALERJEN & GIDA GÜVENLİĞİ ETİKETİ (Topluluk UGC güvenliği)
+            if (currentWizardStep == 2 || currentWizardStep == 3) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1017,7 +1119,8 @@ fun ShareScreen(
                                 border = BorderStroke(
                                     1.dp,
                                     if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant
-                                )
+                                ),
+                                modifier = Modifier.naturalPressScale(0.95f)
                             ) {
                                 Text(
                                     text = if (selected) "✓ $tag" else tag,
@@ -1030,6 +1133,7 @@ fun ShareScreen(
                     }
                 }
             }
+            } // end step 2/3 safety
 
             // Validation & submit error feedback
             if (uiState.validationErrors.isNotEmpty()) {
@@ -1073,6 +1177,7 @@ fun ShareScreen(
             // =========================================================================
             // 3. BÖLÜMLER / ADIMLAR (1-to-1 match with Adım Adım Sesli Rehber)
             // =========================================================================
+            if (currentWizardStep == 1) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1152,6 +1257,120 @@ fun ShareScreen(
                     )
                 }
             }
+            } // end step 1 sections
+
+            // ADIM 4: YAYIN ÖNCESİ SON ÖNİZLEME & TOPLULUK KURALLARI ONAYI
+            if (currentWizardStep == 3) {
+                val totalIngredientCount = remember(uiState.sections) {
+                    uiState.sections.sumOf { it.ingredients.size }
+                }
+                val totalMinutes = remember(uiState.sections) {
+                    uiState.sections.sumOf { it.minutes }
+                }
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Yayın Öncesi Son Önizleme",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Başlık: ${draft.title.ifBlank { "Henüz girilmedi" }}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Kategori: ${draft.category.label} • ${uiState.sections.size} adım • $totalIngredientCount malzeme • ~$totalMinutes dk",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = if (uiState.photoBase64.isNotBlank()) {
+                                "✓ Kendi tabak fotoğrafın eklendi"
+                            } else {
+                                "📷 Fotoğraf eklenmedi (isteğe bağlı — 1. adımdan kendi fotoğrafını paylaşabilirsin)"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (uiState.photoBase64.isNotBlank()) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = if (uiState.selectedSafetyTags.isEmpty()) {
+                                "⚠ Alerjen / Gıda Güvenliği etiketi seçilmedi (Lütfen yukarıdan işaretle)"
+                            } else {
+                                "✓ Güvenlik etiketleri: ${uiState.selectedSafetyTags.joinToString(", ")}"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (uiState.selectedSafetyTags.isEmpty()) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { communityRulesApproved = !communityRulesApproved }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (communityRulesApproved) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.size(20.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (communityRulesApproved) {
+                                        Text("✓", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "Tarifin yurt kurallarına uygun olduğunu ve doğru alerjen bilgisi içerdiğini onaylıyorum.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ADIM GEÇİŞ VE YAYINLAMA BUTONLARI
+            if (currentWizardStep < 3) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (currentWizardStep > 0) {
+                        OutlinedButton(
+                            onClick = { currentWizardStep -= 1 },
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .weight(0.9f)
+                                .height(48.dp)
+                                .naturalPressScale(0.96f)
+                        ) {
+                            Text("← Önceki Adım")
+                        }
+                    }
+                    Button(
+                        onClick = { currentWizardStep += 1 },
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .height(48.dp)
+                            .naturalPressScale(0.96f)
+                    ) {
+                        Text("Sonraki Adıma Geç (${currentWizardStep + 2}/4) →")
+                    }
+                }
+            }
 
             // =========================================================================
             // 4. BOTTOM ACTION BAR (Stitch 2-column pills + Community Publish CTA)
@@ -1168,6 +1387,7 @@ fun ShareScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
+                            .naturalPressScale(0.95f)
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.Center,
@@ -1196,6 +1416,7 @@ fun ShareScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
+                            .naturalPressScale(0.95f)
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.Center,
@@ -1218,9 +1439,10 @@ fun ShareScreen(
                     }
                 }
 
+                if (currentWizardStep == 3) {
                 Button(
                     onClick = viewModel::submit,
-                    enabled = uiState.canSubmit,
+                    enabled = uiState.canSubmit && communityRulesApproved,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -1229,6 +1451,7 @@ fun ShareScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
+                        .naturalPressScale(0.96f)
                 ) {
                     if (uiState.isSubmitting) {
                         CircularProgressIndicator(
@@ -1248,6 +1471,7 @@ fun ShareScreen(
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
+                }
                 }
             }
 

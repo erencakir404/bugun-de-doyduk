@@ -21,7 +21,10 @@ data class RecipeGuidance(
 
 data class AllergenSafetySummary(
     val tags: List<String>,
-    val cookingRiskNote: String
+    val cookingRiskNote: String,
+    val requiresColdChain: Boolean = false,
+    val isVerifiedGlutenFree: Boolean = false,
+    val crossContaminationNote: String = ""
 )
 
 data class PantryMatchResult(
@@ -171,6 +174,7 @@ object RecipeTools {
             EquipmentType.PISIRMESIZ -> tips += "Malzemeleri doğramadan önce kağıt havluyla kurulamak sosun sulanmasını önler ve lezzeti belirginleştirir."
             EquipmentType.KETTLE -> tips += "Kettle suyunu kaynattıktan sonra 30 saniye bekleyip eklemek malzemelerin dağılmadan kıvam almasını sağlar."
             EquipmentType.MIKRODALGA_ORTAK_MUTFAK -> tips += "Mikrodalgada kabın ağzını delikli kapak veya peçete ile örtmek nemi korur ve sıçramayı önler."
+            EquipmentType.OCAK_TAVA -> tips += "Tavayı orta ateşte önceden ısıtıp tereyağı/zeytinyağını yakmadan kavurmak malzemelerin derin aromasını ortaya çıkarır."
         }
 
         if ("yulaf" in ingText) {
@@ -226,10 +230,19 @@ object RecipeTools {
         detected.addAll(explicit)
 
         val ingText = recipe.ingredients.joinToString(" ") { TurkishText.foldForSearch(it.name) }
-        if ("ekmek" in ingText || "lavas" in ingText || "makarna" in ingText || "noodle" in ingText || "biskuvi" in ingText || "un" in ingText || "galeta" in ingText || "yulaf" in ingText || "kraker" in ingText) {
+        val hasDirectGluten = listOf(
+            "ekmek", "lavas", "makarna", "noodle", "biskuvi", "petibor", "kedi dili",
+            "un", "galeta", "kraker", "simit", "bulgur", "kuskus", "cig kofte", "hazir corba"
+        ).any { it in ingText }
+        val hasOatOrCornCrossRisk = "yulaf" in ingText || "tortilla" in ingText || "puding tozu" in ingText
+
+        if (hasDirectGluten || hasOatOrCornCrossRisk) {
             detected += "Gluten"
         }
-        if ("sut" in ingText || "yogurt" in ingText || "peynir" in ingText || "labne" in ingText || "ayran" in ingText || "kefir" in ingText || "tereyag" in ingText || "krema" in ingText) {
+        val hasDairy = listOf(
+            "sut", "yogurt", "peynir", "labne", "ayran", "kefir", "tereyag", "krema", "krem santi", "dondurma"
+        ).any { it in ingText }
+        if (hasDairy) {
             detected += "Süt / Laktoz"
         }
         if ("yumurta" in ingText || "mayonez" in ingText) {
@@ -238,10 +251,11 @@ object RecipeTools {
         if ("ceviz" in ingText || "badem" in ingText || "findik" in ingText || "fistik" in ingText || "tahin" in ingText) {
             detected += "Kuruyemiş / Fıstık"
         }
+        val hasFishOrMeat = "ton" in ingText || "balik" in ingText || "hindi" in ingText
         if ("ton" in ingText || "balik" in ingText) {
             detected += "Balık / Ton Balığı"
         }
-        if ("susam" in ingText || "tahin" in ingText || "soya" in ingText) {
+        if ("susam" in ingText || "tahin" in ingText || "soya" in ingText || "simit" in ingText) {
             detected += "Soya / Susam"
         }
 
@@ -251,15 +265,29 @@ object RecipeTools {
             detected.remove("Alerjen İçermez")
         }
 
+        val coldChain = hasDairy || hasFishOrMeat
+        val verifiedGlutenFree = !hasDirectGluten && !hasOatOrCornCrossRisk && "Gluten" !in detected
+        val crossNote = when {
+            hasOatOrCornCrossRisk && !hasDirectGluten ->
+                "Çapraz bulaşma riski: Standart yulaf/hazır toz paketleri gluten izi taşıyabilir; çölyak hassasiyetinde yalnızca 'Glutensiz' sertifikalı paket seçin."
+            verifiedGlutenFree ->
+                "Doğal olarak gluten içermez; ortak yurt tezgâhı ve kaşık/bıçak kullanımında çapraz bulaşmaya dikkat edin."
+            else -> ""
+        }
+
         val riskNote = when (recipe.equipment) {
             EquipmentType.PISIRMESIZ -> "Pişirmesiz tarif: Son kullanma tarihini (SKT) kontrol edin; açılmış süt/konserve ürünlerini 2 saat içinde tüketin."
             EquipmentType.KETTLE -> "Kettle uyarısı: Sıcak su dökülürken yanma riskine dikkat edin; kettle içine doğrudan yiyecek koymayın."
             EquipmentType.MIKRODALGA_ORTAK_MUTFAK -> "Mikrodalga uyarısı: Metal kap/folyo kullanmayın; ısıtma sonrası sıcak buhar çıkışına dikkat edin."
+            EquipmentType.OCAK_TAVA -> "Ev / Aile (Ocak & Tava) tarifi: KYK yurt odasında kullanılmaz; yalnızca öğrenci evi veya aile mutfağında orta ateşte pişirin."
         }
 
         return AllergenSafetySummary(
             tags = detected.toList(),
-            cookingRiskNote = riskNote
+            cookingRiskNote = riskNote,
+            requiresColdChain = coldChain,
+            isVerifiedGlutenFree = verifiedGlutenFree,
+            crossContaminationNote = crossNote
         )
     }
 }

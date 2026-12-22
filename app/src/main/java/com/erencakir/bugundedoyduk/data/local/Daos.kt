@@ -78,6 +78,9 @@ interface PriceDao {
 
 @Dao
 interface UserAccountDao {
+    @Query("SELECT * FROM user_accounts")
+    suspend fun getAll(): List<UserAccountEntity>
+
     @Query("SELECT * FROM user_accounts WHERE LOWER(email) = LOWER(:email) LIMIT 1")
     suspend fun findByEmail(email: String): UserAccountEntity?
 

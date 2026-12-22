@@ -55,6 +55,10 @@ class SeedDataIntegrityTest {
 
     @Test
     fun allSeedRecipesHaveExactPricesAcrossThreeMarketsAndExactCalories() {
+        listOf("prices.enc", "recipes.enc").forEach { assetName ->
+            val header = String(resolveAssetFile(assetName).readBytes().copyOfRange(0, 5), Charsets.UTF_8)
+            assertEquals("$assetName BDDV3 formatında mühürlenmiş olmalı", "BDDV3", header)
+        }
         val priceDtos = json.decodeFromString<List<MarketPriceDto>>(
             AssetVault.decrypt(resolveAssetFile("prices.enc").readBytes())
         )
@@ -63,8 +67,12 @@ class SeedDataIntegrityTest {
             AssetVault.decrypt(resolveAssetFile("recipes.enc").readBytes())
         )
 
-        assertTrue("En az 42 tarif olmalı", recipeDtos.size >= 42)
-        assertTrue("En az 66 ürün olmalı", prices.size >= 66)
+        assertTrue("En az 48 tarif olmalı", recipeDtos.size >= 48)
+        assertTrue("En az 67 ürün olmalı", prices.size >= 67)
+        assertTrue(
+            "Öğrenci Evi / Aile için en az 6 OCAK_TAVA tarifi bulunmalı",
+            recipeDtos.count { it.equipment == EquipmentType.OCAK_TAVA.name } >= 6
+        )
 
         // Tüm ürünlerde 7 süpermarketin tamamında geçerli marka + raf paket fiyatı ve kalori değeri olmalı
         prices.forEach { p ->
@@ -169,5 +177,13 @@ class SeedDataIntegrityTest {
             val matches = RecipeFilter.apply(allItems, RecipeFilterCriteria(maxTotalPriceTl = tier.maxTotalTl))
             assertTrue("${tier.menuLabel} kademesinde en az 1 tarif olmalı", matches.isNotEmpty())
         }
+
+        // Tüm yerleşik tariflerin görselleri %100 birbirinden benzersiz olmalı (0 tekrar!)
+        val seedPhotoKeys = allItems.map { RecipePhotoMatcher.match(it.recipe).key }
+        assertEquals(
+            "Her yerleşik tarifin benzersiz görseli olmalı (${seedPhotoKeys.size} tarif)",
+            allItems.size,
+            seedPhotoKeys.toSet().size
+        )
     }
 }

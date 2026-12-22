@@ -23,7 +23,7 @@ enum class ChefTier(
 ) {
     CIRAK(
         title = "Yurt Çırağı",
-        symbol = "🍳",
+        symbol = "🍽",
         minUniqueRecipes = 0,
         accentColorHex = 0xFF475569,
         darkAccentColorHex = 0xFFCBD5E1,

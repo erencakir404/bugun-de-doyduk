@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">Bugün de Doyduk</string>
     <string name="splash_tagline">KYK dostu, bütçe dostu, pratik tarifler</string>
-    <string name="nav_recipes">Ana Sayfa</string>
-    <string name="nav_community">Keşfet</string>
+    <string name="nav_recipes">Keşfet</string>
+    <string name="nav_community">Marketler</string>
     <string name="nav_share">Paylaş</string>
     <string name="nav_favorites">Favoriler</string>
     <string name="nav_profile">Profil</string>

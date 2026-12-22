@@ -37,3 +37,6 @@ functions/node_modules/
 
 # Ham yerel fiyat/veri setleri (APK içinde AES-256-GCM şifreli prices.enc olarak paketlenir)
 data/market_prices.json
+
+.kotlin/
+

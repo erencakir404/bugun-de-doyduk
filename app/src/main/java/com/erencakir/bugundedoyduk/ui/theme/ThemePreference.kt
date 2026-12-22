@@ -2,6 +2,9 @@ package com.erencakir.bugundedoyduk.ui.theme
 
 import android.content.Context
 import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
+import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
+import com.erencakir.bugundedoyduk.domain.RuntimeSecretVault
+import com.erencakir.bugundedoyduk.domain.UserUsageMode
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
@@ -28,6 +31,12 @@ class ThemePreferenceManager(context: Context) {
     private val _selectedCity = MutableStateFlow(loadCity())
     val selectedCity: StateFlow<String> = _selectedCity.asStateFlow()
 
+    private val _recentRecipeIds = MutableStateFlow(loadRecentRecipeIds())
+    val recentRecipeIds: StateFlow<List<String>> = _recentRecipeIds.asStateFlow()
+
+    private val _usageMode = MutableStateFlow(loadUsageMode())
+    val usageMode: StateFlow<UserUsageMode> = _usageMode.asStateFlow()
+
     // Küresel bulut ekran görüntüsü/video izni (app_config/security -> allowPublicScreenshots).
     // Varsayılan KAPALI (false): Yönetici (admin) her zaman alabilir; diğer kullanıcılar yalnızca
     // yönetici bu anahtarı AÇIK yaptığında ekran görüntüsü ve video kaydı alabilir.
@@ -37,7 +46,41 @@ class ThemePreferenceManager(context: Context) {
     private var policyListener: ListenerRegistration? = null
 
     private fun loadAdminScreenshotsAllowed(): Boolean {
-        return prefs.getBoolean(KEY_ADMIN_SCREENSHOTS, false)
+        val raw = prefs.getBoolean(KEY_ADMIN_SCREENSHOTS, false)
+        if (!raw) return false
+        val storedHmac = prefs.getString(KEY_ADMIN_SCREENSHOTS_HMAC, null)
+        val certs = AppIntegrityGuard.getRuntimeVaultCerts(appContext)
+        val valid = RuntimeSecretVault.verifyPreferenceHmac(
+            value = "public_screenshots=true",
+            storedHmacHex = storedHmac,
+            runtimePackageName = appContext.packageName,
+            runtimeCertSha256List = certs
+        )
+        if (!valid) {
+            prefs.edit().remove(KEY_ADMIN_SCREENSHOTS).remove(KEY_ADMIN_SCREENSHOTS_HMAC).apply()
+            return false
+        }
+        return true
+    }
+
+    private fun saveSignedScreenshotFlag(allowed: Boolean) {
+        if (allowed) {
+            val certs = AppIntegrityGuard.getRuntimeVaultCerts(appContext)
+            val hmac = RuntimeSecretVault.computePreferenceHmac(
+                value = "public_screenshots=true",
+                runtimePackageName = appContext.packageName,
+                runtimeCertSha256List = certs
+            )
+            prefs.edit()
+                .putBoolean(KEY_ADMIN_SCREENSHOTS, true)
+                .putString(KEY_ADMIN_SCREENSHOTS_HMAC, hmac)
+                .apply()
+        } else {
+            prefs.edit()
+                .putBoolean(KEY_ADMIN_SCREENSHOTS, false)
+                .remove(KEY_ADMIN_SCREENSHOTS_HMAC)
+                .apply()
+        }
     }
 
     fun startObservingGlobalScreenshotPolicy() {
@@ -50,7 +93,7 @@ class ThemePreferenceManager(context: Context) {
                 .addSnapshotListener { snapshot, error ->
                     if (error != null || snapshot == null || !snapshot.exists()) return@addSnapshotListener
                     val allowPublic = snapshot.getBoolean(FIELD_ALLOW_PUBLIC_SCREENSHOTS) ?: false
-                    prefs.edit().putBoolean(KEY_ADMIN_SCREENSHOTS, allowPublic).apply()
+                    saveSignedScreenshotFlag(allowPublic)
                     _adminReportScreenshotsAllowed.value = allowPublic
                 }
         }
@@ -67,6 +110,27 @@ class ThemePreferenceManager(context: Context) {
         return com.erencakir.bugundedoyduk.domain.CityMarketCatalog.normalizeCity(raw)
     }
 
+    private fun loadRecentRecipeIds(): List<String> {
+        val raw = prefs.getString(KEY_RECENT_RECIPES, "").orEmpty()
+        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(6)
+    }
+
+    private fun loadUsageMode(): UserUsageMode {
+        return UserUsageMode.fromKey(prefs.getString(KEY_USAGE_MODE, null))
+    }
+
+    fun setUsageMode(mode: UserUsageMode) {
+        prefs.edit().putString(KEY_USAGE_MODE, mode.name).apply()
+        _usageMode.value = mode
+    }
+
+    fun recordRecentRecipe(recipeId: String) {
+        if (recipeId.isBlank()) return
+        val updated = (listOf(recipeId) + _recentRecipeIds.value.filter { it != recipeId }).take(6)
+        prefs.edit().putString(KEY_RECENT_RECIPES, updated.joinToString(",")).apply()
+        _recentRecipeIds.value = updated
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
         _themeMode.value = mode
@@ -79,7 +143,7 @@ class ThemePreferenceManager(context: Context) {
     }
 
     fun setAdminReportScreenshotsAllowed(allowed: Boolean) {
-        prefs.edit().putBoolean(KEY_ADMIN_SCREENSHOTS, allowed).apply()
+        saveSignedScreenshotFlag(allowed)
         _adminReportScreenshotsAllowed.value = allowed
     }
 
@@ -100,15 +164,17 @@ class ThemePreferenceManager(context: Context) {
                     SetOptions.merge()
                 )
                 .await()
-            Unit
-        }
+        }.map { }
     }
 
     companion object {
         private const val PREFS_NAME = "bugunde_doyduk_theme"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_SELECTED_CITY = "selected_city"
+        private const val KEY_RECENT_RECIPES = "recent_recipe_ids"
+        private const val KEY_USAGE_MODE = "user_usage_mode"
         private const val KEY_ADMIN_SCREENSHOTS = "global_public_screenshots_allowed"
+        private const val KEY_ADMIN_SCREENSHOTS_HMAC = "global_public_screenshots_hmac"
         private const val COLLECTION_APP_CONFIG = "app_config"
         private const val DOC_SECURITY = "security"
         private const val FIELD_ALLOW_PUBLIC_SCREENSHOTS = "allowPublicScreenshots"

@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.erencakir.bugundedoyduk.data.auth.AuthRepository
 import com.erencakir.bugundedoyduk.data.auth.AuthResult
 import com.erencakir.bugundedoyduk.data.auth.OtpRequestResult
+import com.erencakir.bugundedoyduk.data.local.MonthlySavingsScorecard
+import com.erencakir.bugundedoyduk.data.local.SavingsScorecardStore
 import com.erencakir.bugundedoyduk.data.model.UserProfile
 import com.erencakir.bugundedoyduk.data.price.PriceAutoSyncState
 import com.erencakir.bugundedoyduk.data.price.PriceSyncResult
@@ -19,6 +21,7 @@ import com.erencakir.bugundedoyduk.data.repository.SecurityAlertEntry
 import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
 import com.erencakir.bugundedoyduk.data.repository.UserWarning
 import com.erencakir.bugundedoyduk.domain.ModerationPolicy
+import com.erencakir.bugundedoyduk.domain.UserUsageMode
 import com.erencakir.bugundedoyduk.ui.theme.ThemeMode
 import com.erencakir.bugundedoyduk.ui.theme.ThemePreferenceManager
 import com.erencakir.bugundedoyduk.data.voice.Ai33VoiceClient
@@ -44,7 +47,8 @@ class ProfileViewModel(
     private val voiceGuideManager: VoiceGuideManager,
     private val themePreferenceManager: ThemePreferenceManager,
     private val shoppingListRepository: ShoppingListRepository,
-    private val moderationRepository: ModerationRepository
+    private val moderationRepository: ModerationRepository,
+    private val savingsScorecardStore: SavingsScorecardStore
 ) : ViewModel() {
 
     val currentUser: StateFlow<UserProfile?> = authRepository.currentUser
@@ -52,6 +56,8 @@ class ProfileViewModel(
     val priceSyncState: StateFlow<PriceAutoSyncState> = recipeRepository.priceSyncState
     val themeMode: StateFlow<ThemeMode> = themePreferenceManager.themeMode
     val selectedCity: StateFlow<String> = themePreferenceManager.selectedCity
+    val usageMode: StateFlow<UserUsageMode> = themePreferenceManager.usageMode
+    val savingsScorecard: StateFlow<MonthlySavingsScorecard> = savingsScorecardStore.scorecard
     val adminReportScreenshotsAllowed: StateFlow<Boolean> = themePreferenceManager.adminReportScreenshotsAllowed
     val shoppingCount: StateFlow<Int> = shoppingListRepository.observeUncheckedCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
@@ -132,7 +138,7 @@ class ProfileViewModel(
                     _pendingBanAppeals.value = emptyList()
                 } else {
                     _userWarning.value = moderationRepository.fetchUserWarning(user.uid)
-                    if (ModerationPolicy.isAdminEmail(user.email)) {
+                    if (ModerationPolicy.isVerifiedAdmin(user)) {
                         refreshModerationPanel()
                     }
                 }
@@ -191,8 +197,7 @@ class ProfileViewModel(
     }
 
     fun refreshModerationPanel() {
-        val user = currentUser.value ?: return
-        if (!ModerationPolicy.isAdminEmail(user.email)) return
+        if (!ModerationPolicy.isVerifiedAdmin(currentUser.value)) return
         if (!_moderationBusy.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
@@ -222,6 +227,7 @@ class ProfileViewModel(
     }
 
     fun adminApproveBanAppeal(email: String) {
+        if (!ModerationPolicy.isVerifiedAdmin(currentUser.value)) return
         if (!_moderationBusy.compareAndSet(false, true)) return
         _moderationFeedback.value = null
         viewModelScope.launch {
@@ -239,6 +245,7 @@ class ProfileViewModel(
     }
 
     fun adminRejectBanAppeal(email: String) {
+        if (!ModerationPolicy.isVerifiedAdmin(currentUser.value)) return
         if (!_moderationBusy.compareAndSet(false, true)) return
         _moderationFeedback.value = null
         viewModelScope.launch {
@@ -255,6 +262,7 @@ class ProfileViewModel(
     }
 
     fun adminDeleteSecurityAlert(alertId: String) {
+        if (!ModerationPolicy.isVerifiedAdmin(currentUser.value)) return
         if (!_moderationBusy.compareAndSet(false, true)) return
         _moderationFeedback.value = null
         viewModelScope.launch {
@@ -271,6 +279,7 @@ class ProfileViewModel(
     }
 
     fun adminWarnUser(report: ContentReport) {
+        if (!ModerationPolicy.isVerifiedAdmin(currentUser.value)) return
         if (!_moderationBusy.compareAndSet(false, true)) return
         _moderationFeedback.value = null
         viewModelScope.launch {
@@ -288,6 +297,7 @@ class ProfileViewModel(
     }
 
     fun adminDeleteReportedContent(report: ContentReport) {
+        if (!ModerationPolicy.isVerifiedAdmin(currentUser.value)) return
         if (!_moderationBusy.compareAndSet(false, true)) return
         _moderationFeedback.value = null
         viewModelScope.launch {
@@ -304,6 +314,7 @@ class ProfileViewModel(
     }
 
     fun adminBanReportedAuthor(report: ContentReport) {
+        if (!ModerationPolicy.isVerifiedAdmin(currentUser.value)) return
         if (!_moderationBusy.compareAndSet(false, true)) return
         _moderationFeedback.value = null
         viewModelScope.launch {
@@ -321,6 +332,7 @@ class ProfileViewModel(
     }
 
     fun adminDismissReport(reportId: String) {
+        if (!ModerationPolicy.isVerifiedAdmin(currentUser.value)) return
         if (!_moderationBusy.compareAndSet(false, true)) return
         _moderationFeedback.value = null
         viewModelScope.launch {
@@ -337,6 +349,7 @@ class ProfileViewModel(
     }
 
     fun adminBanEmailDirectly(email: String, reason: String) {
+        if (!ModerationPolicy.isVerifiedAdmin(currentUser.value)) return
         if (!_moderationBusy.compareAndSet(false, true)) return
         _moderationFeedback.value = null
         viewModelScope.launch {
@@ -353,6 +366,7 @@ class ProfileViewModel(
     }
 
     fun adminUnbanEmail(email: String) {
+        if (!ModerationPolicy.isVerifiedAdmin(currentUser.value)) return
         if (!_moderationBusy.compareAndSet(false, true)) return
         _moderationFeedback.value = null
         viewModelScope.launch {
@@ -480,7 +494,7 @@ class ProfileViewModel(
     }
 
     fun setAdminReportScreenshotsAllowed(allowed: Boolean) {
-        if (!ModerationPolicy.isAdminEmail(currentUser.value?.email)) return
+        if (!ModerationPolicy.isVerifiedAdmin(currentUser.value)) return
         viewModelScope.launch {
             val res = themePreferenceManager.updateGlobalPublicScreenshots(allowed)
             _moderationFeedback.value = if (res.isSuccess) {
@@ -542,6 +556,14 @@ class ProfileViewModel(
         voiceGuideManager.stop()
     }
 
+    fun setUsageMode(mode: UserUsageMode) {
+        themePreferenceManager.setUsageMode(mode)
+    }
+
+    fun setMonthlyBudget(budgetTl: Double) {
+        savingsScorecardStore.setMonthlyBudget(budgetTl)
+    }
+
     companion object {
         fun factory(
             authRepository: AuthRepository,
@@ -551,7 +573,8 @@ class ProfileViewModel(
             voiceGuideManager: VoiceGuideManager,
             themePreferenceManager: ThemePreferenceManager,
             shoppingListRepository: ShoppingListRepository,
-            moderationRepository: ModerationRepository
+            moderationRepository: ModerationRepository,
+            savingsScorecardStore: SavingsScorecardStore
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -563,7 +586,8 @@ class ProfileViewModel(
                     voiceGuideManager = voiceGuideManager,
                     themePreferenceManager = themePreferenceManager,
                     shoppingListRepository = shoppingListRepository,
-                    moderationRepository = moderationRepository
+                    moderationRepository = moderationRepository,
+                    savingsScorecardStore = savingsScorecardStore
                 ) as T
         }
     }

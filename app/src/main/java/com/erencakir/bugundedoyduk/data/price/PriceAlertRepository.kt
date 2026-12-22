@@ -46,14 +46,16 @@ class PriceAlertRepository(context: Context) {
         city: String,
         reportedPriceTl: Double
     ): String {
-        val cleanProduct = productName.trim()
+        val cleanProduct = productName.replace(Regex("[\\r\\n\\u0000-\\u001F]"), " ").trim().take(80)
         if (cleanProduct.length < 2) return "Lütfen geçerli bir ürün adı girin."
-        if (reportedPriceTl <= 0.5 || reportedPriceTl > 10_000.0) return "Lütfen gerçekçi bir raf fiyatı (₺) girin."
+        if (!reportedPriceTl.isFinite() || reportedPriceTl <= 0.5 || reportedPriceTl > 10_000.0) {
+            return "Lütfen gerçekçi bir raf fiyatı (₺) girin."
+        }
         val report = ShelfPriceReport(
             id = "spr_${System.currentTimeMillis()}",
             productName = cleanProduct,
-            marketLabel = marketLabel.trim(),
-            city = city.trim(),
+            marketLabel = marketLabel.replace(Regex("[\\r\\n\\u0000-\\u001F]"), " ").trim().take(40),
+            city = city.replace(Regex("[\\r\\n\\u0000-\\u001F]"), " ").trim().take(40),
             reportedPriceTl = ((reportedPriceTl * 100.0).roundToInt() / 100.0),
             status = "PENDING",
             createdAt = System.currentTimeMillis()

@@ -222,6 +222,9 @@ object RecipeDraftGenerator {
         // Dynamic Turkish prompt generator for any custom input
         val portions = extractPortions(folded) ?: 2
         val equipment = when {
+            folded.contains("tava") || folded.contains("tencere") || folded.contains("ocak") ||
+                folded.contains("kavur") || folded.contains("pankek") || folded.contains("helva") || folded.contains("saksuka") ->
+                EquipmentType.OCAK_TAVA
             folded.contains("kettle") || folded.contains("kaynar") || folded.contains("demle") ->
                 EquipmentType.KETTLE
             folded.contains("mikrodalga") || folded.contains("kupa") || folded.contains("fincan") ->
@@ -267,6 +270,7 @@ object RecipeDraftGenerator {
         val equipmentAction = when (equipment) {
             EquipmentType.KETTLE -> "Kettle'da ısıttığınız suyu dikkatlice ekleyip 3 dakika demleyin."
             EquipmentType.MIKRODALGA_ORTAK_MUTFAK -> "Karışımı mikrodalgaya uygun kaba alıp 2 dakika ısıtın."
+            EquipmentType.OCAK_TAVA -> "Tavayı orta ateşte ısıtıp malzemeleri 6–8 dakika ağır ağır soteleyerek pişirin."
             EquipmentType.PISIRMESIZ -> "Tüm malzemeleri geniş bir kasede homojen kıvam alana kadar karıştırın."
         }
 

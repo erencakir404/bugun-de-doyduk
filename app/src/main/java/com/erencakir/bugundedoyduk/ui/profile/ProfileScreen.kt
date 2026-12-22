@@ -2,6 +2,8 @@ package com.erencakir.bugundedoyduk.ui.profile
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,24 +28,34 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -94,6 +106,7 @@ import com.erencakir.bugundedoyduk.data.model.UserProfile
 import com.erencakir.bugundedoyduk.domain.ChefRankPolicy
 import com.erencakir.bugundedoyduk.domain.ChefTier
 import com.erencakir.bugundedoyduk.domain.ModerationPolicy
+import com.erencakir.bugundedoyduk.domain.UserUsageMode
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.ui.components.RecipeCard
@@ -133,6 +146,8 @@ fun ProfileScreen(
     val voiceSettings by viewModel.voiceSettings.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val selectedCity by viewModel.selectedCity.collectAsStateWithLifecycle()
+    val usageMode by viewModel.usageMode.collectAsStateWithLifecycle()
+    val savingsScorecard by viewModel.savingsScorecard.collectAsStateWithLifecycle()
     val shoppingCount by viewModel.shoppingCount.collectAsStateWithLifecycle()
     val favoriteCount by viewModel.favoriteCount.collectAsStateWithLifecycle()
     val myRecipes by viewModel.myRecipes.collectAsStateWithLifecycle()
@@ -162,762 +177,100 @@ fun ProfileScreen(
     var showVoiceStudioSheet by remember { mutableStateOf(false) }
     var showAuthSheet by remember { mutableStateOf(false) }
     var authInitialTab by remember { mutableStateOf(AuthTab.REGISTER) }
+    var expandedSection by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAdminModerationSubScreen by rememberSaveable { mutableStateOf(false) }
+    var expandedRankTitle by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun toggleSection(key: String) {
+        expandedSection = if (expandedSection == key) null else key
+    }
+
+    BackHandler(enabled = showAdminModerationSubScreen) {
+        showAdminModerationSubScreen = false
+    }
+
+    BackHandler(enabled = !showAdminModerationSubScreen && expandedSection != null) {
+        expandedSection = null
+    }
 
     LaunchedEffect(currentUser) {
         if (currentUser != null) {
             showAuthSheet = false
         }
+        if (!ModerationPolicy.isVerifiedAdmin(currentUser)) {
+            showAdminModerationSubScreen = false
+        }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Transparent)
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        // Marka üst başlığı
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+    if (showAdminModerationSubScreen && ModerationPolicy.isVerifiedAdmin(currentUser)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Transparent)
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(id = R.drawable.brand_logo),
-                    contentDescription = stringResource(R.string.app_name),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "Hesap & Profil",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "${stringResource(R.string.app_name)} • v${BuildConfig.VERSION_NAME}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "Son güncelleme: ${BuildConfig.APP_LAST_UPDATE_DATE}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-            if (currentUser != null) {
-                IconButton(onClick = viewModel::signOut) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Logout,
-                        contentDescription = "Çıkış Yap",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        // Aktif topluluk uyarısı varsa en üstte göster
-        userWarning?.let { warn ->
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.errorContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.WarningAmber,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Text(
-                        text = ModerationPolicy.formatWarningBanner(warn.warningCount, warn.lastReason),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onErrorContainer
-                    )
-                }
-            }
-        }
-
-        // Geri bildirim kutuları
-        authMessage?.let { msg ->
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer
-            ) {
-                Text(
-                    text = msg,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(12.dp)
-                )
-            }
-        }
-        authError?.let { err ->
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.errorContainer
-            ) {
-                Text(
-                    text = err,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.padding(12.dp)
-                )
-            }
-        }
-
-        // Giriş / Profil alanı (Giriş yapılmadıysa kompakt kart → tüm ayarlar ilk ekranda görünür!)
-        val user = currentUser
-        if (user == null) {
-            CompactAuthBannerCard(
-                onOpenRegisterOrLogin = {
-                    authInitialTab = AuthTab.REGISTER
-                    viewModel.clearAuthFeedback()
-                    showAuthSheet = true
-                },
-                onOpenOtp = {
-                    authInitialTab = AuthTab.OTP
-                    viewModel.clearAuthFeedback()
-                    showAuthSheet = true
-                }
-            )
-        } else {
-            UserProfileCard(
-                user = user,
-                recipeCount = myRecipes.size,
-                commentCount = myCommentCount,
-                favoriteCount = favoriteCount,
-                onEditClick = { showEditProfileSheet = true }
-            )
-            ChefRankAndSecurityCard(
-                user = user,
-                uniqueRecipeCount = myRecipes.size,
-                isBusy = authBusy,
-                onChangePassword2FA = viewModel::changePasswordWithTwoFactor
-            )
-        }
-
-        // Görünüm & Tema Seçici (Açık varsayılan + Koyu tema seçeneği)
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Box(
+                    Surface(
+                        onClick = { showAdminModerationSubScreen = false },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
+                            .size(40.dp)
+                            .naturalPressScale(0.94f)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Brightness6,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Profil'e Dön",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                     Column {
                         Text(
-                            text = "Görünüm & Tema",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "Yönetim & Moderasyon",
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Ferah açık tema varsayılan; koyu veya sistem temasını seçebilirsin",
+                            text = "Rol bazlı yetkili yönetici ekranı (SHA-256 doğrulandı)",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                IconButton(
+                    onClick = viewModel::refreshModerationPanel,
+                    enabled = !moderationBusy
                 ) {
-                    ThemeMode.entries.forEach { mode ->
-                        val active = themeMode == mode
-                        Surface(
-                            onClick = { viewModel.setThemeMode(mode) },
-                            shape = CircleShape,
-                            color = if (active) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .naturalPressScale(0.95f)
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(vertical = 9.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = mode.label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                    }
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Yenile")
                 }
             }
-        }
 
-        // 🌿 Rahatlatıcı Doğa & Ambiyans Müziği (Ana arayüzü kaplamaz, %100 telifsiz & çevrimdışı)
-        run {
-            val ambientApp = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.erencakir.bugundedoyduk.BugundeDoydukApp
-            val ambient = ambientApp.container.ambientMusicEngine
-            val musicPlaying by ambient.isPlaying.collectAsStateWithLifecycle()
-            val selectedTrack by ambient.selectedTrack.collectAsStateWithLifecycle()
-            val musicVolume by ambient.volume.collectAsStateWithLifecycle()
-            val autoSeq by ambient.autoSequence.collectAsStateWithLifecycle()
-
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "🌿 Rahatlatıcı Doğa Müziği",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (musicPlaying) {
-                                    "${selectedTrack.emoji} Çalıyor: ${selectedTrack.title}"
-                                } else {
-                                    "6 melodik rahatlatıcı müzik • %100 telifsiz, çevrimdışı"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (musicPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        androidx.compose.material3.Switch(
-                            checked = musicPlaying,
-                            onCheckedChange = { ambient.setPlaying(it) }
-                        )
-                    }
-
-                    // 6 Parça Seçici
-                    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                    androidx.compose.foundation.layout.FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        com.erencakir.bugundedoyduk.data.voice.AmbientTrack.entries.forEach { track ->
-                            val isSelected = track == selectedTrack
-                            Surface(
-                                onClick = { ambient.selectTrack(track, autoPlay = true) },
-                                shape = CircleShape,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                ),
-                                modifier = Modifier.naturalPressScale(0.94f)
-                            ) {
-                                Text(
-                                    text = "${track.emoji} ${track.title}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // Ses Seviyesi + Sırayla Çal
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "Ses %${(musicVolume * 100).toInt()}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        androidx.compose.material3.Slider(
-                            value = musicVolume,
-                            onValueChange = { ambient.setVolume(it) },
-                            valueRange = 0.05f..1f,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Surface(
-                            onClick = { ambient.nextTrack() },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.naturalPressScale(0.94f)
-                        ) {
-                            Text(
-                                text = "⏭ Sonraki",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Sırayla otomatik geçiş (90 sn)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        androidx.compose.material3.Switch(
-                            checked = autoSeq,
-                            onCheckedChange = { ambient.setAutoSequence(it) }
-                        )
-                    }
-                }
-            }
-        }
-
-        // Alışveriş Listem kısayolu
-        Surface(
-            onClick = onOpenShoppingList,
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.naturalPressScale(0.98f)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ShoppingCart,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Alışveriş Listem",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = if (shoppingCount > 0) {
-                            "$shoppingCount alınacak ürün • 12 market toplam kıyaslaması hazır"
-                        } else {
-                            "Birden fazla tarifin malzemelerini tek listede topla"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text(
-                    text = "Aç",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
-        }
-
-        // Sesli Rehber Ayarları Kartı
-        Surface(
-            onClick = { showVoiceStudioSheet = true },
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.naturalPressScale(0.98f)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.GraphicEq,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Ses Ayarı",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Konuşma hızı: ${String.format(TurkishText.LOCALE, "%.2f×", voiceSettings.ai33Speed)} • Adım adım sesli rehber",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text(
-                    text = "Ayarla",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-
-        // Kullanıcının paylaştığı tarifler
-        if (user != null && myRecipes.isNotEmpty()) {
-            Text(
-                text = "Paylaştığın Tarifler (${myRecipes.size})",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            myRecipes.forEach { item ->
-                RecipeCard(
-                    item = item,
-                    onClick = { onRecipeClick(item.recipe.id) },
-                    onToggleFavorite = {},
-                    showAuthor = false,
-                    onQuickGuideClick = { onQuickGuideClick(item) }
-                )
-            }
-        }
-
-        // 81 İl Bölgesel Süpermarket Seçici
-        com.erencakir.bugundedoyduk.ui.components.CityMarketSelectorCard(
-            selectedCity = selectedCity,
-            onSelectCity = viewModel::setSelectedCity
-        )
-
-        // 12 Süpermarket bilgisi ve otomatik fiyat güncelleme kartı
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.secondaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.LocalOffer,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "Otomatik Fiyat Güncelleme",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (priceSyncState.autoSyncEnabled) {
-                                    "Açık • Açılışta, ön planda, ağ gelince ve 6 saatte bir otomatik"
-                                } else {
-                                    "Kapalı • Yalnızca manuel güncelleme"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    Switch(
-                        checked = priceSyncState.autoSyncEnabled,
-                        onCheckedChange = viewModel::setAutoPriceSync
-                    )
-                }
-
-                val lastSyncLabel = if (priceSyncState.lastSyncEpochMs > 0L) {
-                    "Son kontrol: ${timeFormatter.format(Date(priceSyncState.lastSyncEpochMs))} • ${priceSyncState.lastStatusText}"
-                } else {
-                    priceSyncState.lastStatusText
-                }
-                Text(
-                    text = lastSyncLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
-                if (priceSyncState.lastPriceChangeEpochMs > 0L) {
-                    Text(
-                        text = "Son fiyat güncellemesi: ${timeFormatter.format(Date(priceSyncState.lastPriceChangeEpochMs))} • Uygulama: ${BuildConfig.APP_LAST_UPDATE_DATE}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = viewModel::refreshPrices,
-                    enabled = !isSyncingPrices && !priceSyncState.isSyncing,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        if (isSyncingPrices || priceSyncState.isSyncing) {
-                            "12 Market Fiyatı Kontrol Ediliyor…"
-                        } else {
-                            "12 Süpermarket Fiyatını Şimdi Kontrol Et"
-                        }
-                    )
-                }
-
-                priceSyncMessage?.let { feedback ->
-                    Text(
-                        text = feedback,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-            }
-        }
-
-        InfoFeatureCard(
-            icon = Icons.Rounded.Shield,
-            iconBg = MaterialTheme.colorScheme.primaryContainer,
-            iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
-            title = "Yurtta Yasak Cihazlar",
-            body = "Uygulamadaki hiçbir tarif odada ocak, rezistanslı ısıtıcı, tost makinesi veya elektrikli ızgara gerektirmez. " +
-                stringResource(R.string.dorm_rule_disclaimer)
-        )
-
-        // Uygulama, Hukuki Destek & Telif Politikası (kişisel ad-soyad / e-posta içermez)
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Shield,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Uygulama, Gizlilik & Telif",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Bugün de Doyduk • Pala Stüdyo • v${BuildConfig.VERSION_NAME} (${BuildConfig.APP_LAST_UPDATE_DATE})",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Text(
-                    text = "Gizlilik, telif ihlali, destek ve hesap/veri silme talepleri için resmi politikalarımız ve Google Play geliştirici destek kanalı geçerlidir.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = com.erencakir.bugundedoyduk.data.security.AppCopyrightNotice.RIGHTS_STATEMENT,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(privacyPolicyUrl)))
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Gizlilik Politikası", maxLines = 1)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(termsCopyrightUrl)))
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Telif & Haklar", maxLines = 1)
-                    }
-                }
-            }
-        }
-
-        // Hesap Yönetimi & Güvenlik (Kendi Hesabını Silme + Engellenen Kullanıcıları Sıfırlama)
-        if (currentUser != null || blockedAuthors.isNotEmpty()) {
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "Hesap & Topluluk Güvenliği",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (blockedAuthors.isNotEmpty()) {
-                        OutlinedButton(
-                            onClick = viewModel::clearLocalBlocks,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Rounded.Block, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Engellenen Kullanıcıları Temizle (${blockedAuthors.size})")
-                        }
-                    }
-                    if (currentUser != null) {
-                        OutlinedButton(
-                            onClick = { showDeleteAccountDialog = true },
-                            enabled = !authBusy,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f)),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Rounded.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Hesabımı Kalıcı Olarak Sil")
-                        }
-                    }
-                }
-            }
-        }
-
-        // Yalnızca Doğrulanmış Yönetici Oturumu İçin Moderasyon & Güvenlik Paneli
-        if (ModerationPolicy.isAdminEmail(currentUser?.email)) {
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Moderasyon & Güvenlik Paneli",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Yetkili yönetici oturumu doğrulandı (SHA-256)",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(
-                            onClick = viewModel::refreshModerationPanel,
-                            enabled = !moderationBusy
-                        ) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = "Yenile")
-                        }
-                    }
-
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1293,6 +646,937 @@ fun ProfileScreen(
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(84.dp))
+        }
+        return
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Transparent)
+            .statusBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Marka üst başlığı
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.erencakir.bugundedoyduk.ui.components.BrandLogoAvatar(
+                    contentDescription = stringResource(R.string.app_name),
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "Hesap ve Profil",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${stringResource(R.string.app_name)} • v${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (shoppingCount > 0) {
+                Surface(
+                    onClick = onOpenShoppingList,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.naturalPressScale(0.95f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ShoppingCart,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "Sepet ($shoppingCount)",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+        }
+
+        // Aktif topluluk uyarısı varsa en üstte göster
+        userWarning?.let { warn ->
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = ModerationPolicy.formatWarningBanner(warn.warningCount, warn.lastReason),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+
+        authMessage?.let { msg ->
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
+        authError?.let { err ->
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.errorContainer
+            ) {
+                Text(
+                    text = err,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
+
+        // 1. HESAP VE PROFİL KARTI
+        val user = currentUser
+        if (user == null) {
+            CompactAuthBannerCard(
+                onOpenRegisterOrLogin = {
+                    authInitialTab = AuthTab.REGISTER
+                    viewModel.clearAuthFeedback()
+                    showAuthSheet = true
+                },
+                onOpenOtp = {
+                    authInitialTab = AuthTab.OTP
+                    viewModel.clearAuthFeedback()
+                    showAuthSheet = true
+                }
+            )
+        } else {
+            UserProfileCard(
+                user = user,
+                recipeCount = myRecipes.size,
+                commentCount = myCommentCount,
+                favoriteCount = favoriteCount,
+                onEditClick = { showEditProfileSheet = true }
+            )
+        }
+
+        // 2. KİŞİSEL TERCİHLER (Bölümlendirilmiş, daraltılabilir sade liste)
+        Text(
+            text = "Kişisel tercihler",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+
+        val ambientApp = LocalContext.current.applicationContext as com.erencakir.bugundedoyduk.BugundeDoydukApp
+        val ambient = ambientApp.container.ambientMusicEngine
+        val musicPlaying by ambient.isPlaying.collectAsStateWithLifecycle()
+        val selectedTrack by ambient.selectedTrack.collectAsStateWithLifecycle()
+        val musicVolume by ambient.volume.collectAsStateWithLifecycle()
+        val autoSeq by ambient.autoSequence.collectAsStateWithLifecycle()
+        val currentRankBadge = remember(myRecipes.size) { ChefRankPolicy.evaluate(myRecipes.size) }
+
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Satır 0: Tasarruf Karnesi & Aylık Mutfak Bütçesi (Doğrulanmış gerçek istatistikler)
+                ProfilePreferenceRow(
+                    icon = Icons.Rounded.Savings,
+                    title = "Tasarruf karnesi & bütçe",
+                    subtitle = if (savingsScorecard.hasAnyVerifiedActivity) {
+                        "${savingsScorecard.monthDisplayLabel} • ${TurkishText.formatTl(savingsScorecard.verifiedSavingsTl)} tasarruf • ${savingsScorecard.cookedRecipesCount} tarif"
+                    } else {
+                        "${savingsScorecard.monthDisplayLabel} • Gerçek market tasarrufunu ve bütçeni takip et"
+                    },
+                    expanded = expandedSection == "scorecard",
+                    onClick = { toggleSection("scorecard") }
+                )
+                AnimatedVisibility(visible = expandedSection == "scorecard") {
+                    SavingsScorecardContent(
+                        scorecard = savingsScorecard,
+                        usageMode = usageMode,
+                        onSetMonthlyBudget = viewModel::setMonthlyBudget,
+                        onOpenShoppingList = onOpenShoppingList
+                    )
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                // Satır 0B: Kullanıcı Modu (KYK / Öğrenci Evi / Aile / Bireysel)
+                ProfilePreferenceRow(
+                    icon = Icons.Rounded.Tune,
+                    title = "Kullanıcı modu",
+                    subtitle = "${usageMode.emoji} ${usageMode.label} • Porsiyon, ekipman ve bütçe uyumu",
+                    expanded = expandedSection == "usage_mode",
+                    onClick = { toggleSection("usage_mode") }
+                )
+                AnimatedVisibility(visible = expandedSection == "usage_mode") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        UserUsageMode.entries.forEach { mode ->
+                            val active = usageMode == mode
+                            Surface(
+                                onClick = { viewModel.setUsageMode(mode) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (active) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (active) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .naturalPressScale(0.97f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${mode.emoji} ${mode.label}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (active) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = mode.subtitle,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (active) {
+                                        Text(
+                                            text = "✓ Aktif",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.tertiary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                // Satır A: Görünüm ve tema
+                ProfilePreferenceRow(
+                    icon = Icons.Rounded.Brightness6,
+                    title = "Görünüm ve tema",
+                    subtitle = "Açık, koyu, sistem • Seçili: ${themeMode.label}",
+                    expanded = expandedSection == "theme",
+                    onClick = { toggleSection("theme") }
+                )
+                AnimatedVisibility(visible = expandedSection == "theme") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ThemeMode.entries.forEach { mode ->
+                            val active = themeMode == mode
+                            Surface(
+                                onClick = { viewModel.setThemeMode(mode) },
+                                shape = CircleShape,
+                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .naturalPressScale(0.95f)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = mode.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                // Satır B: Şehir ve marketler
+                ProfilePreferenceRow(
+                    icon = Icons.Rounded.LocationOn,
+                    title = "Şehir ve marketler",
+                    subtitle = "Konum ve fiyat tercihleri • $selectedCity",
+                    expanded = expandedSection == "city",
+                    onClick = { toggleSection("city") }
+                )
+                AnimatedVisibility(visible = expandedSection == "city") {
+                    Box(modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 14.dp)) {
+                        com.erencakir.bugundedoyduk.ui.components.CityMarketSelectorCard(
+                            selectedCity = selectedCity,
+                            onSelectCity = viewModel::setSelectedCity
+                        )
+                    }
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                // Satır C: Ses ve müzik
+                ProfilePreferenceRow(
+                    icon = Icons.Rounded.GraphicEq,
+                    title = "Ses ve müzik",
+                    subtitle = if (musicPlaying) {
+                        "${selectedTrack.emoji} ${selectedTrack.title} • Hız ${String.format(TurkishText.LOCALE, "%.2f×", voiceSettings.ai33Speed)}"
+                    } else {
+                        "Ambiyans, hız (${String.format(TurkishText.LOCALE, "%.2f×", voiceSettings.ai33Speed)}) ve ses ayarı"
+                    },
+                    expanded = expandedSection == "audio",
+                    onClick = { toggleSection("audio") }
+                )
+                AnimatedVisibility(visible = expandedSection == "audio") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "🌿 Rahatlatıcı Doğa Müziği",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "6 melodik ambiyans • Sesli asistanda otomatik susar",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = musicPlaying,
+                                onCheckedChange = { ambient.setPlaying(it) }
+                            )
+                        }
+
+                        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            com.erencakir.bugundedoyduk.data.voice.AmbientTrack.entries.forEach { track ->
+                                val isSelected = track == selectedTrack
+                                Surface(
+                                    onClick = { ambient.selectTrack(track, autoPlay = true) },
+                                    shape = CircleShape,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                    ),
+                                    modifier = Modifier.naturalPressScale(0.94f)
+                                ) {
+                                    Text(
+                                        text = "${track.emoji} ${track.title}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Ses %${(musicVolume * 100).toInt()}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Slider(
+                                value = musicVolume,
+                                onValueChange = { ambient.setVolume(it) },
+                                valueRange = 0.05f..1f,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                onClick = { ambient.nextTrack() },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.naturalPressScale(0.94f)
+                            ) {
+                                Text(
+                                    text = "⏭ Sonraki",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Sırayla otomatik geçiş (90 sn)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Switch(
+                                checked = autoSeq,
+                                onCheckedChange = { ambient.setAutoSequence(it) }
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = { showVoiceStudioSheet = true },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.GraphicEq, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Sesli Rehber Konuşma Hızını Ayarla (${String.format(TurkishText.LOCALE, "%.2f×", voiceSettings.ai33Speed)})")
+                        }
+                    }
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                // Satır D: Şef rütbeleri (Dokunulduğunda açılan sade rozet sistemi)
+                ProfilePreferenceRow(
+                    icon = Icons.Rounded.WorkspacePremium,
+                    title = "Şef rütbeleri",
+                    subtitle = "Rozetler ve ilerleme • ${currentRankBadge.displayLabel}",
+                    expanded = expandedSection == "ranks",
+                    onClick = { toggleSection("ranks") }
+                )
+                AnimatedVisibility(visible = expandedSection == "ranks") {
+                    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Özgün tarif paylaştıkça rütben yükselir (${myRecipes.size} özgün tarif). Detayını görmek için rütbeye dokun:",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        ChefTier.entries.filter { it.minUniqueRecipes > 0 }.forEach { tier ->
+                            val tierColor = Color(if (isDark) tier.darkAccentColorHex else tier.accentColorHex)
+                            val reached = myRecipes.size >= tier.minUniqueRecipes
+                            val isRankOpen = expandedRankTitle == tier.name
+                            Surface(
+                                onClick = {
+                                    expandedRankTitle = if (isRankOpen) null else tier.name
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (reached) tierColor.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${if (reached) "✓ " else ""}${tier.symbol} ${tier.title}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (reached) tierColor else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "${tier.minUniqueRecipes}+ tarif",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    AnimatedVisibility(visible = isRankOpen) {
+                                        Text(
+                                            text = tier.shortBenefit,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. HESAP VE GÜVENLİK
+        Text(
+            text = "Hesap ve güvenlik",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Satır 1: Gizlilik ve güvenlik
+                ProfilePreferenceRow(
+                    icon = Icons.Rounded.Shield,
+                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    title = "Gizlilik ve güvenlik",
+                    subtitle = "Şifre değiştirme, engellenenler ve hesap yönetimi",
+                    expanded = expandedSection == "security",
+                    onClick = { toggleSection("security") }
+                )
+                AnimatedVisibility(visible = expandedSection == "security") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (user != null) {
+                            var currentPw by rememberSaveable { mutableStateOf("") }
+                            var newPw by rememberSaveable { mutableStateOf("") }
+                            Text(
+                                text = "Çift Doğrulamalı Şifre Değiştir",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            OutlinedTextField(
+                                value = currentPw,
+                                onValueChange = { currentPw = it },
+                                label = { Text("Mevcut Şifren") },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Password,
+                                    autoCorrectEnabled = false
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = newPw,
+                                onValueChange = { newPw = it },
+                                label = { Text("Yeni Şifre (en az 6 karakter)") },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Password,
+                                    autoCorrectEnabled = false
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    viewModel.changePasswordWithTwoFactor(currentPw, newPw)
+                                    currentPw = ""
+                                    newPw = ""
+                                },
+                                enabled = !authBusy && currentPw.isNotBlank() && newPw.length >= 6,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Şifreyi Güncelle")
+                            }
+                        } else {
+                            Text(
+                                text = "Şifre değiştirme ve hesap yönetimi için e-posta ile giriş yapabilirsin.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        if (blockedAuthors.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = viewModel::clearLocalBlocks,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Rounded.Block, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Engellenen Kullanıcıları Temizle (${blockedAuthors.size})")
+                            }
+                        }
+
+                        if (user != null) {
+                            OutlinedButton(
+                                onClick = { showDeleteAccountDialog = true },
+                                enabled = !authBusy,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f)),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Rounded.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Hesabımı Kalıcı Olarak Sil")
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                // Satır 2: Bildirimler ve fiyat güncelleme
+                ProfilePreferenceRow(
+                    icon = Icons.Rounded.Notifications,
+                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    title = "Bildirimler ve fiyat güncelleme",
+                    subtitle = if (priceSyncState.autoSyncEnabled) {
+                        "Otomatik fiyat kontrolü açık • 12 süpermarket"
+                    } else {
+                        "Yalnızca manuel fiyat kontrolü"
+                    },
+                    expanded = expandedSection == "notifications",
+                    onClick = { toggleSection("notifications") }
+                )
+                AnimatedVisibility(visible = expandedSection == "notifications") {
+                    val notifRepo = ambientApp.container.priceAlertRepository
+                    val dropAlertsEnabled by notifRepo.notificationsEnabled.collectAsStateWithLifecycle()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "İndirim & Fiyat Alarmı Bildirimleri",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Takip ettiğin ürünlerde indirim olunca bildirim gönder",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = dropAlertsEnabled,
+                                onCheckedChange = { notifRepo.setNotificationsEnabled(it) }
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Otomatik Fiyat Senkronizasyonu",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "6 saatte bir ve ağ bağlantısı geldiğinde ETag kontrolü",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = priceSyncState.autoSyncEnabled,
+                                onCheckedChange = viewModel::setAutoPriceSync
+                            )
+                        }
+
+                        val lastSyncLabel = if (priceSyncState.lastSyncEpochMs > 0L) {
+                            "Son kontrol: ${timeFormatter.format(Date(priceSyncState.lastSyncEpochMs))} • ${priceSyncState.lastStatusText}"
+                        } else {
+                            priceSyncState.lastStatusText
+                        }
+                        Text(
+                            text = lastSyncLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        OutlinedButton(
+                            onClick = viewModel::refreshPrices,
+                            enabled = !isSyncingPrices && !priceSyncState.isSyncing,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (isSyncingPrices || priceSyncState.isSyncing) {
+                                    "12 Market Fiyatı Kontrol Ediliyor…"
+                                } else {
+                                    "12 Süpermarket Fiyatını Şimdi Kontrol Et"
+                                }
+                            )
+                        }
+
+                        priceSyncMessage?.let { feedback ->
+                            Text(
+                                text = feedback,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                // Satır 3: Yasal bilgiler
+                ProfilePreferenceRow(
+                    icon = Icons.Rounded.Description,
+                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    title = "Yasal bilgiler",
+                    subtitle = "Gizlilik politikası, telif hakları ve yurt kuralları",
+                    expanded = expandedSection == "legal",
+                    onClick = { toggleSection("legal") }
+                )
+                AnimatedVisibility(visible = expandedSection == "legal") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Yurtta Yasak Cihazlar: Uygulamadaki hiçbir tarif odada ocak, rezistanslı ısıtıcı, tost makinesi veya elektrikli ızgara gerektirmez. ${stringResource(R.string.dorm_rule_disclaimer)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = com.erencakir.bugundedoyduk.data.security.AppCopyrightNotice.RIGHTS_STATEMENT,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(privacyPolicyUrl)))
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Gizlilik Politikası", maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(termsCopyrightUrl)))
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Telif & Haklar", maxLines = 1)
+                            }
+                        }
+                    }
+                }
+
+                if (user != null) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    ProfilePreferenceRow(
+                        icon = Icons.AutoMirrored.Rounded.Logout,
+                        iconTint = MaterialTheme.colorScheme.error,
+                        title = "Oturumu kapat",
+                        subtitle = "@${user.username.ifBlank { "ogrenci" }} oturumunu sonlandır",
+                        expanded = false,
+                        onClick = viewModel::signOut
+                    )
+                }
+            }
+        }
+
+        // Kullanıcının paylaştığı tarifler
+        if (user != null && myRecipes.isNotEmpty()) {
+            Text(
+                text = "Paylaştığın Tarifler (${myRecipes.size})",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            myRecipes.forEach { item ->
+                RecipeCard(
+                    item = item,
+                    onClick = { onRecipeClick(item.recipe.id) },
+                    onToggleFavorite = {},
+                    showAuthor = false,
+                    onQuickGuideClick = { onQuickGuideClick(item) }
+                )
+            }
+        }
+
+        // YALNIZCA YETKİLİ YÖNETİCİ HESABINDA GÖRÜNEN AYRI YÖNETİM EKRANI GİRİŞİ
+        if (ModerationPolicy.isVerifiedAdmin(currentUser)) {
+            Surface(
+                onClick = { showAdminModerationSubScreen = true },
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                modifier = Modifier.naturalPressScale(0.98f)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Shield,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "Yönetim & Moderasyon Paneli",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Ayrı yönetici ekranı • ${openReports.size} şikayet • ${securityAlerts.size} güvenlik kaydı",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = "Aç",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(78.dp))
@@ -1301,7 +1585,10 @@ fun ProfileScreen(
     if (showDeleteAccountDialog && currentUser != null) {
         AlertDialog(
             onDismissRequest = { showDeleteAccountDialog = false },
-            title = { Text("Hesabını Kalıcı Olarak Sil") },
+            title = {
+                com.erencakir.bugundedoyduk.ui.security.SecureChildWindowEffect()
+                Text("Hesabını Kalıcı Olarak Sil")
+            },
             text = {
                 Text(
                     "Hesabın (${currentUser?.email}), profil bilgilerin ve bulut oturumun kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musun?"
@@ -1336,6 +1623,7 @@ fun ProfileScreen(
             sheetState = authSheetState,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
+            com.erencakir.bugundedoyduk.ui.security.SecureChildWindowEffect()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1407,6 +1695,65 @@ fun ProfileScreen(
                 showVoiceStudioSheet = false
             }
         )
+    }
+}
+
+@Composable
+private fun ProfilePreferenceRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    iconTint: Color = MaterialTheme.colorScheme.primary
+) {
+    Surface(
+        onClick = onClick,
+        color = Color.Transparent,
+        modifier = Modifier
+            .fillMaxWidth()
+            .naturalPressScale(0.99f)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(21.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.ExpandMore else Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 
@@ -1963,6 +2310,7 @@ private fun EditProfileSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
+        com.erencakir.bugundedoyduk.ui.security.SecureChildWindowEffect()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2055,6 +2403,7 @@ private fun VoiceGuideSettingsSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
+        com.erencakir.bugundedoyduk.ui.security.SecureChildWindowEffect()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

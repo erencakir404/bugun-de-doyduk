@@ -3,6 +3,8 @@ package com.erencakir.bugundedoyduk.ui.discover
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.erencakir.bugundedoyduk.data.local.SavingsScorecardCalculator
+import com.erencakir.bugundedoyduk.data.local.SavingsScorecardStore
 import com.erencakir.bugundedoyduk.data.model.EquipmentType
 import com.erencakir.bugundedoyduk.data.model.IngredientPrice
 import com.erencakir.bugundedoyduk.data.model.MarketOption
@@ -24,10 +26,12 @@ import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.TurkishText
 import com.erencakir.bugundedoyduk.domain.WatchedProductAlert
 import com.erencakir.bugundedoyduk.ui.theme.ThemePreferenceManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -77,7 +81,8 @@ class DiscoverViewModel(
     private val shoppingListRepository: ShoppingListRepository,
     private val connectivityObserver: ConnectivityObserver,
     private val priceAlertRepository: PriceAlertRepository,
-    private val themePreferenceManager: ThemePreferenceManager
+    private val themePreferenceManager: ThemePreferenceManager,
+    private val savingsScorecardStore: SavingsScorecardStore
 ) : ViewModel() {
 
     private val selectedIngredientsFlow = MutableStateFlow<Set<String>>(emptySet())
@@ -120,7 +125,11 @@ class DiscoverViewModel(
         } else {
             sortedAll.filter { TurkishText.foldForSearch(it).contains(queryNorm) }
         }
-        val allMatches = RecipeTools.matchRecipesByPantry(catalog, selected)
+        val allMatches = if (selected.isEmpty()) {
+            emptyList()
+        } else {
+            RecipeTools.matchRecipesByPantry(catalog, selected)
+        }
         val visibleMatches = if (maxMissing == null) {
             allMatches
         } else {
@@ -248,11 +257,12 @@ class DiscoverViewModel(
             watchedAlerts = alertMeta.watched,
             alertFeedback = alertMeta.feedback
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = DiscoverUiState()
-    )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = DiscoverUiState()
+        )
 
     init {
         refreshCommunity()
@@ -353,6 +363,42 @@ class DiscoverViewModel(
         }
     }
 
+    /**
+     * Mevcut sepetteki doğrulanmış gerçek market karşılaştırmasını Aylık Tasarruf Karnesine işler
+     * (sahte tasarruf üretmez — en az 2 market kıyası yoksa 0 TL kaydeder).
+     */
+    fun onCompleteShoppingAndRecordSavings(): String {
+        val state = uiState.value
+        if (state.basket.entries.isEmpty() || state.basketActiveTotalTl <= 0.0) {
+            val msg = "Önce alışveriş listene ürün ekle."
+            alertFeedbackFlow.value = msg
+            return msg
+        }
+        val verifiedSaving = SavingsScorecardCalculator.computeVerifiedBasketSaving(
+            marketTotals = state.basket.marketTotals,
+            activeCityMarkets = state.activeCityMarkets,
+            activeTotalTl = state.basketActiveTotalTl
+        )
+        val marketLabel = when {
+            state.basketGroups.size == 1 -> state.basketGroups.first().market.label
+            state.basketGroups.size == 2 -> state.basketGroups.joinToString(" + ") { it.market.label }
+            state.basketGroups.size > 2 -> "Karma Sepet (${state.basketGroups.size} market)"
+            else -> null
+        }
+        savingsScorecardStore.recordCompletedBasket(
+            spentTl = state.basketActiveTotalTl,
+            verifiedSavingsTl = verifiedSaving,
+            chosenMarketLabel = marketLabel
+        )
+        val msg = if (verifiedSaving > 0.0) {
+            "✓ Alışveriş kaydedildi! Ortalama markete göre ${TurkishText.formatTl(verifiedSaving)} doğrulanmış tasarruf Tasarruf Karnene işlendi."
+        } else {
+            "✓ Alışveriş (${TurkishText.formatTl(state.basketActiveTotalTl)}) Tasarruf Karnene işlendi."
+        }
+        alertFeedbackFlow.value = msg
+        return msg
+    }
+
     fun onTogglePriceAlertByName(productName: String) {
         val norm = TurkishText.foldForSearch(productName)
         val matched = latestPricesCache.firstOrNull { TurkishText.foldForSearch(it.name) == norm }
@@ -424,7 +470,8 @@ class DiscoverViewModel(
             shoppingListRepository: ShoppingListRepository,
             connectivityObserver: ConnectivityObserver,
             priceAlertRepository: PriceAlertRepository,
-            themePreferenceManager: ThemePreferenceManager
+            themePreferenceManager: ThemePreferenceManager,
+            savingsScorecardStore: SavingsScorecardStore
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -433,7 +480,8 @@ class DiscoverViewModel(
                     shoppingListRepository = shoppingListRepository,
                     connectivityObserver = connectivityObserver,
                     priceAlertRepository = priceAlertRepository,
-                    themePreferenceManager = themePreferenceManager
+                    themePreferenceManager = themePreferenceManager,
+                    savingsScorecardStore = savingsScorecardStore
                 ) as T
         }
     }

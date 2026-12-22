@@ -26,6 +26,19 @@ class RecipePhotoMatcherUnitTest {
     }
 
     @Test
+    fun allFortyEightSeedRecipesResolveToFortyEightDistinctDedicatedPhotos() {
+        val resolvedKeys = (1..48).map { index ->
+            val id = "seed_%02d".format(index)
+            val key = RecipePhotoMatcher.match(
+                sampleRecipe(id, "Tarif $index", RecipeCategory.YEMEK, listOf("Süt"))
+            ).key
+            assertTrue("$id özel SEED_ fotoğrafına bağlanmalı (gelen: $key)", key.name.startsWith("SEED_"))
+            key
+        }
+        assertEquals("48 yerleşik tarifin her biri benzersiz fotoğraf kullanmalı", 48, resolvedKeys.toSet().size)
+    }
+
+    @Test
     fun customUserRecipesMatchByIngredientsAndDoNotCollideUnrelatedDishes() {
         val strawberryBiscuit = RecipePhotoMatcher.matchByContent(
             title = "Bisküvili Çilekli Dondurma Sandviç",

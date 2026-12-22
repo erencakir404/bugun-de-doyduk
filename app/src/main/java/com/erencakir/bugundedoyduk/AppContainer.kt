@@ -3,6 +3,7 @@ package com.erencakir.bugundedoyduk
 import android.content.Context
 import com.erencakir.bugundedoyduk.data.auth.AuthRepository
 import com.erencakir.bugundedoyduk.data.local.AppDatabase
+import com.erencakir.bugundedoyduk.data.local.SavingsScorecardStore
 import com.erencakir.bugundedoyduk.data.local.SeedManager
 import com.erencakir.bugundedoyduk.data.network.ConnectivityObserver
 import com.erencakir.bugundedoyduk.data.price.LocalPriceSource
@@ -36,6 +37,10 @@ class AppContainer(context: Context) {
 
     val themePreferenceManager: ThemePreferenceManager by lazy {
         ThemePreferenceManager(appContext)
+    }
+
+    val savingsScorecardStore: SavingsScorecardStore by lazy {
+        SavingsScorecardStore(appContext)
     }
 
     val shoppingListRepository: ShoppingListRepository by lazy {

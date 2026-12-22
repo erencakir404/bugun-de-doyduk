@@ -23,11 +23,27 @@ data class RecipeWithCost(
     val isFavorite: Boolean = false
 )
 
+enum class SearchScope(val label: String) {
+    ALL("Tümü"),
+    RECIPE_NAME("Tarif Adı"),
+    INGREDIENT("Malzeme")
+}
+
+enum class DietaryFilter(val label: String, val badge: String) {
+    GLUTEN_FREE("Glutensiz", "🌾 Glutensiz"),
+    DAIRY_FREE("Sütsüz", "🥛 Sütsüz"),
+    NUT_FREE("Kuruyemişsiz", "🥜 Kuruyemişsiz")
+}
+
 data class RecipeFilterCriteria(
     val query: String = "",
+    val searchScope: SearchScope = SearchScope.ALL,
     val category: RecipeCategory? = null,
     val equipment: EquipmentType? = null,
     val onlySporcu: Boolean = false,
+    val maxPrepMinutes: Int? = null,
+    val dietaryFilters: Set<DietaryFilter> = emptySet(),
+    val onlyCommunity: Boolean = false,
     val maxTotalPriceTl: Double? = null
 )
 
@@ -42,18 +58,43 @@ object RecipeFilter {
 
         return items.filter { entry ->
             val recipe = entry.recipe
+            val safety = RecipeTools.detectAllergensAndSafety(recipe)
             val matchesCategory = criteria.category == null || recipe.category == criteria.category
             val matchesEquipment = criteria.equipment == null || recipe.equipment == criteria.equipment
             val matchesSporcu = !criteria.onlySporcu || (recipe.isSporcu || recipe.proteinGrams >= SPORCU_MIN_PROTEIN_G)
+            val matchesPrep = criteria.maxPrepMinutes == null || recipe.prepMinutes <= criteria.maxPrepMinutes
+            val matchesCommunity = !criteria.onlyCommunity ||
+                recipe.source == com.erencakir.bugundedoyduk.data.model.RecipeSource.COMMUNITY
             val matchesPrice = criteria.maxTotalPriceTl == null ||
                 entry.cost.marketTotals.cheapestSingleCheckoutTotalTl <= criteria.maxTotalPriceTl
-            val matchesQuery = trimmedQuery.isEmpty() ||
-                TurkishText.normalize(recipe.title).contains(trimmedQuery) ||
-                TurkishText.normalize(recipe.description).contains(trimmedQuery) ||
-                TurkishText.normalize(recipe.category.label).contains(trimmedQuery) ||
-                recipe.ingredients.any { TurkishText.normalize(it.name).contains(trimmedQuery) }
 
-            matchesCategory && matchesEquipment && matchesSporcu && matchesPrice && matchesQuery
+            val matchesDietary = criteria.dietaryFilters.all { df ->
+                when (df) {
+                    DietaryFilter.GLUTEN_FREE -> safety.isVerifiedGlutenFree
+                    DietaryFilter.DAIRY_FREE -> "Süt / Laktoz" !in safety.tags
+                    DietaryFilter.NUT_FREE -> "Kuruyemiş / Fıstık" !in safety.tags
+                }
+            }
+
+            val matchesQuery = if (trimmedQuery.isEmpty()) {
+                true
+            } else {
+                when (criteria.searchScope) {
+                    SearchScope.RECIPE_NAME ->
+                        TurkishText.normalize(recipe.title).contains(trimmedQuery) ||
+                            TurkishText.normalize(recipe.category.label).contains(trimmedQuery)
+                    SearchScope.INGREDIENT ->
+                        recipe.ingredients.any { TurkishText.normalize(it.name).contains(trimmedQuery) }
+                    SearchScope.ALL ->
+                        TurkishText.normalize(recipe.title).contains(trimmedQuery) ||
+                            TurkishText.normalize(recipe.description).contains(trimmedQuery) ||
+                            TurkishText.normalize(recipe.category.label).contains(trimmedQuery) ||
+                            recipe.ingredients.any { TurkishText.normalize(it.name).contains(trimmedQuery) }
+                }
+            }
+
+            matchesCategory && matchesEquipment && matchesSporcu && matchesPrep &&
+                matchesCommunity && matchesDietary && matchesPrice && matchesQuery
         }
     }
 }

@@ -122,7 +122,13 @@ object RecipeValidator {
             append(steps.joinToString(" "))
         }.lowercase(trLocale)
 
-        val matchedForbidden = forbiddenKeywords.firstOrNull { combinedText.contains(it) }
+        val activeForbidden = if (draft.equipment == EquipmentType.OCAK_TAVA) {
+            // Öğrenci evi / aile mutfağı tariflerinde ocak serbest; tehlikeli/uygunsuz cihazlar hâlâ engelli
+            forbiddenKeywords.filter { it != "ocak" }
+        } else {
+            forbiddenKeywords
+        }
+        val matchedForbidden = activeForbidden.firstOrNull { combinedText.contains(it) }
         if (matchedForbidden != null) {
             errors += "Yurt kuralları gereği yasaklı cihaz içeren tarif paylaşılamaz ('$matchedForbidden')."
         }

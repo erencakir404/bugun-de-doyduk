@@ -12,8 +12,14 @@ import com.erencakir.bugundedoyduk.domain.CostCalculator
 import com.erencakir.bugundedoyduk.domain.IngredientCostLine
 import com.erencakir.bugundedoyduk.domain.MarketTotals
 import com.erencakir.bugundedoyduk.domain.TurkishText
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.shareIn
 import kotlin.math.roundToInt
 
 data class ShoppingBasketEntry(
@@ -36,9 +42,9 @@ class ShoppingListRepository(
     private val dao: ShoppingListDao,
     private val priceSource: PriceSource
 ) {
-    fun observeUncheckedCount(): Flow<Int> = dao.observeUncheckedCount()
+    private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    fun observeBasket(): Flow<ShoppingBasketSummary> = combine(
+    private val sharedBasketFlow: Flow<ShoppingBasketSummary> = combine(
         dao.observeAll(),
         priceSource.observePrices()
     ) { entities, prices ->
@@ -79,7 +85,12 @@ class ShoppingListRepository(
             marketTotals = breakdown.marketTotals,
             uncheckedCount = entries.count { !it.isChecked }
         )
-    }
+    }.flowOn(Dispatchers.Default)
+        .shareIn(repoScope, SharingStarted.WhileSubscribed(10_000), replay = 1)
+
+    fun observeUncheckedCount(): Flow<Int> = dao.observeUncheckedCount()
+
+    fun observeBasket(): Flow<ShoppingBasketSummary> = sharedBasketFlow
 
     suspend fun addRecipeIngredients(recipe: Recipe): Int {
         return addIngredientsSubset(recipe, recipe.ingredients)
@@ -123,6 +134,34 @@ class ShoppingListRepository(
             addedCount += 1
         }
         return addedCount
+    }
+
+    suspend fun addDirectProducts(products: List<com.erencakir.bugundedoyduk.data.model.IngredientPrice>): Int {
+        val now = System.currentTimeMillis()
+        var added = 0
+        products.forEach { p ->
+            val defaultAmt = if (p.packageUnits > 0.0) p.packageUnits else 1.0
+            val key = "${TurkishText.normalize(p.name)}::${TurkishText.normalize(p.unit)}"
+            val existing = dao.findByKey(key)
+            val newAmount = if (existing != null) {
+                ((existing.amount + defaultAmt) * 10.0).roundToInt() / 10.0
+            } else {
+                defaultAmt
+            }
+            dao.upsert(
+                ShoppingListItemEntity(
+                    normalizedKey = key,
+                    name = p.name,
+                    amount = newAmount,
+                    unit = p.unit,
+                    isChecked = false,
+                    sourceRecipeTitle = existing?.sourceRecipeTitle?.takeIf { it.isNotBlank() } ?: "Hızlı Ekleme",
+                    updatedAt = now
+                )
+            )
+            added += 1
+        }
+        return added
     }
 
     suspend fun toggleChecked(key: String, checked: Boolean) {

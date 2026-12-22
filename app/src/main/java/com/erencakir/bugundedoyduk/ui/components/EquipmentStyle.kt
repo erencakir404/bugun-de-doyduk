@@ -3,6 +3,7 @@ package com.erencakir.bugundedoyduk.ui.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.LocalCafe
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Microwave
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,5 +40,11 @@ fun EquipmentType.visual(): EquipmentVisual = when (this) {
         shortLabel = "Mikrodalga",
         gradientStart = EquipMicrowaveStart,
         gradientEnd = EquipMicrowaveEnd
+    )
+    EquipmentType.OCAK_TAVA -> EquipmentVisual(
+        icon = Icons.Rounded.LocalFireDepartment,
+        shortLabel = "Ocak & Tava",
+        gradientStart = Color(0xFFD96534),
+        gradientEnd = Color(0xFFF5C869)
     )
 }
