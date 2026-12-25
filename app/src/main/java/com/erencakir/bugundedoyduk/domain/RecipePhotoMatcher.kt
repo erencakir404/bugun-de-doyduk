@@ -52,6 +52,14 @@ enum class RecipePhotoKey {
     SEED_46_CARAMEL_APPLE_PANCAKE,
     SEED_47_BEAN_SHAKSHUKA,
     SEED_48_MOLASSES_OAT_HALVA,
+    SEED_49_CHICKPEA_LOR_SALAD,
+    SEED_50_TUNA_BEAN_AVOCADO_BOWL,
+    SEED_51_KEFIR_OAT_RECOVERY_BOWL,
+    SEED_52_AVOCADO_TURKEY_WRAP,
+    SEED_53_CHICKEN_RICE_BULK,
+    SEED_54_CHICKEN_WHOLE_WHEAT_PASTA,
+    SEED_55_LOR_AVOCADO_OMELET,
+    SEED_56_BEAN_CHICKPEA_PROTEIN_BOWL,
     FOOD_OATS_BOWL,
     FOOD_WRAP_DURUM,
     FOOD_NOODLE_SOUP,
@@ -129,7 +137,15 @@ object RecipePhotoMatcher {
         "seed_45" to RecipePhotoKey.SEED_45_COUSCOUS_TURKEY_RISOTTO,
         "seed_46" to RecipePhotoKey.SEED_46_CARAMEL_APPLE_PANCAKE,
         "seed_47" to RecipePhotoKey.SEED_47_BEAN_SHAKSHUKA,
-        "seed_48" to RecipePhotoKey.SEED_48_MOLASSES_OAT_HALVA
+        "seed_48" to RecipePhotoKey.SEED_48_MOLASSES_OAT_HALVA,
+        "seed_49" to RecipePhotoKey.SEED_49_CHICKPEA_LOR_SALAD,
+        "seed_50" to RecipePhotoKey.SEED_50_TUNA_BEAN_AVOCADO_BOWL,
+        "seed_51" to RecipePhotoKey.SEED_51_KEFIR_OAT_RECOVERY_BOWL,
+        "seed_52" to RecipePhotoKey.SEED_52_AVOCADO_TURKEY_WRAP,
+        "seed_53" to RecipePhotoKey.SEED_53_CHICKEN_RICE_BULK,
+        "seed_54" to RecipePhotoKey.SEED_54_CHICKEN_WHOLE_WHEAT_PASTA,
+        "seed_55" to RecipePhotoKey.SEED_55_LOR_AVOCADO_OMELET,
+        "seed_56" to RecipePhotoKey.SEED_56_BEAN_CHICKPEA_PROTEIN_BOWL
     )
 
     private val profiles: List<PhotoProfile> = listOf(

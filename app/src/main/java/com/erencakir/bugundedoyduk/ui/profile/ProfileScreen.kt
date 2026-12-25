@@ -169,6 +169,7 @@ fun ProfileScreen(
     val moderationFeedback by viewModel.moderationFeedback.collectAsStateWithLifecycle()
     val blockedAuthors by viewModel.blockedAuthorCount.collectAsStateWithLifecycle()
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
+    var showSignOutDialog by remember { mutableStateOf(false) }
     var directBanEmail by rememberSaveable { mutableStateOf("") }
     var directBanReason by rememberSaveable { mutableStateOf("") }
     val timeFormatter = remember { SimpleDateFormat("dd MMM HH:mm", TurkishText.LOCALE) }
@@ -1495,7 +1496,7 @@ fun ProfileScreen(
                         title = "Oturumu kapat",
                         subtitle = "@${user.username.ifBlank { "ogrenci" }} oturumunu sonlandır",
                         expanded = false,
-                        onClick = viewModel::signOut
+                        onClick = { showSignOutDialog = true }
                     )
                 }
             }
@@ -1580,6 +1581,40 @@ fun ProfileScreen(
         }
 
         Spacer(modifier = Modifier.height(78.dp))
+    }
+
+    if (showSignOutDialog && currentUser != null) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            title = {
+                com.erencakir.bugundedoyduk.ui.security.SecureChildWindowEffect()
+                Text("Oturumu Kapat")
+            },
+            text = {
+                Text(
+                    "@${currentUser?.username?.ifBlank { "ogrenci" }} hesabından çıkış yapmak istediğine emin misin? Favorilerin ve yerel ayarların cihazında korunur."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showSignOutDialog = false
+                        viewModel.signOut()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Text("Evet, Çıkış Yap")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignOutDialog = false }) {
+                    Text("Vazgeç")
+                }
+            }
+        )
     }
 
     if (showDeleteAccountDialog && currentUser != null) {

@@ -67,11 +67,15 @@ class SeedDataIntegrityTest {
             AssetVault.decrypt(resolveAssetFile("recipes.enc").readBytes())
         )
 
-        assertTrue("En az 48 tarif olmalı", recipeDtos.size >= 48)
-        assertTrue("En az 67 ürün olmalı", prices.size >= 67)
+        assertTrue("En az 56 tarif olmalı", recipeDtos.size >= 56)
+        assertTrue("En az 75 ürün olmalı", prices.size >= 75)
         assertTrue(
-            "Öğrenci Evi / Aile için en az 6 OCAK_TAVA tarifi bulunmalı",
-            recipeDtos.count { it.equipment == EquipmentType.OCAK_TAVA.name } >= 6
+            "En az 20 yüksek proteinli (20g+) sporcu tarifi bulunmalı",
+            recipeDtos.count { it.isSporcu } >= 20
+        )
+        assertTrue(
+            "Öğrenci Evi / Aile için en az 9 OCAK_TAVA tarifi bulunmalı",
+            recipeDtos.count { it.equipment == EquipmentType.OCAK_TAVA.name } >= 9
         )
 
         // Tüm ürünlerde 7 süpermarketin tamamında geçerli marka + raf paket fiyatı ve kalori değeri olmalı
@@ -138,6 +142,8 @@ class SeedDataIntegrityTest {
                 breakdown.perPortionKcal
             )
             assertEquals("${recipe.title} JSON kcal değeri dinamik hesapla birebir örtüşmeli", dto.kcal, breakdown.perPortionKcal)
+            val exactMacros = NutritionCatalog.calculateRecipeMacros(recipe, breakdown.perPortionKcal)
+            assertEquals("${recipe.title} JSON proteinGrams değeri USDA/TürKomp gramaj hesabıyla birebir örtüşmeli", dto.proteinGrams, exactMacros.proteinGrams)
 
             val minSingleMarket = MarketOption.CHAINS.minOf { breakdown.marketTotals.totalFor(it) }
             assertTrue(

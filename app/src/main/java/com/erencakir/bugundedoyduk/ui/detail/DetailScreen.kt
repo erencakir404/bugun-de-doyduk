@@ -228,7 +228,7 @@ fun DetailScreen(
     val recipe = item.recipe
     val cost = item.cost
     val visual = recipe.equipment.visual()
-    val macros = remember(recipe.id, cost.perPortionKcal, recipe.proteinGrams) {
+    val macros = remember(recipe.id, recipe.portions, recipe.ingredients, cost.perPortionKcal, recipe.proteinGrams) {
         RecipeTools.estimateMacros(recipe, cost.perPortionKcal)
     }
     val activeCheckoutTl = cost.checkoutTotalFor(selectedMarket)
@@ -557,42 +557,113 @@ fun DetailScreen(
                     }
                 }
 
-                // 2. Yatay, Sade 4'lü Besin Özeti (Kalori • Protein • Karbonhidrat • Yağ)
+                // 2. Canlı Porsiyon Ölçekleyici + Yatay, Kesin 4'lü Besin Özeti (1 Porsiyon & Toplam)
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp, horizontal = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                            .padding(vertical = 10.dp, horizontal = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        MacroTile(
-                            value = "${cost.perPortionKcal} kcal",
-                            label = "Kalori",
-                            accent = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MacroTile(
-                            value = "${macros.proteinGrams} g",
-                            label = "Protein",
-                            accent = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MacroTile(
-                            value = "${macros.carbGrams} g",
-                            label = "Karbonhidrat",
-                            accent = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MacroTile(
-                            value = "${macros.fatGrams} g",
-                            label = "Yağ",
-                            accent = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "1 Porsiyon Besin Değeri",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Surface(
+                                    onClick = { viewModel.onAdjustPortions(-1) },
+                                    enabled = recipe.portions > 1,
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "−",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (recipe.portions > 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "${recipe.portions} Kişilik",
+                                    style = MaterialTheme.typography.labelMedium.tabular(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Surface(
+                                    onClick = { viewModel.onAdjustPortions(+1) },
+                                    enabled = recipe.portions < 12,
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "+",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            MacroTile(
+                                value = "${cost.perPortionKcal} kcal",
+                                label = "Kalori",
+                                accent = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MacroTile(
+                                value = "${macros.proteinGrams} g",
+                                label = "Protein",
+                                accent = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MacroTile(
+                                value = "${macros.carbGrams} g",
+                                label = "Karbonhidrat",
+                                accent = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MacroTile(
+                                value = "${macros.fatGrams} g",
+                                label = "Yağ",
+                                accent = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        if (recipe.portions > 1) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                            Text(
+                                text = "Toplam (${recipe.portions} porsiyon): ${cost.totalKcal} kcal • ${macros.totalProteinGrams} g protein • ${macros.totalCarbGrams} g karb • ${macros.totalFatGrams} g yağ",
+                                style = MaterialTheme.typography.labelSmall.tabular(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
 
@@ -1056,7 +1127,14 @@ fun DetailScreen(
                             val checkoutCost = line.checkoutCostFor(selectedMarket)
                             val displayBoxPrice = checkoutCost ?: shelfPrice ?: linePrice
                             val brandName = line.brandFor(selectedMarket)
-                            val kcalSuffix = line.estimatedKcal?.let { " • $it kcal" } ?: ""
+                            val ingPriceObj = priceByKey[TurkishText.foldForSearch(line.ingredient.name)]
+                            val unitPriceTag = ingPriceObj?.let {
+                                com.erencakir.bugundedoyduk.domain.NutritionCatalog.formatStandardUnitPrice(it, selectedMarket)
+                            }
+                            val kcalSuffix = buildString {
+                                line.estimatedKcal?.let { append(" • $it kcal") }
+                                if (unitPriceTag != null) append(" • $unitPriceTag")
+                            }
                             val marketTag = if (selectedMarket == MarketOption.EN_UCUZ) {
                                 line.cheapestMarket?.label
                             } else {

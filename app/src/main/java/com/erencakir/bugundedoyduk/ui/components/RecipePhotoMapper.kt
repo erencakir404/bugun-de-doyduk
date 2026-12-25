@@ -72,6 +72,14 @@ object RecipePhotoMapper {
         RecipePhotoKey.SEED_46_CARAMEL_APPLE_PANCAKE -> R.drawable.recipe_seed_46
         RecipePhotoKey.SEED_47_BEAN_SHAKSHUKA -> R.drawable.recipe_seed_47
         RecipePhotoKey.SEED_48_MOLASSES_OAT_HALVA -> R.drawable.recipe_seed_48
+        RecipePhotoKey.SEED_49_CHICKPEA_LOR_SALAD -> R.drawable.recipe_seed_49
+        RecipePhotoKey.SEED_50_TUNA_BEAN_AVOCADO_BOWL -> R.drawable.recipe_seed_50
+        RecipePhotoKey.SEED_51_KEFIR_OAT_RECOVERY_BOWL -> R.drawable.recipe_seed_51
+        RecipePhotoKey.SEED_52_AVOCADO_TURKEY_WRAP -> R.drawable.recipe_seed_52
+        RecipePhotoKey.SEED_53_CHICKEN_RICE_BULK -> R.drawable.recipe_seed_53
+        RecipePhotoKey.SEED_54_CHICKEN_WHOLE_WHEAT_PASTA -> R.drawable.recipe_seed_54
+        RecipePhotoKey.SEED_55_LOR_AVOCADO_OMELET -> R.drawable.recipe_seed_55
+        RecipePhotoKey.SEED_56_BEAN_CHICKPEA_PROTEIN_BOWL -> R.drawable.recipe_seed_56
         RecipePhotoKey.FOOD_OATS_BOWL -> R.drawable.food_oats_bowl
         RecipePhotoKey.FOOD_WRAP_DURUM -> R.drawable.food_wrap_durum
         RecipePhotoKey.FOOD_NOODLE_SOUP -> R.drawable.food_noodle_soup

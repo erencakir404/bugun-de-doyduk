@@ -10,7 +10,10 @@ import kotlin.math.roundToInt
 data class MacroBreakdown(
     val proteinGrams: Int,
     val carbGrams: Int,
-    val fatGrams: Int
+    val fatGrams: Int,
+    val totalProteinGrams: Int = proteinGrams,
+    val totalCarbGrams: Int = carbGrams,
+    val totalFatGrams: Int = fatGrams
 )
 
 data class RecipeGuidance(
@@ -56,25 +59,10 @@ object RecipeTools {
     }
 
     /**
-     * Porsiyon kalorisi ve protein miktarına tutarlı karbonhidrat & yağ tahmini (4*P + 4*C + 9*F ≈ kcal).
+     * USDA / TürKomp gramaj tablosundan kesin porsiyon ve toplam makro (Protein/Karbonhidrat/Yağ) hesabı.
      */
-    fun estimateMacros(recipe: Recipe, perPortionKcal: Int): MacroBreakdown {
-        val protein = recipe.proteinGrams.coerceAtLeast(1)
-        val remainingKcal = (perPortionKcal - protein * 4).coerceAtLeast(40)
-        val carbShare = when (recipe.category) {
-            RecipeCategory.KEK_TATLI -> 0.62
-            RecipeCategory.KAHVALTI -> 0.56
-            RecipeCategory.ATISTIRMALIK -> 0.58
-            RecipeCategory.YEMEK -> 0.52
-        }
-        val carbKcal = remainingKcal * carbShare
-        val fatKcal = (remainingKcal - carbKcal).coerceAtLeast(18.0)
-        return MacroBreakdown(
-            proteinGrams = protein,
-            carbGrams = (carbKcal / 4.0).roundToInt().coerceAtLeast(1),
-            fatGrams = (fatKcal / 9.0).roundToInt().coerceAtLeast(1)
-        )
-    }
+    fun estimateMacros(recipe: Recipe, perPortionKcal: Int): MacroBreakdown =
+        NutritionCatalog.calculateRecipeMacros(recipe, perPortionKcal)
 
     /**
      * "Elimdeki malzemeyle ne yapabilirim?" — Tersine tarif önerisi.
