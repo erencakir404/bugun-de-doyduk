@@ -252,6 +252,12 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Sunucu-tarafı değiştirilemez güvenlik denetim kayıtları (yalnızca Cloud Functions Admin SDK yazar; istemci yazamaz!)
+    match /security_audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     // Tanımlanmamış tüm diğer koleksiyonlara erişim tamamen kapalı
     match /{document=**} {
       allow read, write: if false;

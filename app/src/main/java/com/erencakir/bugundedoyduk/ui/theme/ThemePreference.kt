@@ -3,6 +3,7 @@ package com.erencakir.bugundedoyduk.ui.theme
 import android.content.Context
 import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
 import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
+import com.erencakir.bugundedoyduk.data.security.DeviceKeystoreVault
 import com.erencakir.bugundedoyduk.domain.RuntimeSecretVault
 import com.erencakir.bugundedoyduk.domain.UserUsageMode
 import com.google.firebase.firestore.FirebaseFirestore
@@ -46,6 +47,9 @@ class ThemePreferenceManager(context: Context) {
     private var policyListener: ListenerRegistration? = null
 
     private fun loadAdminScreenshotsAllowed(): Boolean {
+        // Önce donanım AndroidKeyStore (TEE/StrongBox) mühürlü bayrağı kontrol et
+        val hwSealed = DeviceKeystoreVault.readSealedSecret(appContext, KEY_ADMIN_SCREENSHOTS)
+        if (hwSealed == "public_screenshots=true") return true
         val raw = prefs.getBoolean(KEY_ADMIN_SCREENSHOTS, false)
         if (!raw) return false
         val storedHmac = prefs.getString(KEY_ADMIN_SCREENSHOTS_HMAC, null)
@@ -60,11 +64,13 @@ class ThemePreferenceManager(context: Context) {
             prefs.edit().remove(KEY_ADMIN_SCREENSHOTS).remove(KEY_ADMIN_SCREENSHOTS_HMAC).apply()
             return false
         }
+        DeviceKeystoreVault.storeSealedSecret(appContext, KEY_ADMIN_SCREENSHOTS, "public_screenshots=true")
         return true
     }
 
     private fun saveSignedScreenshotFlag(allowed: Boolean) {
         if (allowed) {
+            DeviceKeystoreVault.storeSealedSecret(appContext, KEY_ADMIN_SCREENSHOTS, "public_screenshots=true")
             val certs = AppIntegrityGuard.getRuntimeVaultCerts(appContext)
             val hmac = RuntimeSecretVault.computePreferenceHmac(
                 value = "public_screenshots=true",
@@ -76,6 +82,7 @@ class ThemePreferenceManager(context: Context) {
                 .putString(KEY_ADMIN_SCREENSHOTS_HMAC, hmac)
                 .apply()
         } else {
+            DeviceKeystoreVault.clearSealedSecret(appContext, KEY_ADMIN_SCREENSHOTS)
             prefs.edit()
                 .putBoolean(KEY_ADMIN_SCREENSHOTS, false)
                 .remove(KEY_ADMIN_SCREENSHOTS_HMAC)

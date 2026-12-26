@@ -1,56 +1,166 @@
 /**
- * Bugün de Doyduk — Sunucu-Tarafı App Check Korumalı Ses Sentezi Proxy'si (Cloud Functions v2)
+ * Bugün de Doyduk — Sunucu-Tarafı Güvenlik, Anahtar Dağıtımı ve Bot Savunması (Cloud Functions v2)
  *
- * Güvenlik Mimarisi:
- * - AI33_API_KEY ve AI33_VOICE_ID ASLA Android APK'sında veya Git deposunda bulunmaz.
- * - Anahtarlar yalnızca Google Cloud Secret Manager'da saklanır.
- * - `enforceAppCheck: true` sayesinde yalnızca Google Play Integrity doğrulamasından geçen
- *   orijinal imzalı Bugün de Doyduk uygulaması bu uç noktayı çağırabilir.
- * - Red-Team Sertleştirmesi (v0.18.0):
- *   1) İstemci başına (UID + SHA-256 IP karması) kayan pencereli hız sınırı (15 istek/dk, 120 istek/saat) — kredi sömürüsü engeli.
- *   2) Yalnızca izinli alanlar (`text`, `speed`) kabul edilir; kontrol karakter temizliği uygulanır.
- *   3) Upstream fetch zaman aşımı (10 sn), taskId beyaz liste doğrulaması ve dönen audioUrl için katı HTTPS *.ai33.pro SSRF kilidi.
+ * İnanç Hoca Güvenlik Direktifleri (v0.18.2):
+ * 1) Sunucu Taraflı Yetkilendirme (`adminSecurityAction`): İstemci Root/Frida kontrolleri aşılsa bile
+ *    kritik yönetim işlemleri yalnızca sunucuda doğrulanmış admin UID + App Check ile yürütülür ve
+ *    değiştirilemez `security_audit_logs` koleksiyonuna kaydedilir.
+ * 2) Sunucu Yönetimli Anahtar Dağıtımı (`requestVaultKey`): Kasa türetim sırrı (`VAULT_SERVER_PEPPER`)
+ *    APK içinde bulunmaz (0 byte); yalnızca Google Play Integrity doğrulamasından geçen cihazlara
+ *    sunucudan oturum/cihaz anahtarı verilir ve istemci bunu donanım `AndroidKeyStore`'a mühürler.
+ * 3) Sunucu Taraflı Bot & Davranış Analizi (`evaluateServerBotDefense`): `tdmrep.json`'a ek olarak
+ *    UID + IP ikili hız sınırı, robotik seri ritim (<450 ms), tekrarlı kazıma parmak izi ve şüpheli
+ *    scraper User-Agent analiziyle 0–100 risk puanı hesaplanır; >=70 puan otomatik geçici engellenir.
  */
 const crypto = require("node:crypto");
+const { initializeApp } = require("firebase-admin/app");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 
+initializeApp();
+const db = getFirestore();
+
 const AI33_API_KEY = defineSecret("AI33_API_KEY");
 const AI33_VOICE_ID = defineSecret("AI33_VOICE_ID");
+const VAULT_SERVER_PEPPER = defineSecret("VAULT_SERVER_PEPPER");
+
+const ADMIN_UIDS = new Set(["matcyMaTLSSeCQZEQlPBy1JEyef2"]);
 const TASK_ID_REGEX = /^[A-Za-z0-9_-]{1,128}$/;
-const ALLOWED_KEYS = new Set(["text", "speed"]);
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ALLOWED_TTS_KEYS = new Set(["text", "speed"]);
 
 const RATE_WINDOW_MINUTE_MS = 60_000;
 const RATE_WINDOW_HOUR_MS = 3_600_000;
+const TEMP_BLOCK_DURATION_MS = 15 * 60_000;
+const ROBOTIC_CADENCE_MS = 450;
 const MAX_REQ_PER_MINUTE = 15;
 const MAX_REQ_PER_HOUR = 120;
-const callerBuckets = new Map();
+const BOT_UA_TOKENS = [
+  "curl/", "python-requests", "python-urllib", "scrapy", "puppeteer",
+  "playwright", "selenium", "headlesschrome", "httpclient", "go-http-client",
+  "gptbot", "claudebot", "bytespider", "ccbot",
+];
 
-function enforceRateLimit(request) {
+// Bellek içi davranış profili (her çağırıcı için zaman damgaları + son yük karmaları + geçici blok bitişi)
+const callerProfiles = new Map();
+
+function getCallerKey(request) {
   const uidPart = request.auth?.uid ? `u:${request.auth.uid}` : "anon";
   const rawIp =
     request.rawRequest?.headers?.["x-forwarded-for"]?.toString().split(",")[0]?.trim() ||
     request.rawRequest?.ip ||
     "unknown";
   const ipHash = crypto.createHash("sha256").update(rawIp).digest("hex").slice(0, 16);
-  const key = `${uidPart}|ip:${ipHash}`;
+  return { key: `${uidPart}|ip:${ipHash}`, ipHash };
+}
+
+async function writeServerAuditLog(eventType, details) {
+  try {
+    await db.collection("security_audit_logs").add({
+      eventType,
+      ...details,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  } catch {
+    // Denetim kaydı hatası güvenlik engelini düşürmez
+  }
+}
+
+async function evaluateServerBotDefense(request, payloadFingerprint, endpointName) {
+  const { key, ipHash } = getCallerKey(request);
   const now = Date.now();
 
-  if (callerBuckets.size > 2048) {
-    for (const [k, timestamps] of callerBuckets.entries()) {
-      const fresh = timestamps.filter((t) => now - t < RATE_WINDOW_HOUR_MS);
-      if (fresh.length === 0) callerBuckets.delete(k);
-      else callerBuckets.set(k, fresh);
+  if (callerProfiles.size > 2048) {
+    for (const [k, prof] of callerProfiles.entries()) {
+      const fresh = prof.timestamps.filter((t) => now - t < RATE_WINDOW_HOUR_MS);
+      if (fresh.length === 0 && prof.blockedUntil <= now) callerProfiles.delete(k);
+      else prof.timestamps = fresh;
     }
   }
 
-  const history = (callerBuckets.get(key) || []).filter((t) => now - t < RATE_WINDOW_HOUR_MS);
-  const lastMinuteCount = history.filter((t) => now - t < RATE_WINDOW_MINUTE_MS).length;
-  if (lastMinuteCount >= MAX_REQ_PER_MINUTE || history.length >= MAX_REQ_PER_HOUR) {
-    throw new HttpsError("resource-exhausted", "Çok sık ses isteği gönderildi; lütfen kısa süre bekleyin.");
+  const profile = callerProfiles.get(key) || {
+    timestamps: [],
+    payloadHashes: [],
+    blockedUntil: 0,
+  };
+
+  if (profile.blockedUntil > now) {
+    throw new HttpsError(
+      "resource-exhausted",
+      "Şüpheli otomatik istek örüntüsü nedeniyle erişim geçici olarak sınırlandırıldı."
+    );
   }
-  history.push(now);
-  callerBuckets.set(key, history);
+
+  profile.timestamps = profile.timestamps.filter((t) => now - t < RATE_WINDOW_HOUR_MS);
+  const lastMinute = profile.timestamps.filter((t) => now - t < RATE_WINDOW_MINUTE_MS);
+
+  let riskScore = 0;
+  const reasons = [];
+
+  if (!request.app) {
+    riskScore += 65;
+    reasons.push("MISSING_APP_CHECK");
+  }
+  if (lastMinute.length >= MAX_REQ_PER_MINUTE) {
+    riskScore += 50;
+    reasons.push("MINUTE_RATE_EXCEEDED");
+  }
+  if (profile.timestamps.length >= MAX_REQ_PER_HOUR) {
+    riskScore += 55;
+    reasons.push("HOUR_RATE_EXCEEDED");
+  }
+
+  // Robotik seri istek ritmi (<450 ms aralıklı ardışık 3+ boşluk)
+  if (lastMinute.length >= 3) {
+    let rapidGaps = 0;
+    for (let i = 1; i < lastMinute.length; i++) {
+      if (lastMinute[i] - lastMinute[i - 1] < ROBOTIC_CADENCE_MS) rapidGaps++;
+    }
+    if (rapidGaps >= 3) {
+      riskScore += 35;
+      reasons.push("ROBOTIC_CADENCE");
+    }
+  }
+
+  // Aynı yük parmak iziyle tekrarlı kazıma / fuzzing denemesi
+  if (payloadFingerprint) {
+    const dupCount = profile.payloadHashes.filter((h) => h === payloadFingerprint).length;
+    if (dupCount >= 5) {
+      riskScore += 30;
+      reasons.push("REPETITIVE_PROBE");
+    }
+  }
+
+  const ua = String(request.rawRequest?.headers?.["user-agent"] || "").trim().toLowerCase();
+  if (!ua || BOT_UA_TOKENS.some((tok) => ua.includes(tok))) {
+    riskScore += 30;
+    reasons.push("SUSPICIOUS_BOT_UA");
+  }
+
+  profile.timestamps.push(now);
+  if (payloadFingerprint) {
+    profile.payloadHashes.push(payloadFingerprint);
+    if (profile.payloadHashes.length > 30) profile.payloadHashes.shift();
+  }
+
+  if (riskScore >= 70) {
+    profile.blockedUntil = now + TEMP_BLOCK_DURATION_MS;
+    callerProfiles.set(key, profile);
+    await writeServerAuditLog("BOT_DEFENSE_TEMP_BLOCK", {
+      endpoint: endpointName,
+      uid: request.auth?.uid || "anonymous",
+      ipHash,
+      riskScore,
+      reasons,
+    });
+    throw new HttpsError(
+      "resource-exhausted",
+      "Çok sık veya şüpheli istek tespit edildi; lütfen kısa süre bekleyin."
+    );
+  }
+
+  callerProfiles.set(key, profile);
 }
 
 function isAllowedAudioUrl(rawUrl) {
@@ -66,6 +176,9 @@ function isAllowedAudioUrl(rawUrl) {
   }
 }
 
+/**
+ * 1) App Check + Davranışsal Bot Savunmalı Ses Sentezi Proxy'si
+ */
 exports.ttsProxy = onCall(
   {
     region: "europe-west3",
@@ -76,13 +189,11 @@ exports.ttsProxy = onCall(
     memory: "256MiB",
   },
   async (request) => {
-    enforceRateLimit(request);
-
     if (!request.data || typeof request.data !== "object" || Array.isArray(request.data)) {
       throw new HttpsError("invalid-argument", "Geçersiz istek gövdesi.");
     }
     for (const k of Object.keys(request.data)) {
-      if (!ALLOWED_KEYS.has(k)) {
+      if (!ALLOWED_TTS_KEYS.has(k)) {
         throw new HttpsError("invalid-argument", "İzin verilmeyen parametre reddedildi.");
       }
     }
@@ -92,6 +203,9 @@ exports.ttsProxy = onCall(
     if (!rawText || rawText.length > 600) {
       throw new HttpsError("invalid-argument", "Metin 1-600 karakter arasında olmalıdır.");
     }
+
+    const payloadFp = crypto.createHash("sha256").update(rawText).digest("hex").slice(0, 16);
+    await evaluateServerBotDefense(request, payloadFp, "ttsProxy");
 
     const rawSpeed = Number(request.data.speed ?? 1.0);
     const speed = Number.isFinite(rawSpeed) ? Math.min(1.3, Math.max(0.7, rawSpeed)) : 1.0;
@@ -146,5 +260,107 @@ exports.ttsProxy = onCall(
     }
 
     throw new HttpsError("deadline-exceeded", "Ses sentezi zaman aşımına uğradı.");
+  }
+);
+
+/**
+ * 2) Sunucu Yönetimli Kasa Anahtarı Dağıtımı (İnanç Hoca Direktifi #2)
+ *    - APK içinde statik anahtar bulundurmadan yalnızca Play Integrity App Check onaylı
+ *      cihazlara 24 saatlik oturum anahtarı türetir; istemci bu anahtarı donanım `AndroidKeyStore`'a mühürler.
+ */
+exports.requestVaultKey = onCall(
+  {
+    region: "europe-west3",
+    enforceAppCheck: true,
+    secrets: [VAULT_SERVER_PEPPER],
+    maxInstances: 5,
+    timeoutSeconds: 15,
+    memory: "256MiB",
+  },
+  async (request) => {
+    const appId = String(request.app?.appId || "unknown");
+    await evaluateServerBotDefense(request, appId, "requestVaultKey");
+
+    const pepper = VAULT_SERVER_PEPPER.value();
+    if (!pepper || pepper.length < 16) {
+      throw new HttpsError("failed-precondition", "Sunucu kasa anahtar sırrı yapılandırılmamış.");
+    }
+
+    const issuedAt = Date.now();
+    const dayBucket = Math.floor(issuedAt / (24 * 60 * 60 * 1000));
+    const sessionKey = crypto
+      .createHmac("sha256", pepper)
+      .update(`BDD_VAULT_SESSION_V1|${appId}|${dayBucket}`)
+      .digest("base64");
+
+    return {
+      vaultSessionKey: sessionKey,
+      issuedAt,
+      expiresAt: issuedAt + 24 * 60 * 60 * 1000,
+    };
+  }
+);
+
+/**
+ * 3) Sunucu Taraflı Yetkilendirilmiş Yönetim İşlemleri (İnanç Hoca Direktifi #1)
+ *    - İstemci tarafındaki Root/Frida kontrolleri aşılsa bile kritik yönetim kararları
+ *      (genel ekran görüntüsü izni, e-posta engelleme/kaldırma) yalnızca sunucu tarafında
+ *      doğrulanır ve değiştirilemez `security_audit_logs` koleksiyonuna yazılır.
+ */
+exports.adminSecurityAction = onCall(
+  {
+    region: "europe-west3",
+    enforceAppCheck: true,
+    maxInstances: 3,
+    timeoutSeconds: 15,
+    memory: "256MiB",
+  },
+  async (request) => {
+    if (!request.auth || !ADMIN_UIDS.has(request.auth.uid)) {
+      await writeServerAuditLog("UNAUTHORIZED_ADMIN_ATTEMPT", {
+        uid: request.auth?.uid || "anonymous",
+      });
+      throw new HttpsError("permission-denied", "Bu işlem için sunucu yönetici yetkisi gereklidir.");
+    }
+
+    const action = String(request.data?.action || "").trim();
+    await evaluateServerBotDefense(request, `admin:${action}`, "adminSecurityAction");
+
+    if (action === "SET_PUBLIC_SCREENSHOTS") {
+      const allowed = Boolean(request.data?.allowed);
+      await db.collection("app_config").doc("security").set(
+        {
+          allowPublicScreenshots: allowed,
+          updatedAt: Date.now(),
+        },
+        { merge: true }
+      );
+      await writeServerAuditLog("ADMIN_SET_PUBLIC_SCREENSHOTS", {
+        uid: request.auth.uid,
+        allowed,
+      });
+      return { ok: true, allowPublicScreenshots: allowed };
+    }
+
+    if (action === "BAN_EMAIL" || action === "UNBAN_EMAIL") {
+      const email = String(request.data?.email || "").trim().toLowerCase();
+      if (!EMAIL_REGEX.test(email) || email.length > 120) {
+        throw new HttpsError("invalid-argument", "Geçersiz e-posta adresi.");
+      }
+      const ref = db.collection("banned_emails").doc(email);
+      if (action === "BAN_EMAIL") {
+        const reason = String(request.data?.reason || "Yönetici kararı").trim().slice(0, 200);
+        await ref.set({ email, reason, createdAt: Date.now() });
+      } else {
+        await ref.delete();
+      }
+      await writeServerAuditLog(`ADMIN_${action}`, {
+        uid: request.auth.uid,
+        targetEmailHash: crypto.createHash("sha256").update(email).digest("hex").slice(0, 16),
+      });
+      return { ok: true };
+    }
+
+    throw new HttpsError("invalid-argument", "Bilinmeyen yönetim işlemi.");
   }
 );
