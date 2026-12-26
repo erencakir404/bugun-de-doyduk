@@ -2,7 +2,7 @@
 > **Copyright © 2026 Bugün de Doyduk (Pala Stüdyo). All Rights Reserved (5846 FSEK / 6769 SMK / EU DSM Art. 4).**  
 > This repository is publicly visible **solely for academic course evaluation**. Copying, rebranding, repackaging, or using this source code, architecture, UI, or encrypted datasets (`recipes.enc`, `prices.enc`) to generate identical, similar, or modified applications—manually or via any AI/LLM coding tool—is **strictly prohibited**. See [`LICENSE`](LICENSE).
 
-# Bugün de Doyduk (`v0.17.3`, Build 20)
+# Bugün de Doyduk (`v0.18.2`, Build 23)
 
 KYK yurtlarında kalan üniversite öğrencileri başta olmak üzere **öğrenci evi, aile ve bireysel kullanıcılar** için geliştirilmiş; internetsiz çalışabilen, **81 il bölgesel & 12 süpermarket fiyat/marka karşılaştırmalı**, kombinasyonel sepet optimizasyonlu, **Cebimde X ₺ Var günlük menü planlayıcılı**, **doğrulanmış Aylık Tasarruf Karneli** ve **eller serbest Türkçe sesli asistanlı** yerli Android yemek ve bütçe uygulaması.
 
@@ -15,7 +15,7 @@ Türkiye'deki KYK yurtlarında ikamet eden üniversite öğrencileri, sınırlı
 **Bugün de Doyduk**, tek bir çatı altında:
 - **KYK Öğrencisi Modunda** yalnızca `Pişirmesiz` ve `Kettle` tarifleriyle yurt kurallarına tam uyum sağlar,
 - **Öğrenci Evi / Aile / Bireysel Modlarında** ek olarak ortak mutfak `Mikrodalga` ve az bilinen özgün `Ocak & Tava` ev tariflerini öne çıkarır,
-- Tüm tarifleri **67 ürün × 12 süpermarket** gerçek paket/marka fiyatlarıyla hesaplar ve elleri doluyken bile **sesli komutlarla** yönetilmesini sağlar.
+- Tüm tarifleri **75 ürün × 12 süpermarket (7 ulusal + 5 bölgesel = 900 raf teklifi)** gerçek paket/marka fiyatlarıyla ve **USDA / TürKomp kesin makro motoruyla** hesaplar; elleri doluyken bile **sesli komutlarla** yönetilmesini sağlar.
 
 ---
 
@@ -35,15 +35,15 @@ Uygulamada hem adım adım mutfak rehberi (`GuidedCookingSheet`) hem de uygulama
 
 ## Öne Çıkan Özellikler
 
-- **48 Özgün Başlangıç Tarifi & 48/48 Benzersiz Yemek Fotoğrafı (Offline Hazır):**
-  - 42 KYK yurt dostu (`Pişirmesiz`, `Kettle`, `Mikrodalga`) + **6 az bilinen, özgün ve bereketli Öğrenci Evi / Aile `Ocak & Tava` tarifi** (`Tavada Çıtır Nohutlu Lavaş Böreği`, `Tahinli Lokanta Sırrı Mercimek Çorbası`, `Kavrulmuş Kuskuslu & Hindi Fümeli Tek Tava Risotto`, `Karamelize Elmalı Yulaf Pankek`, `Göz Yumurtalı & Kaşarlı Fasulye Şakşuka`, `Pekmezli & Cevizli Yulaf Helvası`).
-  - Her 48 yerleşik tarif ID bazında kendine ait, yalnızca gerçek malzemelerini gösteren benzersiz çevrimdışı WebP fotoğrafına bağlıdır (`SeedDataIntegrityTest` ile %100 doğrulanır).
+- **56 Özgün Başlangıç Tarifi & 56/56 Benzersiz Yemek Fotoğrafı (Offline Hazır):**
+  - 42 KYK yurt dostu (`Pişirmesiz`, `Kettle`, `Mikrodalga`) + **6 özgün Öğrenci Evi / Aile `Ocak & Tava` tarifi** + **8 yeni yüksek proteinli sporcu tarifi** (*Sporcu Nohut Salatası, Meksika Fasulyeli & Ton Balıklı Power Bowl, Kefirli Recovery Kasesi, Avokadolu Hindi Füme Dürüm, Tavada Tavuk Göğsü & Pirinç Pilavı, Tam Buğday Sporcu Makarna, 3 Yumurtalı Lorlu Avokadolu Omlet, Mikrodalga Protein Kasesi* — toplam **22 yüksek proteinli `20g+` sporcu tarifi**).
+  - Her 56 yerleşik tarif ID bazında kendine ait benzersiz çevrimdışı WebP fotoğrafına bağlıdır; tüm tariflerin kalori, protein, karbonhidrat ve yağ değerleri `NutritionCatalog` (USDA/TürKomp) ile birebir hesaplanır ve `SeedDataIntegrityTest` ile %100 doğrulanır.
 - **4 Kullanıcı Modu (`UserUsageMode`):** `🎓 KYK Öğrencisi`, `🏠 Öğrenci Evi`, `👨‍👩‍👧‍👦 Aile` ve `💼 Bireysel / Çalışan` modlarına göre porsiyon, ekipman, günlük/aylık bütçe ve *"Sana Özel"* sıralaması dinamik olarak kişiselleşir.
 - **"Cebimde X ₺ Var" Günlük Bütçe Menü Planlayıcı (`DailyBudgetMenuPlanner`):** Seçili bütçe, öğün sayısı (1–4), porsiyon (1–6) ve kullanıcı moduna göre gerçek `CostCalculator` fiyatlarıyla tek market veya karma menü oluşturur; bütçe yetersizse sahte fiyat üretmeden en yakın gerçek tutarı dürüstçe bildirir.
 - **81 İl & 12 Süpermarket Karşılaştırması + Sepet Optimizasyonu (`CostCalculator` & `BasketOptimizer`):** Ulusal zincirler (`BİM`, `ŞOK`, `A101`, `Migros`, `CarrefourSA`, `Tarım Kredi`, `Metro`) ve bölgesel zincirler (`Furpa`, `Özdilek`, `Mugi`, `Yunus`, `Onur`) için **Tarif Payı** ve **Net Market Kasa Tutarı** ayrımı, tek market / en uygun 2 market / karma sepet optimizasyonu, fiyat düşüşü yerel bildirimi (`PriceAlertEngine`) ve ETag destekli arka plan yenileme (`WorkManager`).
 - **Doğrulanmış Aylık Tasarruf Karnesi (`SavingsScorecardStore`):** En az 2 aktif şehir marketinin gerçek karşılaştırmasıyla elde edilen tutarlı tasarrufu, aylık mutfak bütçesi kullanımını ve yapılan tarif sayısını izler (karşılaştırmasız alışverişte 0 ₺ yazar; sahte tasarruf üretmez) ve tek dokunuşla paylaşılabilir metin raporu oluşturur.
-- **12 Telifsiz Rahatlatıcı Slow Ambiyans Müziği (`AmbientMusicEngine`):** 0 KB harici ses dosyasıyla gerçek zamanlı sentezlenen 12 enstrümantal parça — **6 özgün slow solo keman** (`🎻 Hercai Esintisi`, `🎼 Gece Kemanı & Kadife Piyano`, `🎻 Anadolu Akşamı`, `🌧️ Pencere Kenarı`, `🌙 Boğazda Mehtap`, `🌅 Sabah Esintisi`) ile **6 diğer slow rahatlatıcı parça** (Lounge, Parıldayan Yıldızlar, Spa Piyano, Akustik Gitar, Kalimba, Ninni Arp) karışık sırada çalar; arka plana geçince otomatik duraklatılır.
-- **120 FPS Akıcı Compose Mimarisi:** `drawWithCache` sıfır-tahsisli aurora arka planı, `ModifierNodeElement` tabanlı yaylı dokunma/ses motoru, `Dispatchers.IO` + `RGB_565` `LruCache` görsel önbelleği ve paylaşımlı `Dispatchers.Default` veri akışları.
+- **12 Telifsiz Gerçek Stüdyo Kaydı Slow Ambiyans Müziği (`AmbientMusicEngine`):** CC0 1.0 Public Domain (`VSCO-2-CE`) gerçek stüdyo kayıtlarından oluşturulan ve donanım `MediaPlayer` ile sıfır-CPU çalan 12 enstrümantal parça (`res/raw/*.m4a`) — **6 özgün slow solo keman** ile **6 diğer slow akustik parça**; sesli asistan açılınca 1 ms'de susar, arka plana geçince otomatik duraklatılır.
+- **120 FPS Kalıcı Akıcılık & Evrensel Buton Sesi:** `128×128` ön-pişirilmiş aurora ışık dokusu, bayt-bütçeli `LruCache` (`640px RGB_565` + `onTrimMemory`), `AppNavHost` kök akış izolasyonu ve `LocalIndication` tabanlı C++ `SoundPool` evrensel buton dokunma sesi.
 - **Topluluk, Şef Rütbeleri & UGC Moderasyon:** Firebase Auth + 100 MB offline önbellekli Cloud Firestore, kamera/galeri tabak fotoğrafı paylaşımı (≤ 120 KB Base64), kopya tarif engeli, 1–10 puanlı yorumlar, kanıt zorunlu şikayet/engelleme, 3 uyarı politikası, 1 defalık ban itirazı ve kalıcı hesap silme.
 
 ---
@@ -52,8 +52,8 @@ Uygulamada hem adım adım mutfak rehberi (`GuidedCookingSheet`) hem de uygulama
 
 - **Dil & Arayüz:** Kotlin, Jetpack Compose, Material 3 (Koyu Orman-Zümrüt + Bal-Altın & Açık Adaçayı temaları), Navigation Compose
 - **Mimari:** MVVM (`ViewModel` + `StateFlow`), Paylaşımlı Repository, Manuel DI (`AppContainer`)
-- **Alan Mantığı (Saf Kotlin + Kapsamlı JUnit Test Paketi):** `CostCalculator`, `BasketOptimizer`, `DailyBudgetMenuPlanner`, `UserUsageMode`, `SavingsScorecardCalculator`, `RecipeFilter`, `RecipeValidator`, `RecipeTools`, `RecipeNarrator`, `RecipePhotoMatcher`, `VoiceCommandParser`, `AppVoiceAssistantEngine`, `ModerationPolicy`, `AppIntegrityPolicy`, `AssetVault`
-- **Veri & Güvenlik Katmanı:** Room v7 (yıkıcı olmayan migrasyonlar `MIGRATION_1_2..6_7`), `BDDV2` AES-256-GCM + HMAC-SHA256 şifreli veri kasası (`recipes.enc`, `prices.enc`), Firebase Auth + Firestore (100 MB disk önbellek) + App Check (Play Integrity) + Cloud Functions (`ttsProxy`), `WorkManager`, 5-geçişli R8/ProGuard.
+- **Alan Mantığı (Saf Kotlin + 23 Test Sınıfı / 118 `@Test`):** `CostCalculator`, `NutritionCatalog`, `BasketOptimizer`, `DailyBudgetMenuPlanner`, `UserUsageMode`, `SavingsScorecardCalculator`, `RecipeFilter`, `RecipeValidator`, `RecipeTools`, `RecipeNarrator`, `RecipePhotoMatcher`, `VoiceCommandParser`, `AppVoiceAssistantEngine`, `ModerationPolicy`, `AppIntegrityPolicy`, `ServerAbusePolicy`, `AssetVault`
+- **Veri & Güvenlik Katmanı:** Room v7 (`MIGRATION_1_2..6_7`), 3-parçalı split-key `BDDV3` AES-256-GCM AAD + PBKDF2-65536 + RAM sıfırlamalı kasa (`recipes.enc`, `prices.enc`), donanım `AndroidKeyStore` (`DeviceKeystoreVault`), Firebase Auth + Firestore (100 MB disk önbellek, sunucu-yazımlı `security_audit_logs`) + App Check (Play Integrity) + Cloud Functions (`ttsProxy`, `requestVaultKey`, `adminSecurityAction` + davranışsal bot savunması), `WorkManager`, 5-geçişli R8/ProGuard.
 - Ayrıntılı diyagram, 3 mimari karşılaştırması ve veri modeli: [docs/mimari.md](docs/mimari.md)
 
 ---
@@ -61,7 +61,7 @@ Uygulamada hem adım adım mutfak rehberi (`GuidedCookingSheet`) hem de uygulama
 ## Kurulum ve Çalıştırma
 
 ### 1. Temel Kurulum (Firebase Olmadan Tam Offline Çalıştırma)
-Uygulama `google-services.json` olmadan ve internet bağlantısı yokken de 48 tarif, 67 ürün × 12 süpermarket fiyat hesabı, Cebimde X ₺ Var menü planlayıcı, Elimdekiler, Alışveriş Listesi, Favoriler, Tasarruf Karnesi ve sesli tarif stüdyosuyla tam çalışır.
+Uygulama `google-services.json` olmadan ve internet bağlantısı yokken de 56 tarif, 75 ürün × 12 süpermarket (7 ulusal + 5 bölgesel) fiyat hesabı, Cebimde X ₺ Var menü planlayıcı, Elimdekiler, Alışveriş Listesi, Favoriler, Tasarruf Karnesi ve sesli tarif stüdyosuyla tam çalışır.
 
 1. Android Studio ile `Bu Günde Doyduk` klasörünü açın (Gradle wrapper + JDK 17 / Android Studio JBR).
 2. `local.properties` dosyasının Android SDK yolunu gösterdiğinden emin olun.
