@@ -295,7 +295,7 @@ class LocalPriceSource(
             changedCount > 0 && existingDomain.isNotEmpty() ->
                 "$changedCount ürünün market fiyatı otomatik güncellendi"
             existingDomain.isEmpty() ->
-                "${dtos.size} ürünün 7 süpermarket fiyatı yüklendi"
+                "${dtos.size} ürünün 12 süpermarket fiyatı yüklendi"
             else ->
                 "${dtos.size} ürün zaten en güncel fiyatlarda"
         }
