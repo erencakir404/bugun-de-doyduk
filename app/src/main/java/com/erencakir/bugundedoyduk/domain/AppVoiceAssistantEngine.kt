@@ -723,11 +723,19 @@ object AppVoiceAssistantEngine {
             folded.contains("carrefour") || folded.contains("karfur") -> MarketOption.CARREFOURSA
             folded.contains("tarim kredi") || folded.contains("koop") -> MarketOption.TARIM_KREDI
             folded.contains("metro") -> MarketOption.METRO
+            tokens.any { it == "file" || it.startsWith("filede") || it.startsWith("fileden") } -> MarketOption.FILE
+            folded.contains("hakmar") -> MarketOption.HAKMAR
             folded.contains("furpa") -> MarketOption.FURPA
             folded.contains("ozdilek") -> MarketOption.OZDILEK
             folded.contains("mugi") -> MarketOption.MUGI
             folded.contains("yunus") -> MarketOption.YUNUS
             tokens.any { it == "onur" || it.startsWith("onurda") || it.startsWith("onurdan") } -> MarketOption.ONUR
+            folded.contains("kim market") || tokens.any { it == "kimde" || it == "kimden" } -> MarketOption.KIM
+            folded.contains("happy") -> MarketOption.HAPPY_CENTER
+            folded.contains("pehlivan") -> MarketOption.PEHLIVANOGLU
+            folded.contains("groseri") -> MarketOption.GROSERI
+            folded.contains("cagdas") -> MarketOption.CAGDAS
+            folded.contains("mopas") -> MarketOption.MOPAS
             else -> null
         }
     }

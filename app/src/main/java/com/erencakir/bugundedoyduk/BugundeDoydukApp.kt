@@ -61,6 +61,20 @@ class BugundeDoydukApp : Application() {
         UiSoundEngine.ensureLoaded(this)
 
         appScope.launch {
+            // İlk açılışta marka logosu ve ilk 8 tarif kapağını arka planda ön-ısıt (Keşfet 0 ms takılma)
+            RecipePhotoHelper.warmUpDrawables(
+                this@BugundeDoydukApp,
+                listOf(
+                    R.drawable.recipe_seed_01,
+                    R.drawable.recipe_seed_02,
+                    R.drawable.recipe_seed_42,
+                    R.drawable.recipe_seed_49,
+                    R.drawable.recipe_seed_50,
+                    R.drawable.recipe_seed_57,
+                    R.drawable.recipe_seed_58,
+                    R.drawable.recipe_seed_59
+                )
+            )
             // Kalıntı geçici kamera dosyalarını açılışta temizle
             RecipePhotoHelper.purgeTempCameraFiles(this@BugundeDoydukApp)
             // Arka planda 6 saatte bir (internet bağlıyken) otomatik 12 süpermarket (7 ulusal + 5 bölgesel) fiyat güncellemesi

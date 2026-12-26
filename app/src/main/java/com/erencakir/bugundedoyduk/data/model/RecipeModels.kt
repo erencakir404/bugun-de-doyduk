@@ -25,16 +25,24 @@ enum class MarketOption(val label: String) {
     CARREFOURSA("CarrefourSA"),
     TARIM_KREDI("Tarım Kredi"),
     METRO("Metro"),
+    FILE("FİLE"),
+    HAKMAR("Hakmar"),
     FURPA("Furpa"),
     OZDILEK("Özdilek"),
     MUGI("Mugi"),
     YUNUS("Yunus"),
-    ONUR("Onur");
+    ONUR("Onur"),
+    KIM("Kim Market"),
+    HAPPY_CENTER("Happy Center"),
+    PEHLIVANOGLU("Pehlivanoğlu"),
+    GROSERI("Groseri"),
+    CAGDAS("Çağdaş"),
+    MOPAS("Mopaş");
 
     companion object {
         val CHAINS: List<MarketOption> = listOf(
-            BIM, SOK, A101, MIGROS, CARREFOURSA, TARIM_KREDI, METRO,
-            FURPA, OZDILEK, MUGI, YUNUS, ONUR
+            BIM, SOK, A101, MIGROS, CARREFOURSA, TARIM_KREDI, METRO, FILE, HAKMAR,
+            FURPA, OZDILEK, MUGI, YUNUS, ONUR, KIM, HAPPY_CENTER, PEHLIVANOGLU, GROSERI, CAGDAS, MOPAS
         )
 
         val NATIONAL_CORE: List<MarketOption> = listOf(

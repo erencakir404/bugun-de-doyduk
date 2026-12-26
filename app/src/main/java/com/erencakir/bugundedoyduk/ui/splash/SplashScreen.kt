@@ -62,30 +62,13 @@ fun SplashScreen(
     onFinished: () -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val scale = remember { Animatable(0.84f) }
+    val scale = remember { Animatable(0.92f) }
     val alpha = remember { Animatable(0f) }
     val view = LocalView.current
 
-    // Koyu ve açık tema için ayrı, belirgin ama gözü yormayan akıcı açılış animasyonu
-    val infinite = rememberInfiniteTransition(label = "splash_ambient")
-    val progress by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "splash_wave"
-    )
-    val haloPulse by infinite.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.14f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "splash_halo"
-    )
+    // Sabit hafif değerler — soğuk açılışta sonsuz animasyon döngüsü yerine 0 ms GPU yükü
+    val progress = 0.25f
+    val haloPulse = 1.02f
 
     DisposableEffect(view, isDark) {
         val window = (view.context as? Activity)?.window
@@ -101,13 +84,13 @@ fun SplashScreen(
     }
 
     LaunchedEffect(Unit) {
-        alpha.animateTo(1f, animationSpec = tween(380, easing = FastOutSlowInEasing))
+        alpha.animateTo(1f, animationSpec = tween(200, easing = FastOutSlowInEasing))
     }
     LaunchedEffect(Unit) {
-        scale.animateTo(1f, animationSpec = tween(520, easing = FastOutSlowInEasing))
+        scale.animateTo(1f, animationSpec = tween(240, easing = FastOutSlowInEasing))
     }
     LaunchedEffect(Unit) {
-        delay(1550L)
+        delay(380L)
         onFinished()
     }
 
