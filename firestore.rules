@@ -236,7 +236,8 @@ service cloud.firestore {
 
     // Klon / yeniden imzalama teknik alarmı (ekleme açık, okuma/silme yalnızca geliştirici admin)
     match /security_alerts/{alertId} {
-      allow create: if isValidSecurityAlert(request.resource.data);
+      allow create: if alertId.matches('^[A-Za-z0-9_-]{8,64}$')
+        && isValidSecurityAlert(request.resource.data);
       allow read, delete: if isAdmin();
       allow update: if false;
     }

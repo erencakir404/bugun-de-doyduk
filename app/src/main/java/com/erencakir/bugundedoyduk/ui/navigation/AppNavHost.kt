@@ -102,7 +102,6 @@ import com.erencakir.bugundedoyduk.ui.components.AmbientScreenBackground
 import com.erencakir.bugundedoyduk.ui.components.RecipePhotoHelper
 import com.erencakir.bugundedoyduk.ui.components.RecipePhotoMapper
 import com.erencakir.bugundedoyduk.ui.components.UiSoundEngine
-import com.erencakir.bugundedoyduk.ui.components.consumedTapSound
 import com.erencakir.bugundedoyduk.ui.components.gentleButtonWave
 import com.erencakir.bugundedoyduk.ui.components.naturalPressScale
 import com.erencakir.bugundedoyduk.ui.theme.SuccessGreen
@@ -504,7 +503,6 @@ fun BugundeDoydukRoot(container: AppContainer) {
     }
 
     Scaffold(
-        modifier = Modifier.consumedTapSound(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
