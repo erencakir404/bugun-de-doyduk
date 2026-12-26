@@ -52,7 +52,7 @@ Uygulamada hem adım adım mutfak rehberi (`GuidedCookingSheet`) hem de uygulama
 
 - **Dil & Arayüz:** Kotlin, Jetpack Compose, Material 3 (Koyu Orman-Zümrüt + Bal-Altın & Açık Adaçayı temaları), Navigation Compose
 - **Mimari:** MVVM (`ViewModel` + `StateFlow`), Paylaşımlı Repository, Manuel DI (`AppContainer`)
-- **Alan Mantığı (Saf Kotlin + 23 Test Sınıfı / 118 `@Test`):** `CostCalculator`, `NutritionCatalog`, `BasketOptimizer`, `DailyBudgetMenuPlanner`, `UserUsageMode`, `SavingsScorecardCalculator`, `RecipeFilter`, `RecipeValidator`, `RecipeTools`, `RecipeNarrator`, `RecipePhotoMatcher`, `VoiceCommandParser`, `AppVoiceAssistantEngine`, `ModerationPolicy`, `AppIntegrityPolicy`, `ServerAbusePolicy`, `AssetVault`
+- **Alan Mantığı (Saf Kotlin + 23 Test Sınıfı / 110 JUnit Testi):** `CostCalculator`, `NutritionCatalog`, `BasketOptimizer`, `DailyBudgetMenuPlanner`, `UserUsageMode`, `SavingsScorecardCalculator`, `RecipeFilter`, `RecipeValidator`, `RecipeTools`, `RecipeNarrator`, `RecipePhotoMatcher`, `VoiceCommandParser`, `AppVoiceAssistantEngine`, `ModerationPolicy`, `AppIntegrityPolicy`, `ServerAbusePolicy`, `AssetVault`
 - **Veri & Güvenlik Katmanı:** Room v7 (`MIGRATION_1_2..6_7`), 3-parçalı split-key `BDDV3` AES-256-GCM AAD + PBKDF2-65536 + RAM sıfırlamalı kasa (`recipes.enc`, `prices.enc`), donanım `AndroidKeyStore` (`DeviceKeystoreVault`), Firebase Auth + Firestore (100 MB disk önbellek, sunucu-yazımlı `security_audit_logs`) + App Check (Play Integrity) + Cloud Functions (`ttsProxy`, `requestVaultKey`, `adminSecurityAction` + davranışsal bot savunması), `WorkManager`, 5-geçişli R8/ProGuard.
 - Ayrıntılı diyagram, 3 mimari karşılaştırması ve veri modeli: [docs/mimari.md](docs/mimari.md)
 

@@ -17,7 +17,7 @@
 | 3 | Güncel mimari diyagramı ve veri modeli | ✅ Güncel | [`docs/mimari.md`](mimari.md) |
 | 4 | 6 haftalık AI günlüğü | ✅ Güncel | [`docs/AI_GUNLUGU.md`](AI_GUNLUGU.md) (41 satır, Hafta 1–6 tam iz) |
 | 5 | "AI hataları" bölümü (en az 3 gerçek hata + test) | ✅ Güncel | [`docs/AI_HATALARI.md`](AI_HATALARI.md) (11 gerçek yazılım/ses/performans/güvenlik hatası) |
-| 6 | İmzalı APK (demo) ve AAB (Google Play) | ✅ Hazır | `v0.18.2 (Build 23)` imzalı APK ve AAB üretildi (`23` test sınıfı / `118` `@Test` geçti) |
+| 6 | İmzalı APK (demo) ve AAB (Google Play) | ✅ Hazır | `v0.18.2 (Build 23)` imzalı APK ve AAB üretildi (`23` test sınıfı / `110` JUnit testi geçti) |
 | 7 | Play Console İç/Kapalı Test + Mağaza Sayfası | ✅ Yayında | PALA STÜDYO Play Console (`com.erencakir.bugundedoyduk`), 14 günlük Kapalı Test (12+ testçi) tamamlandı; Üretim başvurusuna hazır |
 | 8 | Offline çalışma ve canlı savunma provası | ✅ Doğrulandı | Room v7 + `BDDV3` şifreli `recipes.enc`/`prices.enc` + donanım `AndroidKeyStore` + 100 MB Firestore önbelleği ile uçak modunda tam açılış |
 
