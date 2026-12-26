@@ -54,7 +54,7 @@ class BugundeDoydukApp : Application() {
         appScope.launch {
             // Kalıntı geçici kamera dosyalarını açılışta temizle
             RecipePhotoHelper.purgeTempCameraFiles(this@BugundeDoydukApp)
-            // Arka planda 6 saatte bir (internet bağlıyken) otomatik 7 market fiyat güncellemesi
+            // Arka planda 6 saatte bir (internet bağlıyken) otomatik 12 süpermarket (7 ulusal + 5 bölgesel) fiyat güncellemesi
             PriceSyncWorker.schedule(this@BugundeDoydukApp)
             container.recipeRepository.ensureSeeded()
             // Açılışta gelen fiyat güncellemelerini otomatik kontrol et (ETag destekli)

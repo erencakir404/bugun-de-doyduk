@@ -13,7 +13,7 @@ import com.erencakir.bugundedoyduk.BugundeDoydukApp
 import java.util.concurrent.TimeUnit
 
 /**
- * Arka planda 6 saatte bir (yalnızca internet bağlıyken) 7 süpermarketin
+ * Arka planda 6 saatte bir (yalnızca internet bağlıyken) 12 süpermarketin (7 ulusal + 5 bölgesel)
  * güncel fiyatlarını ve markalarını otomatik olarak senkronize eder.
  */
 class PriceSyncWorker(

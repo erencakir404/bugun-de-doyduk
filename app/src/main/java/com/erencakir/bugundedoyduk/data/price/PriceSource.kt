@@ -44,7 +44,7 @@ sealed interface PriceSyncResult {
 }
 
 /**
- * 7 süpermarket fiyat kaynağı arayüzü.
+ * 12 süpermarket (7 ulusal + 5 bölgesel) fiyat kaynağı arayüzü.
  * Yerel Room önbelleğinden internetsiz okur; açılışta, ön plana dönüşte (15 dk aralıkla),
  * ağa yeniden bağlanıldığında ve arka planda WorkManager ile (Firestore + ETag destekli JSON)
  * güncel fiyat değişikliklerini sorunsuz ve otomatik senkronize eder.
@@ -130,7 +130,7 @@ class LocalPriceSource(
                     return@withLock firestoreResult
                 }
 
-                // 2) Birincil ETag + TLS Pinning destekli 7 süpermarket JSON akışı
+                // 2) Birincil ETag + TLS Pinning destekli 12 süpermarket (7 ulusal + 5 bölgesel) JSON akışı
                 if (!NetworkSecurityPolicy.isAllowedFeedUrl(remoteFeedUrl)) {
                     val err = "Güvenli olmayan fiyat kaynağı reddedildi."
                     _syncState.value = _syncState.value.copy(isSyncing = false, lastStatusText = err)

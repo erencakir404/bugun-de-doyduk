@@ -21,7 +21,7 @@ class BasketOptimizerUnitTest {
         // Açgözlü (greedy) yaklaşım en ucuz tekilleri (BİM+ŞOK vb.) seçseydi 200 TL bulacaktı!
         // Tek market en ucuz: Migros (22 × 4 = 88 TL)
         // Gerçek global 2-market optimumu: Furpa (12+12) + Mugi (12+12) = 48 TL (40 TL tasarruf!)
-        // 7 market karma: BİM(10) + ŞOK(10) + A101(10) + Metro(10) = 40 TL
+        // 12 süpermarket (7 ulusal + 5 bölgesel) karma: BİM(10) + ŞOK(10) + A101(10) + Metro(10) = 40 TL
         val items = listOf(
             BasketOptimizableItem(
                 key = "a", name = "Yumurta",
@@ -67,7 +67,7 @@ class BasketOptimizerUnitTest {
         assertTrue(plan.isTwoMarketWorthIt)
         assertEquals(BasketOptimizationMode.BEST_TWO_MARKETS, plan.recommendedMode)
 
-        // 7 Market Karma: BİM(10) + ŞOK(10) + A101(10) + Metro(10) = 40 TL
+        // 12 Süpermarket Karma: BİM(10) + ŞOK(10) + A101(10) + Metro(10) = 40 TL
         assertEquals(40.0, plan.allMixTotalTl, 0.01)
 
         // Market market gruplama toplamı kesin net toplama eşit olmalı

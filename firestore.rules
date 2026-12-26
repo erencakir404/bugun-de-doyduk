@@ -228,7 +228,7 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
-    // Canlı 7 süpermarket fiyat akışı: herkes okuyabilir, yalnızca sunucu/konsol güncelleyebilir
+    // Canlı 12 süpermarket (7 ulusal + 5 bölgesel) fiyat akışı: herkes okuyabilir, yalnızca sunucu/konsol güncelleyebilir
     match /market_prices/{docId} {
       allow read: if true;
       allow write: if false;

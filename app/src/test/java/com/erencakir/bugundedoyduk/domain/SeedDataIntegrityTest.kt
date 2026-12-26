@@ -78,7 +78,7 @@ class SeedDataIntegrityTest {
             recipeDtos.count { it.equipment == EquipmentType.OCAK_TAVA.name } >= 9
         )
 
-        // Tüm ürünlerde 7 süpermarketin tamamında geçerli marka + raf paket fiyatı ve kalori değeri olmalı
+        // Tüm ürünlerde 12 süpermarketin (7 ulusal + 5 bölgesel) tamamında geçerli marka + raf paket fiyatı ve kalori değeri olmalı
         prices.forEach { p ->
             assertTrue("${p.name} paket etiketi boş olmamalı", p.packageLabel.isNotBlank())
             assertTrue("${p.name} paket birimi > 0 olmalı", p.packageUnits > 0.0)

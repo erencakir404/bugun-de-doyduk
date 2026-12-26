@@ -111,7 +111,7 @@ data class BasketOptimizationPlan(
 }
 
 /**
- * 7 Süpermarket Kombinasyonel Sepet Optimizasyonu Motoru (saf Kotlin, JVM test edilebilir).
+ * 12 Süpermarket (7 Ulusal + 5 Bölgesel) Kombinasyonel Sepet Optimizasyonu Motoru (saf Kotlin, JVM test edilebilir).
  *
  * - Tüm 7 tekil marketi değerlendirir (`bestSingleMarket`).
  * - Açgözlü (greedy) yaklaşım yerine tüm C(7, 2) = 21 market ikilisini eksiksiz tarayarak
