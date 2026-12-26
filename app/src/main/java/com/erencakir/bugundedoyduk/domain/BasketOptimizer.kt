@@ -6,7 +6,7 @@ import kotlin.math.roundToInt
 enum class BasketOptimizationMode(val label: String) {
     SINGLE_MARKET("Tek Market"),
     BEST_TWO_MARKETS("En İyi 2 Market"),
-    CHEAPEST_ALL_MIX("12 Market Karma")
+    CHEAPEST_ALL_MIX("20 Market Karma")
 }
 
 enum class MarketDistancePreset(
@@ -111,7 +111,7 @@ data class BasketOptimizationPlan(
 }
 
 /**
- * 12 Süpermarket (7 Ulusal + 5 Bölgesel) Kombinasyonel Sepet Optimizasyonu Motoru (saf Kotlin, JVM test edilebilir).
+ * 20 Süpermarket (9 Ulusal + 11 Bölgesel) Kombinasyonel Sepet Optimizasyonu Motoru (saf Kotlin, JVM test edilebilir).
  *
  * - Tüm 7 tekil marketi değerlendirir (`bestSingleMarket`).
  * - Açgözlü (greedy) yaklaşım yerine tüm C(7, 2) = 21 market ikilisini eksiksiz tarayarak

@@ -53,16 +53,8 @@ class BugundeDoydukApp : Application() {
         }
 
         appScope.launch(Dispatchers.IO) {
-            // Firestore kalıcı 100 MB disk önbelleğini ilk bulut sorgusundan önce arka planda ayarla
+            // Firestore 100 MB disk önbelleği + Play Integrity App Check atomik olarak ilk bulut sorgusundan önce kurulur
             FirebaseBootstrap.configureIfAvailable(this@BugundeDoydukApp)
-            // Firebase App Check (Play Integrity): İstemci bütünlüğünü Google donanım imzasıyla doğrular
-            runCatching {
-                if (FirebaseApp.getApps(this@BugundeDoydukApp).isNotEmpty()) {
-                    FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                        PlayIntegrityAppCheckProviderFactory.getInstance()
-                    )
-                }
-            }
             // Küresel ekran görüntüsü/video iznini Firestore'dan (app_config/security) arka planda canlı dinle
             container.themePreferenceManager.startObservingGlobalScreenshotPolicy()
 

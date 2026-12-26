@@ -1326,7 +1326,7 @@ fun ProfileScreen(
                     iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                     title = "Bildirimler ve fiyat güncelleme",
                     subtitle = if (priceSyncState.autoSyncEnabled) {
-                        "Otomatik fiyat kontrolü açık • 12 süpermarket"
+                        "Otomatik fiyat kontrolü açık • 20 süpermarket"
                     } else {
                         "Yalnızca manuel fiyat kontrolü"
                     },
@@ -1407,9 +1407,9 @@ fun ProfileScreen(
                         ) {
                             Text(
                                 if (isSyncingPrices || priceSyncState.isSyncing) {
-                                    "12 Market Fiyatı Kontrol Ediliyor…"
+                                    "20 Market Fiyatı Kontrol Ediliyor…"
                                 } else {
-                                    "12 Süpermarket Fiyatını Şimdi Kontrol Et"
+                                    "20 Süpermarket Fiyatını Şimdi Kontrol Et"
                                 }
                             )
                         }

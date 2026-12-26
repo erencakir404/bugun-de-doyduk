@@ -1323,7 +1323,7 @@ private fun ShoppingTabContent(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Herhangi bir tarifin detayında \"Eksikleri Alışveriş Listeme Ekle\" butonuna bas; 12 market kombinasyonunu hesaplayıp market market gruplayalım!",
+                            text = "Herhangi bir tarifin detayında \"Eksikleri Alışveriş Listeme Ekle\" butonuna bas; 20 market kombinasyonunu hesaplayıp market market gruplayalım!",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -1667,7 +1667,7 @@ private fun ShoppingTabContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "12 Market Tek Durak Toplamı",
+                            text = "20 Market Tek Durak Toplamı",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -2189,7 +2189,7 @@ private fun PriceAlertsPanelCard(
 
             if (watchedAlerts.isEmpty()) {
                 Text(
-                    text = "Herhangi bir ürünün yanındaki zil simgesine dokun; 12 markette fiyatı düşünce bildirim gelsin.",
+                    text = "Herhangi bir ürünün yanındaki zil simgesine dokun; 20 markette fiyatı düşünce bildirim gelsin.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

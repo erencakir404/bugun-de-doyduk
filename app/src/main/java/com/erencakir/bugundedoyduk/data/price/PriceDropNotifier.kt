@@ -23,7 +23,7 @@ import com.erencakir.bugundedoyduk.domain.TurkishText
 object PriceDropNotifier {
     const val CHANNEL_ID = "bdd_price_drop_alerts"
     private const val CHANNEL_NAME = "Fiyat Düşüş Alarmları"
-    private const val CHANNEL_DESC = "Takip ettiğiniz 12 süpermarket (7 ulusal + 5 bölgesel) ürünlerinde fiyat düştüğünde bildirim gönderir."
+    private const val CHANNEL_DESC = "Takip ettiğiniz 20 süpermarket (9 ulusal + 11 bölgesel) ürünlerinde fiyat düştüğünde bildirim gönderir."
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

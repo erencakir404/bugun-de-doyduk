@@ -256,7 +256,7 @@ fun SplashScreen(
                 border = BorderStroke(1.dp, tagBorder)
             ) {
                 Text(
-                    text = "Yemek ve Tatlı Tarifleri • 12 Market",
+                    text = "Yemek ve Tatlı Tarifleri • 20 Market",
                     style = MaterialTheme.typography.labelLarge,
                     color = tagText,
                     textAlign = TextAlign.Center,

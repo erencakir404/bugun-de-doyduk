@@ -277,7 +277,7 @@ object CostCalculator {
         val resolvedPerPortionKcal = (resolvedTotalKcal.toDouble() / safePortions).roundToInt()
 
         val label = prices.firstOrNull()?.updatedLabel
-            ?: "Aralık 2026 • 12 Süpermarket (7 Ulusal + 5 Bölgesel) güncel raf fiyatları"
+            ?: "Aralık 2026 • 20 Süpermarket (9 Ulusal + 11 Bölgesel) güncel raf fiyatları"
 
         return RecipeCostBreakdown(
             totalCostTl = cheapestMixTotal,

@@ -66,7 +66,7 @@ class RecipeRepository(
         }.flowOn(Dispatchers.Default)
             .shareIn(repoScope, SharingStarted.WhileSubscribed(10_000), replay = 1)
 
-    // Tarif JSON çözümü + 12 market maliyet hesabı yalnızca tarif veya fiyat değiştiğinde 1 kez çalışır;
+    // Tarif JSON çözümü + 20 market maliyet hesabı yalnızca tarif veya fiyat değiştiğinde 1 kez çalışır;
     // favori kalbine basıldığında yeniden JSON çözme veya CostCalculator hesabı YAPILMAZ (0 GC yükü).
     private fun observePricedBaseBySource(source: RecipeSource): Flow<List<RecipeWithCost>> =
         combine(

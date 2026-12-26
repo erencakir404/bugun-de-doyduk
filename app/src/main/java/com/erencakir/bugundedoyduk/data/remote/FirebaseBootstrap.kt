@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
 import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.PersistentCacheSettings
@@ -21,6 +23,7 @@ object FirebaseBootstrap {
     private const val FIRESTORE_CACHE_BYTES = 100L * 1024L * 1024L
 
     private val firestoreConfigured = AtomicBoolean(false)
+    private val appCheckInstalled = AtomicBoolean(false)
 
     fun configureIfAvailable(context: Context): Boolean {
         val appContext = context.applicationContext
@@ -31,6 +34,15 @@ object FirebaseBootstrap {
         val app = runCatching {
             FirebaseApp.getApps(appContext).firstOrNull() ?: FirebaseApp.initializeApp(appContext)
         }.getOrNull() ?: return false
+
+        // Play Integrity App Check sağlayıcısını ilk Firestore/Auth isteğinden ÖNCE atomik olarak kur (0 yarış durumu)
+        if (appCheckInstalled.compareAndSet(false, true)) {
+            runCatching {
+                FirebaseAppCheck.getInstance(app).installAppCheckProviderFactory(
+                    PlayIntegrityAppCheckProviderFactory.getInstance()
+                )
+            }
+        }
 
         if (firestoreConfigured.compareAndSet(false, true)) {
             runCatching {

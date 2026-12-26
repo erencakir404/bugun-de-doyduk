@@ -70,7 +70,7 @@ import kotlin.math.ceil
 
 /**
  * Bütçe Alt Sayfası:
- * 1) "Cebimde X TL Var" — gerçek 12 market fiyatlarına göre 1–4 öğünlük günlük menü planlar,
+ * 1) "Cebimde X TL Var" — gerçek 20 market fiyatlarına göre 1–4 öğünlük günlük menü planlar,
  *    yetersiz bütçede sahte rakam üretmez, ulaşılabilir gerçek minimum tutarı dürüstçe gösterir.
  * 2) "Tek Tarif Bütçesi" — mevcut kasa bütçe filtresi (50/100/300/500/1000 ₺).
  */
@@ -157,7 +157,7 @@ fun BudgetAndMenuPlannerSheetContent(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "${usageMode.emoji} ${usageMode.label} • Gerçek 12 market fiyatlarıyla",
+                    text = "${usageMode.emoji} ${usageMode.label} • Gerçek 20 market fiyatlarıyla",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

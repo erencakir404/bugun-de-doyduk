@@ -92,7 +92,7 @@ sealed interface AppVoiceAction {
 
 /**
  * Uygulamanın tamamını dokunmadan Türkçe sesle yönetmeyi, tarif bulmayı,
- * 12 süpermarket (7 ulusal + 5 bölgesel) ürün/fiyat/marka ve kalori/protein sorularını yanıtlamayı sağlayan saf Kotlin motoru.
+ * 20 süpermarket (9 ulusal + 11 bölgesel) ürün/fiyat/marka ve kalori/protein sorularını yanıtlamayı sağlayan saf Kotlin motoru.
  */
 object AppVoiceAssistantEngine {
 

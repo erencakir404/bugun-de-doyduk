@@ -121,7 +121,7 @@ class DetailViewModel(
             try {
                 when (val result = repository.refreshMarketPrices()) {
                     is PriceSyncResult.Success -> {
-                        _priceSyncMessage.value = "${result.updatedCount} ürünün 12 süpermarket (marka + fiyat) verisi güncellendi."
+                        _priceSyncMessage.value = "${result.updatedCount} ürünün 20 süpermarket (marka + fiyat) verisi güncellendi."
                     }
                     is PriceSyncResult.Error -> {
                         _priceSyncMessage.value = result.message

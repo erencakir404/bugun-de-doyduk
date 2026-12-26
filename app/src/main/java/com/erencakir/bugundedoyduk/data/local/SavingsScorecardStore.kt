@@ -83,7 +83,7 @@ object SavingsScorecardCalculator {
             appendLine("🏪 En Çok Kazandıran Market: $market")
         }
         appendLine()
-        append("Gerçek 12 süpermarket fiyat kıyası ile hesaplandı — Bugün de Doyduk")
+        append("Gerçek 20 süpermarket fiyat kıyası ile hesaplandı — Bugün de Doyduk")
     }
 }
 
