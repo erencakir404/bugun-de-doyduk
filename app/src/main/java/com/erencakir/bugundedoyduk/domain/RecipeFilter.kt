@@ -44,7 +44,8 @@ data class RecipeFilterCriteria(
     val maxPrepMinutes: Int? = null,
     val dietaryFilters: Set<DietaryFilter> = emptySet(),
     val onlyCommunity: Boolean = false,
-    val maxTotalPriceTl: Double? = null
+    val maxTotalPriceTl: Double? = null,
+    val cuisine: RecipeCuisine = RecipeCuisine.TUMU
 )
 
 object RecipeFilter {
@@ -67,6 +68,8 @@ object RecipeFilter {
                 recipe.source == com.erencakir.bugundedoyduk.data.model.RecipeSource.COMMUNITY
             val matchesPrice = criteria.maxTotalPriceTl == null ||
                 entry.cost.marketTotals.cheapestSingleCheckoutTotalTl <= criteria.maxTotalPriceTl
+            val matchesCuisine = criteria.cuisine == RecipeCuisine.TUMU ||
+                RecipeCuisine.resolveFor(recipe) == criteria.cuisine
 
             val matchesDietary = criteria.dietaryFilters.all { df ->
                 when (df) {
@@ -94,7 +97,7 @@ object RecipeFilter {
             }
 
             matchesCategory && matchesEquipment && matchesSporcu && matchesPrep &&
-                matchesCommunity && matchesDietary && matchesPrice && matchesQuery
+                matchesCommunity && matchesDietary && matchesPrice && matchesCuisine && matchesQuery
         }
     }
 }

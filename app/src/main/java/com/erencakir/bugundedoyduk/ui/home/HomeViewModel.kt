@@ -12,6 +12,7 @@ import com.erencakir.bugundedoyduk.data.repository.ShoppingListRepository
 import com.erencakir.bugundedoyduk.domain.CityMarketCatalog
 import com.erencakir.bugundedoyduk.domain.DietaryFilter
 import com.erencakir.bugundedoyduk.domain.PantryMatchResult
+import com.erencakir.bugundedoyduk.domain.RecipeCuisine
 import com.erencakir.bugundedoyduk.domain.RecipeFilter
 import com.erencakir.bugundedoyduk.domain.RecipeFilterCriteria
 import com.erencakir.bugundedoyduk.domain.RecipeTools
@@ -256,6 +257,17 @@ class HomeViewModel(
 
     fun onMaxTotalPriceSelect(maxTotalTl: Double?) {
         criteriaFlow.update { it.copy(maxTotalPriceTl = maxTotalTl) }
+    }
+
+    fun onCuisineSelect(cuisine: RecipeCuisine) {
+        criteriaFlow.update { cur ->
+            val next = if (cur.cuisine == cuisine && cuisine != RecipeCuisine.TUMU) {
+                RecipeCuisine.TUMU
+            } else {
+                cuisine
+            }
+            cur.copy(cuisine = next)
+        }
     }
 
     fun onClearFilters() {

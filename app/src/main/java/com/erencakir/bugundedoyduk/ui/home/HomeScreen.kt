@@ -84,6 +84,7 @@ import com.erencakir.bugundedoyduk.data.model.RecipeCategory
 import com.erencakir.bugundedoyduk.domain.BudgetTier
 import com.erencakir.bugundedoyduk.domain.DietaryFilter
 import com.erencakir.bugundedoyduk.domain.PantryMatchResult
+import com.erencakir.bugundedoyduk.domain.RecipeCuisine
 import com.erencakir.bugundedoyduk.domain.RecipeWithCost
 import com.erencakir.bugundedoyduk.domain.SearchScope
 import com.erencakir.bugundedoyduk.domain.TurkishText
@@ -144,7 +145,8 @@ fun HomeScreen(
         criteria.maxPrepMinutes != null ||
         criteria.dietaryFilters.isNotEmpty() ||
         criteria.onlyCommunity ||
-        criteria.maxTotalPriceTl != null
+        criteria.maxTotalPriceTl != null ||
+        criteria.cuisine != RecipeCuisine.TUMU
 
     val isBrowsingDefault = !hasActiveFilters && criteria.query.isBlank() && !showAllCatalog
 
@@ -733,6 +735,42 @@ fun HomeScreen(
                                         selected = df in criteria.dietaryFilters,
                                         isWarmAccent = df != DietaryFilter.GLUTEN_FREE,
                                         onClick = { viewModel.onToggleDietaryFilter(df) }
+                                    )
+                                }
+                            }
+                        }
+
+                        // Grup 3: Ülke / Dünya Mutfağı Seçimi (Türkiye + 12 Dünya Mutfağı)
+                        Row(
+                            modifier = Modifier.padding(start = 18.dp, end = 16.dp, top = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                            Text(
+                                text = "Ülke & Dünya Mutfağı",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            RecipeCuisine.entries.forEach { cuisine ->
+                                item(key = "cuisine_${cuisine.name}") {
+                                    PrepFilterPillChip(
+                                        label = cuisine.chipLabel,
+                                        selected = criteria.cuisine == cuisine,
+                                        isWarmAccent = cuisine != RecipeCuisine.TUMU && cuisine != RecipeCuisine.TURKIYE,
+                                        onClick = { viewModel.onCuisineSelect(cuisine) }
                                     )
                                 }
                             }

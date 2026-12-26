@@ -92,6 +92,18 @@ object RecipePhotoMapper {
         RecipePhotoKey.SEED_66_LEBANESE_HUMMUS_LAVASH -> R.drawable.recipe_seed_66
         RecipePhotoKey.SEED_67_SPANISH_PAN_CON_TOMATE -> R.drawable.recipe_seed_67
         RecipePhotoKey.SEED_68_GREEK_HONEY_YOGURT_PARFAIT -> R.drawable.recipe_seed_68
+        RecipePhotoKey.SEED_69_KOREAN_SPICY_RAMEN -> R.drawable.recipe_seed_69
+        RecipePhotoKey.SEED_70_KOREAN_STREET_TOAST -> R.drawable.recipe_seed_70
+        RecipePhotoKey.SEED_71_ITALIAN_FRITTATA -> R.drawable.recipe_seed_71
+        RecipePhotoKey.SEED_72_ITALIAN_CAPRESE_PLATE -> R.drawable.recipe_seed_72
+        RecipePhotoKey.SEED_73_MEXICAN_HUEVOS_RANCHEROS -> R.drawable.recipe_seed_73
+        RecipePhotoKey.SEED_74_MEXICAN_GUACAMOLE_CHIPS -> R.drawable.recipe_seed_74
+        RecipePhotoKey.SEED_75_FRENCH_CHOCO_BANANA_CREPE -> R.drawable.recipe_seed_75
+        RecipePhotoKey.SEED_76_FRENCH_CHICKEN_GALETTE -> R.drawable.recipe_seed_76
+        RecipePhotoKey.SEED_77_SPANISH_CHICKEN_PAELLA -> R.drawable.recipe_seed_77
+        RecipePhotoKey.SEED_78_GREEK_HORIATIKI_SALAD -> R.drawable.recipe_seed_78
+        RecipePhotoKey.SEED_79_AMERICAN_PROTEIN_PANCAKES -> R.drawable.recipe_seed_79
+        RecipePhotoKey.SEED_80_JAPANESE_FRUIT_SANDO -> R.drawable.recipe_seed_80
         RecipePhotoKey.FOOD_OATS_BOWL -> R.drawable.food_oats_bowl
         RecipePhotoKey.FOOD_WRAP_DURUM -> R.drawable.food_wrap_durum
         RecipePhotoKey.FOOD_NOODLE_SOUP -> R.drawable.food_noodle_soup
