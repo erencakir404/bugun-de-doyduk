@@ -38,7 +38,12 @@ class BugundeDoydukApp : Application() {
             return
         }
 
-        // Derin disk-APK & /proc/self/* taramasını 0 ms UI gecikmesiyle arka planda hemen çalıştır
+        // 2. Hafif lazy container + arka plan ses motoru (< 1 ms, sıfır açılış beklemesi)
+        container = AppContainer(this)
+        UiSoundEngine.ensureLoaded(this)
+
+        // 3. Derin bütünlük + Firebase Firestore 100 MB önbellek + App Check (Play Integrity)
+        //    tamamı arka plan iş parçacığında (Dispatchers.IO) ilk kareden önce başlatılır (ana iş parçacığında 0 ms donma!)
         appScope.launch(Dispatchers.Default) {
             val deepIntegrity = AppIntegrityGuard.evaluateInstall(this@BugundeDoydukApp, forceRecheck = true)
             if (!deepIntegrity.isAuthentic) {
@@ -47,20 +52,20 @@ class BugundeDoydukApp : Application() {
             }
         }
 
-        // Firestore kalıcı 100 MB disk önbelleğini ilk kullanımdan önce ayarla
-        FirebaseBootstrap.configureIfAvailable(this)
-        // Firebase App Check (Play Integrity): İstemci bütünlüğünü Google donanım imzasıyla doğrular
-        runCatching {
-            if (FirebaseApp.getApps(this).isNotEmpty()) {
-                FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                    PlayIntegrityAppCheckProviderFactory.getInstance()
-                )
+        appScope.launch(Dispatchers.IO) {
+            // Firestore kalıcı 100 MB disk önbelleğini ilk bulut sorgusundan önce arka planda ayarla
+            FirebaseBootstrap.configureIfAvailable(this@BugundeDoydukApp)
+            // Firebase App Check (Play Integrity): İstemci bütünlüğünü Google donanım imzasıyla doğrular
+            runCatching {
+                if (FirebaseApp.getApps(this@BugundeDoydukApp).isNotEmpty()) {
+                    FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+                        PlayIntegrityAppCheckProviderFactory.getInstance()
+                    )
+                }
             }
-        }
-        container = AppContainer(this)
-        UiSoundEngine.ensureLoaded(this)
+            // Küresel ekran görüntüsü/video iznini Firestore'dan (app_config/security) arka planda canlı dinle
+            container.themePreferenceManager.startObservingGlobalScreenshotPolicy()
 
-        appScope.launch {
             // İlk açılışta marka logosu ve ilk 8 tarif kapağını arka planda ön-ısıt (Keşfet 0 ms takılma)
             RecipePhotoHelper.warmUpDrawables(
                 this@BugundeDoydukApp,
@@ -77,7 +82,7 @@ class BugundeDoydukApp : Application() {
             )
             // Kalıntı geçici kamera dosyalarını açılışta temizle
             RecipePhotoHelper.purgeTempCameraFiles(this@BugundeDoydukApp)
-            // Arka planda 6 saatte bir (internet bağlıyken) otomatik 12 süpermarket (7 ulusal + 5 bölgesel) fiyat güncellemesi
+            // Arka planda 6 saatte bir (internet bağlıyken) otomatik 20 süpermarket fiyat güncellemesi
             PriceSyncWorker.schedule(this@BugundeDoydukApp)
             container.recipeRepository.ensureSeeded()
             // Açılışta gelen fiyat güncellemelerini otomatik kontrol et (ETag destekli)

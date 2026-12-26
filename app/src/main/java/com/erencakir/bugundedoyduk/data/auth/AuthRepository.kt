@@ -82,8 +82,10 @@ class AuthRepository(
     private var loginLockedUntilMs: Long = 0L
 
     init {
-        loadPersistedLockoutState()
-        scope.launch { restoreSession() }
+        scope.launch {
+            loadPersistedLockoutState()
+            restoreSession()
+        }
     }
 
     private suspend fun restoreSession() {

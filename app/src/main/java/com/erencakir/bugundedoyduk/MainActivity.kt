@@ -118,14 +118,10 @@ class MainActivity : ComponentActivity() {
         }
 
         val appContainer = app.container
-        // Küresel ekran görüntüsü/video iznini Firestore'dan (app_config/security) canlı dinle
-        appContainer.themePreferenceManager.startObservingGlobalScreenshotPolicy()
 
-        // Yönetici (admin) her zaman ekran görüntüsü & video kaydı alabilir.
-        // Diğer tüm kullanıcılar yalnızca yönetici küresel izni AÇIK yaptığında alabilir; kapalıysa FLAG_SECURE kilitlidir!
-        val bootIsAdmin = ModerationPolicy.isVerifiedAdmin(appContainer.authRepository.currentUser.value)
-        val bootAllowPublic = appContainer.themePreferenceManager.adminReportScreenshotsAllowed.value
-        if (!BuildConfig.DEBUG && !bootIsAdmin && !bootAllowPublic) {
+        // Güvenli fail-closed başlangıç: İlk kare çizilmeden önce Room/Firebase başlatmadan
+        // FLAG_SECURE anında kilitlenir; yönetici/küresel izin akışı setContent içinde 0 ms gecikmeyle güncellenir.
+        if (!BuildConfig.DEBUG) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
         if (!BuildConfig.DEBUG && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
