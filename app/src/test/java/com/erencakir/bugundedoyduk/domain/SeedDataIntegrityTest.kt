@@ -67,11 +67,11 @@ class SeedDataIntegrityTest {
             AssetVault.decrypt(resolveAssetFile("recipes.enc").readBytes())
         )
 
-        assertTrue("En az 56 tarif olmalı", recipeDtos.size >= 56)
+        assertTrue("En az 68 tarif olmalı", recipeDtos.size >= 68)
         assertTrue("En az 75 ürün olmalı", prices.size >= 75)
         assertTrue(
-            "En az 20 yüksek proteinli (20g+) sporcu tarifi bulunmalı",
-            recipeDtos.count { it.isSporcu } >= 20
+            "En az 28 yüksek proteinli (20g+) sporcu tarifi bulunmalı",
+            recipeDtos.count { it.isSporcu } >= 28
         )
         assertTrue(
             "Öğrenci Evi / Aile için en az 9 OCAK_TAVA tarifi bulunmalı",
