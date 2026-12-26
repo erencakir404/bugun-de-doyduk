@@ -66,6 +66,7 @@ import kotlin.system.exitProcess
 
 class MainActivity : ComponentActivity() {
     private var integrityReport by mutableStateOf<IntegrityReport?>(null)
+    private var lastResumeDeepCheckMs: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,8 +82,9 @@ class MainActivity : ComponentActivity() {
         // Tapjacking / görünmez katman (overlay) tıklama hırsızlığı engeli (OWASP MASVS-PLATFORM-3)
         window.decorView.filterTouchesWhenObscured = true
 
-        // Çalışma zamanı bütünlük kontrolü — yetkisiz klon/yeniden paketlenmiş APK'larda anında dondurma + Kill-Switch
-        val bootReport = AppIntegrityGuard.evaluateInstall(this, forceRecheck = true)
+        // Çalışma zamanı bütünlük kontrolü — hızlı önbellekli kontrol (< 1 ms, sıfır açılış beklemesi);
+        // derin APK/Frida/ptrace taraması aşağıda arka plan iş parçacığında (Dispatchers.Default) anında başlar.
+        val bootReport = AppIntegrityGuard.evaluateFastBoot(this)
         integrityReport = bootReport
         val app = application as BugundeDoydukApp
         val lockedAtBoot = !bootReport.isAuthentic || app.isIntegrityLocked
@@ -163,11 +165,13 @@ class MainActivity : ComponentActivity() {
             }
 
             // Sürekli çalışma zamanı bekçisi (Watchdog): arka plan iş parçacığında (Dispatchers.Default) çalışır;
-            // ana UI iş parçacığını 1 ms bile kilitlemeden debugger/ptrace/Frida tespiti yapar.
+            // ilk açılışta hemen derin doğrulama yapar, ardından 30 saniyede bir sıfır UI takılmasıyla denetler.
             LaunchedEffect(Unit) {
                 if (!BuildConfig.DEBUG) {
+                    var firstPass = true
                     while (true) {
-                        delay(15_000L)
+                        if (!firstPass) delay(30_000L)
+                        firstPass = false
                         val liveReport = withContext(Dispatchers.Default) {
                             AppIntegrityGuard.evaluateInstall(this@MainActivity, forceRecheck = true)
                         }
@@ -234,19 +238,23 @@ class MainActivity : ComponentActivity() {
         // Uygulamaya geri dönüldüğünde ambiyans müziği kullanıcıda açıksa devam etsin
         appContainer.ambientMusicEngine.resumeFromBackground()
 
-        // Bütünlük kontrolü + ETag fiyat senkronunu arka plan iş parçacığında çalıştır (ana UI iş parçacığında 0 ms donma)
-        lifecycleScope.launch(Dispatchers.Default) {
-            val report = AppIntegrityGuard.evaluateInstall(this@MainActivity, forceRecheck = true)
-            withContext(Dispatchers.Main) {
-                integrityReport = report
-                if (!report.isAuthentic || app.isIntegrityLocked) {
-                    enforceHardFreeze()
+        // Bütünlük kontrolü + ETag fiyat senkronunu arka plan iş parçacığında çalıştır (5 sn debounce, 0 ms UI donması)
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastResumeDeepCheckMs >= 5_000L) {
+            lastResumeDeepCheckMs = now
+            lifecycleScope.launch(Dispatchers.Default) {
+                val report = AppIntegrityGuard.evaluateInstall(this@MainActivity, forceRecheck = true)
+                withContext(Dispatchers.Main) {
+                    integrityReport = report
+                    if (!report.isAuthentic || app.isIntegrityLocked) {
+                        enforceHardFreeze()
+                    }
                 }
-            }
-            if (report.isAuthentic && !app.isIntegrityLocked) {
-                withContext(Dispatchers.IO) {
-                    if (appContainer.connectivityObserver.isCurrentlyOnline()) {
-                        appContainer.recipeRepository.autoSyncMarketPricesIfStale()
+                if (report.isAuthentic && !app.isIntegrityLocked) {
+                    withContext(Dispatchers.IO) {
+                        if (appContainer.connectivityObserver.isCurrentlyOnline()) {
+                            appContainer.recipeRepository.autoSyncMarketPricesIfStale()
+                        }
                     }
                 }
             }

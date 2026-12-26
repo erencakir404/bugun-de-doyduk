@@ -29,13 +29,22 @@ class BugundeDoydukApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // 1. Çekirdek süreç başlangıcı bütünlük kilidi (Application-Level Kill-Switch)
-        val bootIntegrity = AppIntegrityGuard.evaluateInstall(this, forceRecheck = true)
+        // 1. Çekirdek süreç başlangıcı hızlı bütünlük kilidi (< 3 ms, sıfır açılış beklemesi)
+        val bootIntegrity = AppIntegrityGuard.evaluateFastBoot(this)
         if (!bootIntegrity.isAuthentic) {
             isIntegrityLocked = true
             // Tüm arka plan işçilerini iptal et; veritabanı ve ağ akışlarını HİÇ başlatma
             runCatching { WorkManager.getInstance(this).cancelAllWork() }
             return
+        }
+
+        // Derin disk-APK & /proc/self/* taramasını 0 ms UI gecikmesiyle arka planda hemen çalıştır
+        appScope.launch(Dispatchers.Default) {
+            val deepIntegrity = AppIntegrityGuard.evaluateInstall(this@BugundeDoydukApp, forceRecheck = true)
+            if (!deepIntegrity.isAuthentic) {
+                isIntegrityLocked = true
+                runCatching { WorkManager.getInstance(this@BugundeDoydukApp).cancelAllWork() }
+            }
         }
 
         // Firestore kalıcı 100 MB disk önbelleğini ilk kullanımdan önce ayarla

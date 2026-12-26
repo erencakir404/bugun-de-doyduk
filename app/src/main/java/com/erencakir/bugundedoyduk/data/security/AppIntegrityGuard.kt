@@ -33,6 +33,12 @@ object AppIntegrityGuard {
 
     @Volatile
     private var cachedReport: IntegrityReport? = null
+    @Volatile
+    private var cachedSigningCerts: List<String>? = null
+    @Volatile
+    private var cachedApkDiskCertsKey: String? = null
+    @Volatile
+    private var cachedApkDiskCerts: Set<String> = emptySet()
     private val alertDispatched = AtomicBoolean(false)
 
     fun isAuthenticInstall(context: Context): Boolean {
@@ -41,6 +47,57 @@ object AppIntegrityGuard {
             dispatchTamperCanaryOnce(context.applicationContext, report)
         }
         return report.isAuthentic
+    }
+
+    /**
+     * Soğuk açılış için hafif (< 3 ms) ana iş parçacığı doğrulaması:
+     * Paket adı, FLAG_DEBUGGABLE, debugger, PackageManager imza SHA-256,
+     * ActivityThread.sPackageManager Java Proxy kancası ve imza katili sınıf denetimi.
+     * 20 MB base.apk disk-arşiv taraması ve /proc/self/maps derin taraması
+     * arka planda (`evaluateInstall`) 0 ms UI gecikmesiyle hemen arkasından çalışır.
+     */
+    fun evaluateFastBoot(context: Context): IntegrityReport {
+        cachedReport?.let { return it }
+        val appContext = context.applicationContext
+        val report = runCatching {
+            val certs = readSigningSha256(appContext)
+            val installer = readInstallerPackage(appContext)
+            val isDebuggableFlag = (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            val debuggerAttached = Debug.isDebuggerConnected() || Debug.waitingForDebugger()
+            val pmsSpoof = detectPmsSignatureSpoofFast(appContext)
+            val buildTagsRoot = !BuildConfig.DEBUG && Build.TAGS.orEmpty().contains("test-keys", ignoreCase = true)
+            val appLabel = runCatching { appContext.getString(R.string.app_name) }.getOrNull()
+            AppIntegrityPolicy.evaluate(
+                packageName = appContext.packageName,
+                isDebugBuild = BuildConfig.DEBUG,
+                signingCertSha256List = certs,
+                installerPackageName = installer,
+                isDebuggableFlagSet = isDebuggableFlag,
+                isDebuggerAttached = debuggerAttached,
+                isPtraceDetected = false,
+                isHookDetected = false,
+                isPmsSignatureSpoofDetected = pmsSpoof,
+                isFridaThreadDetected = false,
+                isRootDetected = buildTagsRoot,
+                dataDirPath = appContext.applicationInfo?.dataDir,
+                apkSourcePath = appContext.applicationInfo?.sourceDir,
+                appLabel = appLabel
+            )
+        }.getOrElse {
+            AppIntegrityPolicy.evaluate(
+                packageName = appContext.packageName,
+                isDebugBuild = BuildConfig.DEBUG,
+                signingCertSha256List = emptyList(),
+                installerPackageName = null
+            )
+        }
+        if (!report.isAuthentic) {
+            Log.w(TAG, "FastBoot integrity failed: status=${report.status} pkg=${report.reportedPackage}")
+            purgeSensitiveCaches(appContext)
+            dispatchTamperCanaryOnce(appContext, report)
+        }
+        cachedReport = report
+        return report
     }
 
     fun evaluateInstall(context: Context, forceRecheck: Boolean = false): IntegrityReport {
@@ -110,7 +167,7 @@ object AppIntegrityGuard {
      * 3. Bilinen PMS Killer / LSPatch sınıflarının ClassLoader'da varlığını kontrol eder.
      * 4. Disk üzerindeki gerçek `base.apk` (`sourceDir`) arşiv sertifikasını `PackageManager` yanıtıyla çapraz doğrular.
      */
-    private fun detectPmsSignatureSpoof(appContext: Context, reportedCerts: List<String>): Boolean {
+    private fun detectPmsSignatureSpoofFast(appContext: Context): Boolean {
         return runCatching {
             val appInfo = appContext.applicationInfo
             val factoryName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -137,21 +194,34 @@ object AppIntegrityGuard {
             }
 
             // ActivityThread.sPackageManager Java Dynamic Proxy kancası kontrolü
-            val pmsProxied = runCatching {
+            runCatching {
                 val atClass = Class.forName("android.app.ActivityThread")
                 val pmField = atClass.getDeclaredField("sPackageManager").apply { isAccessible = true }
                 val sPm = pmField.get(null)
                 sPm != null && Proxy.isProxyClass(sPm.javaClass)
             }.getOrDefault(false)
-            if (pmsProxied) return@runCatching true
+        }.getOrDefault(false)
+    }
 
+    private fun detectPmsSignatureSpoof(appContext: Context, reportedCerts: List<String>): Boolean {
+        if (detectPmsSignatureSpoofFast(appContext)) return true
+        return runCatching {
             if (BuildConfig.DEBUG) return@runCatching false
 
             // Diskteki fiziksel APK dosyasının imzasıyla PackageManager'ın bildirdiği imzayı çapraz doğrula
-            val sourceApk = appInfo?.sourceDir?.let { File(it) }
+            // (Dosya boyutu + son değişiklik zamanı anahtarıyla önbelleklenir — 20 MB APK her 15 sn'de yeniden açılmaz)
+            val sourceApk = appContext.applicationInfo?.sourceDir?.let { File(it) }
             if (sourceApk != null && sourceApk.exists() && sourceApk.canRead() && reportedCerts.isNotEmpty()) {
                 val normalizedReported = reportedCerts.map { it.replace(":", "").trim().lowercase() }.toSet()
-                val archiveCerts = readApkArchiveCertsFromDisk(appContext, sourceApk)
+                val apkKey = "${sourceApk.absolutePath}:${sourceApk.length()}:${sourceApk.lastModified()}"
+                val archiveCerts = if (cachedApkDiskCertsKey == apkKey) {
+                    cachedApkDiskCerts
+                } else {
+                    val fresh = readApkArchiveCertsFromDisk(appContext, sourceApk)
+                    cachedApkDiskCerts = fresh
+                    cachedApkDiskCertsKey = apkKey
+                    fresh
+                }
                 if (archiveCerts.isNotEmpty() && archiveCerts.none { it in normalizedReported }) {
                     return@runCatching true
                 }
@@ -259,8 +329,7 @@ object AppIntegrityGuard {
                 )
                 val foundInMaps = mapsFile.bufferedReader().useLines { lines ->
                     lines.any { line ->
-                        val lower = line.lowercase()
-                        suspicious.any { token -> lower.contains(token) }
+                        suspicious.any { token -> line.contains(token, ignoreCase = true) }
                     }
                 }
                 if (foundInMaps) return@runCatching true
@@ -358,6 +427,7 @@ object AppIntegrityGuard {
 
     @Suppress("DEPRECATION")
     private fun readSigningSha256(context: Context): List<String> {
+        cachedSigningCerts?.let { return it }
         val pm = context.packageManager
         val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
@@ -372,9 +442,13 @@ object AppIntegrityGuard {
                 .signatures?.toList().orEmpty()
         }
         val sha256 = MessageDigest.getInstance("SHA-256")
-        return signatures.map { sig ->
+        val result = signatures.map { sig ->
             sha256.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
         }
+        if (result.isNotEmpty()) {
+            cachedSigningCerts = result
+        }
+        return result
     }
 
     @Suppress("DEPRECATION")

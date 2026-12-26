@@ -30,11 +30,18 @@ object DeviceKeystoreVault {
     private const val GCM_TAG_BITS = 128
     private const val IV_LEN = 12
 
+    @Volatile
+    private var cachedHardwareKey: SecretKey? = null
+
     @Synchronized
     private fun getOrCreateHardwareKey(): SecretKey {
+        cachedHardwareKey?.let { return it }
         val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         val existing = ks.getKey(KEY_ALIAS, null) as? SecretKey
-        if (existing != null) return existing
+        if (existing != null) {
+            cachedHardwareKey = existing
+            return existing
+        }
 
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         fun buildSpec(useStrongBox: Boolean): KeyGenParameterSpec =
@@ -54,13 +61,15 @@ object DeviceKeystoreVault {
                 .build()
 
         // Önce StrongBox HSM dene, donanım desteklemiyorsa standart TEE AndroidKeyStore'a düş
-        return runCatching {
+        val generated = runCatching {
             generator.init(buildSpec(useStrongBox = true))
             generator.generateKey()
         }.getOrElse {
             generator.init(buildSpec(useStrongBox = false))
             generator.generateKey()
         }
+        cachedHardwareKey = generated
+        return generated
     }
 
     fun sealToDevice(plainBytes: ByteArray, packageName: String): ByteArray {

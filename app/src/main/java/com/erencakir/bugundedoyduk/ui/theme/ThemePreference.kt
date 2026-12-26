@@ -9,10 +9,15 @@ import com.erencakir.bugundedoyduk.domain.UserUsageMode
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 
 enum class ThemeMode(val label: String) {
     LIGHT("Açık"),
@@ -22,6 +27,7 @@ enum class ThemeMode(val label: String) {
 
 class ThemePreferenceManager(context: Context) {
     private val appContext = context.applicationContext
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefs by lazy {
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
@@ -39,12 +45,19 @@ class ThemePreferenceManager(context: Context) {
     val usageMode: StateFlow<UserUsageMode> = _usageMode.asStateFlow()
 
     // Küresel bulut ekran görüntüsü/video izni (app_config/security -> allowPublicScreenshots).
-    // Varsayılan KAPALI (false): Yönetici (admin) her zaman alabilir; diğer kullanıcılar yalnızca
-    // yönetici bu anahtarı AÇIK yaptığında ekran görüntüsü ve video kaydı alabilir.
-    private val _adminReportScreenshotsAllowed = MutableStateFlow(loadAdminScreenshotsAllowed())
+    // Varsayılan KAPALI (false, fail-closed): Donanım AndroidKeyStore (TEE/StrongBox) doğrulaması
+    // ana iş parçacığını 1 ms bile kilitlemeden Dispatchers.IO üzerinde asenkron yüklenir.
+    private val _adminReportScreenshotsAllowed = MutableStateFlow(false)
     val adminReportScreenshotsAllowed: StateFlow<Boolean> = _adminReportScreenshotsAllowed.asStateFlow()
 
     private var policyListener: ListenerRegistration? = null
+
+    init {
+        ioScope.launch {
+            val verified = loadAdminScreenshotsAllowed()
+            _adminReportScreenshotsAllowed.value = verified
+        }
+    }
 
     private fun loadAdminScreenshotsAllowed(): Boolean {
         // Önce donanım AndroidKeyStore (TEE/StrongBox) mühürlü bayrağı kontrol et
@@ -100,8 +113,8 @@ class ThemePreferenceManager(context: Context) {
                 .addSnapshotListener { snapshot, error ->
                     if (error != null || snapshot == null || !snapshot.exists()) return@addSnapshotListener
                     val allowPublic = snapshot.getBoolean(FIELD_ALLOW_PUBLIC_SCREENSHOTS) ?: false
-                    saveSignedScreenshotFlag(allowPublic)
                     _adminReportScreenshotsAllowed.value = allowPublic
+                    ioScope.launch { saveSignedScreenshotFlag(allowPublic) }
                 }
         }
     }
@@ -150,12 +163,13 @@ class ThemePreferenceManager(context: Context) {
     }
 
     fun setAdminReportScreenshotsAllowed(allowed: Boolean) {
-        saveSignedScreenshotFlag(allowed)
         _adminReportScreenshotsAllowed.value = allowed
+        ioScope.launch { saveSignedScreenshotFlag(allowed) }
     }
 
     suspend fun updateGlobalPublicScreenshots(allowed: Boolean): Result<Unit> {
-        setAdminReportScreenshotsAllowed(allowed)
+        _adminReportScreenshotsAllowed.value = allowed
+        withContext(Dispatchers.IO) { saveSignedScreenshotFlag(allowed) }
         if (!FirebaseBootstrap.configureIfAvailable(appContext)) {
             return Result.failure(IllegalStateException("Bulut bağlantısı yok."))
         }
