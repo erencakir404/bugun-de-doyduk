@@ -47,10 +47,16 @@ const callerProfiles = new Map();
 
 function getCallerKey(request) {
   const uidPart = request.auth?.uid ? `u:${request.auth.uid}` : "anon";
+  // Cloud Run / GFE istemci IP'sini X-Forwarded-For sonuna ekler; [0] saldırgan tarafından sahtelenebilir.
+  // Öncelikle güvenilir rawRequest.ip, yoksa GFE'nin eklediği son gerçek IP kullanılır.
+  const xffParts = (request.rawRequest?.headers?.["x-forwarded-for"] || "")
+    .toString()
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   const rawIp =
-    request.rawRequest?.headers?.["x-forwarded-for"]?.toString().split(",")[0]?.trim() ||
     request.rawRequest?.ip ||
-    "unknown";
+    (xffParts.length > 0 ? xffParts[xffParts.length - 1] : "unknown");
   const ipHash = crypto.createHash("sha256").update(rawIp).digest("hex").slice(0, 16);
   return { key: `${uidPart}|ip:${ipHash}`, ipHash };
 }
