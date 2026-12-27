@@ -2,9 +2,9 @@
 > **Copyright © 2026 Bugün de Doyduk (Pala Stüdyo). All Rights Reserved (5846 FSEK / 6769 SMK / EU DSM Art. 4).**  
 > This repository is publicly visible **solely for academic course evaluation**. Copying, rebranding, repackaging, or using this source code, architecture, UI, or encrypted datasets (`recipes.enc`, `prices.enc`) to generate identical, similar, or modified applications—manually or via any AI/LLM coding tool—is **strictly prohibited**. See [`LICENSE`](LICENSE).
 
-# Bugün de Doyduk (`v0.18.2`, Build 23)
+# Bugün de Doyduk (`v0.18.8`, Build 30)
 
-KYK yurtlarında kalan üniversite öğrencileri başta olmak üzere **öğrenci evi, aile ve bireysel kullanıcılar** için geliştirilmiş; internetsiz çalışabilen, **81 il bölgesel & 12 süpermarket fiyat/marka karşılaştırmalı**, kombinasyonel sepet optimizasyonlu, **Cebimde X ₺ Var günlük menü planlayıcılı**, **doğrulanmış Aylık Tasarruf Karneli** ve **eller serbest Türkçe sesli asistanlı** yerli Android yemek ve bütçe uygulaması.
+KYK yurtlarında kalan üniversite öğrencileri başta olmak üzere **öğrenci evi, aile ve bireysel kullanıcılar** için geliştirilmiş; internetsiz çalışabilen, **81 il bölgesel & 20 süpermarket fiyat/marka karşılaştırmalı**, kombinasyonel sepet optimizasyonlu, **Cebimde X ₺ Var günlük menü planlayıcılı**, **doğrulanmış Aylık Tasarruf Karneli**, **13 ülke mutfaklı** ve **eller serbest Türkçe sesli asistanlı** yerli Android yemek ve bütçe uygulaması.
 
 ---
 
@@ -15,7 +15,7 @@ Türkiye'deki KYK yurtlarında ikamet eden üniversite öğrencileri, sınırlı
 **Bugün de Doyduk**, tek bir çatı altında:
 - **KYK Öğrencisi Modunda** yalnızca `Pişirmesiz` ve `Kettle` tarifleriyle yurt kurallarına tam uyum sağlar,
 - **Öğrenci Evi / Aile / Bireysel Modlarında** ek olarak ortak mutfak `Mikrodalga` ve az bilinen özgün `Ocak & Tava` ev tariflerini öne çıkarır,
-- Tüm tarifleri **75 ürün × 12 süpermarket (7 ulusal + 5 bölgesel = 900 raf teklifi)** gerçek paket/marka fiyatlarıyla ve **USDA / TürKomp kesin makro motoruyla** hesaplar; elleri doluyken bile **sesli komutlarla** yönetilmesini sağlar.
+- Tüm tarifleri **75 ürün × 20 süpermarket (9 ulusal + 11 bölgesel = 1.500 raf teklifi)** gerçek paket/marka fiyatlarıyla ve **USDA / TürKomp kesin makro motoruyla** hesaplar; elleri doluyken bile **sesli komutlarla** yönetilmesini sağlar.
 
 ---
 
@@ -35,12 +35,12 @@ Uygulamada hem adım adım mutfak rehberi (`GuidedCookingSheet`) hem de uygulama
 
 ## Öne Çıkan Özellikler
 
-- **56 Özgün Başlangıç Tarifi & 56/56 Benzersiz Yemek Fotoğrafı (Offline Hazır):**
-  - 42 KYK yurt dostu (`Pişirmesiz`, `Kettle`, `Mikrodalga`) + **6 özgün Öğrenci Evi / Aile `Ocak & Tava` tarifi** + **8 yeni yüksek proteinli sporcu tarifi** (*Sporcu Nohut Salatası, Meksika Fasulyeli & Ton Balıklı Power Bowl, Kefirli Recovery Kasesi, Avokadolu Hindi Füme Dürüm, Tavada Tavuk Göğsü & Pirinç Pilavı, Tam Buğday Sporcu Makarna, 3 Yumurtalı Lorlu Avokadolu Omlet, Mikrodalga Protein Kasesi* — toplam **22 yüksek proteinli `20g+` sporcu tarifi**).
-  - Her 56 yerleşik tarif ID bazında kendine ait benzersiz çevrimdışı WebP fotoğrafına bağlıdır; tüm tariflerin kalori, protein, karbonhidrat ve yağ değerleri `NutritionCatalog` (USDA/TürKomp) ile birebir hesaplanır ve `SeedDataIntegrityTest` ile %100 doğrulanır.
+- **92 Özgün Başlangıç Tarifi, 13 Ülke Mutfağı & 92/92 Benzersiz Yemek Fotoğrafı (Offline Hazır):**
+  - Türkiye ve 12 dünya mutfağından (İtalya, Meksika, Japonya, Güney Kore, Fransa, İspanya, Yunanistan, Amerika, Lübnan, İngiltere, Avustralya, İsviçre — her ülkede en az 3 tarif) KYK yurt dostu (`Pişirmesiz`, `Kettle`, `Mikrodalga`) ve Öğrenci Evi / Aile (`Ocak & Tava`) tarifleri; toplam **43 yüksek proteinli `20g+` sporcu tarifi**.
+  - Her 92 yerleşik tarif ID bazında kendine ait benzersiz çevrimdışı WebP fotoğrafına bağlıdır; tüm tariflerin kalori, protein, karbonhidrat ve yağ değerleri `NutritionCatalog` (USDA/TürKomp) ile birebir hesaplanır ve `SeedDataIntegrityTest` (`24 test sınıfı | 113 JUnit testi | 0 hata`) ile %100 doğrulanır.
 - **4 Kullanıcı Modu (`UserUsageMode`):** `🎓 KYK Öğrencisi`, `🏠 Öğrenci Evi`, `👨‍👩‍👧‍👦 Aile` ve `💼 Bireysel / Çalışan` modlarına göre porsiyon, ekipman, günlük/aylık bütçe ve *"Sana Özel"* sıralaması dinamik olarak kişiselleşir.
 - **"Cebimde X ₺ Var" Günlük Bütçe Menü Planlayıcı (`DailyBudgetMenuPlanner`):** Seçili bütçe, öğün sayısı (1–4), porsiyon (1–6) ve kullanıcı moduna göre gerçek `CostCalculator` fiyatlarıyla tek market veya karma menü oluşturur; bütçe yetersizse sahte fiyat üretmeden en yakın gerçek tutarı dürüstçe bildirir.
-- **81 İl & 12 Süpermarket Karşılaştırması + Sepet Optimizasyonu (`CostCalculator` & `BasketOptimizer`):** Ulusal zincirler (`BİM`, `ŞOK`, `A101`, `Migros`, `CarrefourSA`, `Tarım Kredi`, `Metro`) ve bölgesel zincirler (`Furpa`, `Özdilek`, `Mugi`, `Yunus`, `Onur`) için **Tarif Payı** ve **Net Market Kasa Tutarı** ayrımı, tek market / en uygun 2 market / karma sepet optimizasyonu, fiyat düşüşü yerel bildirimi (`PriceAlertEngine`) ve ETag destekli arka plan yenileme (`WorkManager`).
+- **81 İl & 20 Süpermarket Karşılaştırması + Sepet Optimizasyonu (`CostCalculator` & `BasketOptimizer`):** Ulusal zincirler (`BİM`, `ŞOK`, `A101`, `Migros`, `CarrefourSA`, `Tarım Kredi`, `Metro`, `FİLE`, `Hakmar`) ve bölgesel zincirler (`Furpa`, `Özdilek`, `Mugi`, `Yunus`, `Onur`, `Kim Market`, `Happy Center`, `Pehlivanoğlu`, `Groseri`, `Çağdaş`, `Mopaş`) için gerçek marka kimlikli vektörel logolar, **Tarif Payı** ve **Net Market Kasa Tutarı** ayrımı, tek market / en uygun 2 market / karma sepet optimizasyonu, fiyat düşüşü yerel bildirimi (`PriceAlertEngine`) ve ETag destekli arka plan yenileme (`WorkManager`).
 - **Doğrulanmış Aylık Tasarruf Karnesi (`SavingsScorecardStore`):** En az 2 aktif şehir marketinin gerçek karşılaştırmasıyla elde edilen tutarlı tasarrufu, aylık mutfak bütçesi kullanımını ve yapılan tarif sayısını izler (karşılaştırmasız alışverişte 0 ₺ yazar; sahte tasarruf üretmez) ve tek dokunuşla paylaşılabilir metin raporu oluşturur.
 - **12 Telifsiz Gerçek Stüdyo Kaydı Slow Ambiyans Müziği (`AmbientMusicEngine`):** CC0 1.0 Public Domain (`VSCO-2-CE`) gerçek stüdyo kayıtlarından oluşturulan ve donanım `MediaPlayer` ile sıfır-CPU çalan 12 enstrümantal parça (`res/raw/*.m4a`) — **6 özgün slow solo keman** ile **6 diğer slow akustik parça**; sesli asistan açılınca 1 ms'de susar, arka plana geçince otomatik duraklatılır.
 - **120 FPS Kalıcı Akıcılık & Evrensel Buton Sesi:** `128×128` ön-pişirilmiş aurora ışık dokusu, bayt-bütçeli `LruCache` (`640px RGB_565` + `onTrimMemory`), `AppNavHost` kök akış izolasyonu ve `LocalIndication` tabanlı C++ `SoundPool` evrensel buton dokunma sesi.
