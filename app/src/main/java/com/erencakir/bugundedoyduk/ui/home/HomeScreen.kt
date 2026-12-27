@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -120,6 +121,7 @@ fun HomeScreen(
     val criteria = uiState.criteria
     var showBudgetSheet by remember { mutableStateOf(false) }
     var showModeSheet by remember { mutableStateOf(false) }
+    var showCuisineSheet by remember { mutableStateOf(false) }
     var showPantrySubScreen by rememberSaveable { mutableStateOf(false) }
     var showAllCatalog by rememberSaveable { mutableStateOf(false) }
 
@@ -578,13 +580,51 @@ fun HomeScreen(
                 //    Grup 2: İnce hap biçimli Ekipman & Alerjen Filtreleri (farklı buton dili & sıcak bal/altın vurgu)
                 item(key = "separated_filter_rows") {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = "Tarif kategorileri",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Tarif kategorileri",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            val isCuisineFiltered = criteria.cuisine != RecipeCuisine.TUMU
+                            Surface(
+                                onClick = { showCuisineSheet = true },
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isCuisineFiltered) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f)
+                                },
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isCuisineFiltered) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f)
+                                )
+                            ) {
+                                Text(
+                                    text = if (isCuisineFiltered) {
+                                        "${criteria.cuisine.chipLabel} ▾"
+                                    } else {
+                                        "🌍 Ülke Mutfağı ▾"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isCuisineFiltered) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    },
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
 
                         // Grup 1: Öğün & Tarif Türü Kartları (Yuvarlatılmış dikey ikonlu kart tasarımı)
                         LazyRow(
@@ -735,42 +775,6 @@ fun HomeScreen(
                                         selected = df in criteria.dietaryFilters,
                                         isWarmAccent = df != DietaryFilter.GLUTEN_FREE,
                                         onClick = { viewModel.onToggleDietaryFilter(df) }
-                                    )
-                                }
-                            }
-                        }
-
-                        // Grup 3: Ülke / Dünya Mutfağı Seçimi (Türkiye + 12 Dünya Mutfağı)
-                        Row(
-                            modifier = Modifier.padding(start = 18.dp, end = 16.dp, top = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary)
-                            )
-                            Text(
-                                text = "Ülke & Dünya Mutfağı",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            RecipeCuisine.entries.forEach { cuisine ->
-                                item(key = "cuisine_${cuisine.name}") {
-                                    PrepFilterPillChip(
-                                        label = cuisine.chipLabel,
-                                        selected = criteria.cuisine == cuisine,
-                                        isWarmAccent = cuisine != RecipeCuisine.TUMU && cuisine != RecipeCuisine.TURKIYE,
-                                        onClick = { viewModel.onCuisineSelect(cuisine) }
                                     )
                                 }
                             }
@@ -1159,6 +1163,127 @@ fun HomeScreen(
                     onAddMenuToShopping = viewModel::onAddMenuRecipesToShopping,
                     onDismiss = { showBudgetSheet = false }
                 )
+            }
+        }
+    }
+
+    if (showCuisineSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showCuisineSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ) {
+            com.erencakir.bugundedoyduk.ui.security.SecureChildWindowEffect()
+            val cuisineCounts = remember(uiState.allCatalogRecipes) {
+                val map = mutableMapOf<RecipeCuisine, Int>()
+                map[RecipeCuisine.TUMU] = uiState.allCatalogRecipes.size
+                uiState.allCatalogRecipes.forEach { item ->
+                    val c = RecipeCuisine.resolveFor(item.recipe)
+                    map[c] = (map[c] ?: 0) + 1
+                }
+                map
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Ülke & Dünya Mutfağı",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Türkiye ve 12 dünya mutfağından seçkin, yurt & ev dostu tarifler",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (criteria.cuisine != RecipeCuisine.TUMU) {
+                        TextButton(onClick = {
+                            viewModel.onCuisineSelect(RecipeCuisine.TUMU)
+                            showCuisineSheet = false
+                        }) {
+                            Text("Sıfırla")
+                        }
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 12.dp)
+                ) {
+                    items(RecipeCuisine.entries, key = { it.name }) { cuisine ->
+                        val count = cuisineCounts[cuisine] ?: 0
+                        val selected = criteria.cuisine == cuisine
+                        Surface(
+                            onClick = {
+                                viewModel.onCuisineSelect(cuisine)
+                                showCuisineSheet = false
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = cuisine.chipLabel,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    }
+                                ) {
+                                    Text(
+                                        text = "$count tarif",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

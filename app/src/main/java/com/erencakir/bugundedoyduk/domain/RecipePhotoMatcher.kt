@@ -84,6 +84,18 @@ enum class RecipePhotoKey {
     SEED_78_GREEK_HORIATIKI_SALAD,
     SEED_79_AMERICAN_PROTEIN_PANCAKES,
     SEED_80_JAPANESE_FRUIT_SANDO,
+    SEED_81_BRITISH_BEANS_TOAST,
+    SEED_82_BRITISH_ETON_MESS,
+    SEED_83_AUSTRALIAN_LAMINGTON,
+    SEED_84_AUSTRALIAN_AVO_WRAP,
+    SEED_85_SWISS_CHEESE_FONDUE,
+    SEED_86_SWISS_HOT_CHOCO,
+    SEED_87_LEBANESE_TABBOULEH,
+    SEED_88_LEBANESE_LABNEH_PLATE,
+    SEED_89_KOREAN_KIMBAP_BOWL,
+    SEED_90_JAPANESE_TERIYAKI_BOWL,
+    SEED_91_SPANISH_GAZPACHO,
+    SEED_92_GREEK_TZATZIKI_LAVASH,
     FOOD_OATS_BOWL,
     FOOD_WRAP_DURUM,
     FOOD_NOODLE_SOUP,
@@ -112,7 +124,7 @@ private data class PhotoProfile(
  */
 object RecipePhotoMatcher {
 
-    // Her 80 yerleşik tarif ID bazında kendine has benzersiz fotoğrafına birebir bağlanır (0 tekrar!)
+    // Her 92 yerleşik tarif ID bazında kendine has benzersiz fotoğrafına birebir bağlanır (0 tekrar!)
     private val exactSeedMap: Map<String, RecipePhotoKey> = mapOf(
         "seed_01" to RecipePhotoKey.SEED_01_BANANA_OATS,
         "seed_02" to RecipePhotoKey.SEED_02_TUNA_CHICKPEA,
@@ -193,7 +205,19 @@ object RecipePhotoMatcher {
         "seed_77" to RecipePhotoKey.SEED_77_SPANISH_CHICKEN_PAELLA,
         "seed_78" to RecipePhotoKey.SEED_78_GREEK_HORIATIKI_SALAD,
         "seed_79" to RecipePhotoKey.SEED_79_AMERICAN_PROTEIN_PANCAKES,
-        "seed_80" to RecipePhotoKey.SEED_80_JAPANESE_FRUIT_SANDO
+        "seed_80" to RecipePhotoKey.SEED_80_JAPANESE_FRUIT_SANDO,
+        "seed_81" to RecipePhotoKey.SEED_81_BRITISH_BEANS_TOAST,
+        "seed_82" to RecipePhotoKey.SEED_82_BRITISH_ETON_MESS,
+        "seed_83" to RecipePhotoKey.SEED_83_AUSTRALIAN_LAMINGTON,
+        "seed_84" to RecipePhotoKey.SEED_84_AUSTRALIAN_AVO_WRAP,
+        "seed_85" to RecipePhotoKey.SEED_85_SWISS_CHEESE_FONDUE,
+        "seed_86" to RecipePhotoKey.SEED_86_SWISS_HOT_CHOCO,
+        "seed_87" to RecipePhotoKey.SEED_87_LEBANESE_TABBOULEH,
+        "seed_88" to RecipePhotoKey.SEED_88_LEBANESE_LABNEH_PLATE,
+        "seed_89" to RecipePhotoKey.SEED_89_KOREAN_KIMBAP_BOWL,
+        "seed_90" to RecipePhotoKey.SEED_90_JAPANESE_TERIYAKI_BOWL,
+        "seed_91" to RecipePhotoKey.SEED_91_SPANISH_GAZPACHO,
+        "seed_92" to RecipePhotoKey.SEED_92_GREEK_TZATZIKI_LAVASH
     )
 
     private val profiles: List<PhotoProfile> = listOf(

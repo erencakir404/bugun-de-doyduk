@@ -55,7 +55,19 @@ enum class RecipeCuisine(val label: String, val flag: String) {
             "seed_77" to ISPANYA,
             "seed_78" to YUNANISTAN,
             "seed_79" to AMERIKA,
-            "seed_80" to JAPONYA
+            "seed_80" to JAPONYA,
+            "seed_81" to INGILTERE,
+            "seed_82" to INGILTERE,
+            "seed_83" to AVUSTRALYA,
+            "seed_84" to AVUSTRALYA,
+            "seed_85" to ISVICRE,
+            "seed_86" to ISVICRE,
+            "seed_87" to LUBNAN,
+            "seed_88" to LUBNAN,
+            "seed_89" to KORE,
+            "seed_90" to JAPONYA,
+            "seed_91" to ISPANYA,
+            "seed_92" to YUNANISTAN
         )
 
         fun resolveFor(recipe: Recipe): RecipeCuisine {
