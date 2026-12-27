@@ -544,7 +544,7 @@ fun BugundeDoydukRoot(container: AppContainer) {
             }
             NavHost(
                 navController = navController,
-                startDestination = Routes.HOME,
+                startDestination = Routes.SPLASH,
                 enterTransition = { fadeIn(tween(110)) },
                 exitTransition = { fadeOut(tween(90)) },
                 popEnterTransition = { fadeIn(tween(120)) },
