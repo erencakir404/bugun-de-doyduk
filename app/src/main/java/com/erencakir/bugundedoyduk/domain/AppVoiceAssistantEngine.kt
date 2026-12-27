@@ -415,6 +415,44 @@ object AppVoiceAssistantEngine {
             }
         }
 
+        // 11b. Ülke / Dünya Mutfağı bazlı sesli tarif önerisi (Türkiye + 12 dünya mutfağı)
+        val requestedCuisine = when {
+            containsAny(folded, "italyan", "italya") -> RecipeCuisine.ITALYA
+            containsAny(folded, "meksika") -> RecipeCuisine.MEKSIKA
+            containsAny(folded, "japon", "japonya") -> RecipeCuisine.JAPONYA
+            containsAny(folded, "kore") -> RecipeCuisine.KORE
+            containsAny(folded, "fransiz", "fransa") -> RecipeCuisine.FRANSA
+            containsAny(folded, "ispanyol", "ispanya") -> RecipeCuisine.ISPANYA
+            containsAny(folded, "yunan", "yunanistan") -> RecipeCuisine.YUNANISTAN
+            containsAny(folded, "amerikan", "amerika") -> RecipeCuisine.AMERIKA
+            containsAny(folded, "lubnan") -> RecipeCuisine.LUBNAN
+            containsAny(folded, "ingiliz", "ingiltere") -> RecipeCuisine.INGILTERE
+            containsAny(folded, "avustralya") -> RecipeCuisine.AVUSTRALYA
+            containsAny(folded, "isvicre") -> RecipeCuisine.ISVICRE
+            containsAny(folded, "turk mutfagi", "turkiye mutfagi") -> RecipeCuisine.TURKIYE
+            else -> null
+        }
+        if (requestedCuisine != null && containsAny(folded, "tarif", "oner", "ne var", "yemek", "mutfak", "mutfag", "tatli", "kahvalti", "atistirmalik", "ac", "goster")) {
+            val catFilter = when {
+                containsAny(folded, "tatli", "kek", "pasta") -> RecipeCategory.KEK_TATLI
+                containsAny(folded, "kahvalti") -> RecipeCategory.KAHVALTI
+                containsAny(folded, "atistirmalik") -> RecipeCategory.ATISTIRMALIK
+                else -> null
+            }
+            val matching = ctx.recipes
+                .filter { RecipeCuisine.resolveFor(it.recipe) == requestedCuisine && (catFilter == null || it.recipe.category == catFilter) }
+                .ifEmpty { ctx.recipes.filter { RecipeCuisine.resolveFor(it.recipe) == requestedCuisine } }
+                .sortedBy { it.cost.marketTotals.cheapestSingleCheckoutTotalTl }
+            if (matching.isNotEmpty()) {
+                val top = matching.take(3)
+                val listText = top.joinToString(", ") { it.recipe.title }
+                return AppVoiceAction.SpeakAnswer(
+                    spokenReply = "${requestedCuisine.label} mutfağından ${matching.size} tarif buldum: $listText. Hangisini açayım?",
+                    highlightRecipe = top.first()
+                )
+            }
+        }
+
         val requestedEquip = when {
             containsAny(folded, "ocak", "tava", "tencere", "ev yemegi") -> EquipmentType.OCAK_TAVA
             containsAny(folded, "kettle", "su isitici") -> EquipmentType.KETTLE

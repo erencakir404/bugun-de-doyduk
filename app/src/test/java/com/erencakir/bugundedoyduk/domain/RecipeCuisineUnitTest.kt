@@ -50,4 +50,25 @@ class RecipeCuisineUnitTest {
             assertTrue(c.flag.isNotBlank())
         }
     }
+
+    @Test
+    fun voiceAssistantUnderstandsWorldCuisinesAndNewRecipes() {
+        val donburi = stubRecipe("seed_59", "Japon Usulü Ton Balıklı & Avokadolu Donburi Kasesi")
+        val ramen = stubRecipe("seed_69", "Kore Usulü Tavuklu & Yumurtalı Acılı Ramen")
+        val ctx = VoiceAssistantContext(
+            recipes = listOf(
+                RecipeWithCost(donburi, CostCalculator.calculate(donburi, emptyList())),
+                RecipeWithCost(ramen, CostCalculator.calculate(ramen, emptyList()))
+            ),
+            prices = emptyList(),
+            selectedCity = CityMarketCatalog.ALL_TURKEY
+        )
+        val jpAction = AppVoiceAssistantEngine.resolveSingle("Japon mutfağından tarif öner", ctx)
+        assertTrue(jpAction is AppVoiceAction.SpeakAnswer)
+        assertTrue((jpAction as AppVoiceAction.SpeakAnswer).spokenReply.contains("Donburi"))
+
+        val krAction = AppVoiceAssistantEngine.resolveSingle("Kore mutfağı ne var", ctx)
+        assertTrue(krAction is AppVoiceAction.SpeakAnswer)
+        assertTrue((krAction as AppVoiceAction.SpeakAnswer).spokenReply.contains("Ramen"))
+    }
 }
