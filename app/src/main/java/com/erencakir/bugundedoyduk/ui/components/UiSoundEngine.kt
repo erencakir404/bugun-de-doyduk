@@ -17,15 +17,7 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 /**
- * Uygulama içi doğal, hoş ve net duyulabilir ahşap/marimba dokunma sesi motoru — Yerel C++ `SoundPool` mimarisi.
- *
- * Kalıcı duyulabilirlik & akıcılık çözümü (v4):
- * - Akıllı telefon mikro-hoparlörlerinin kesim frekansı (~350 Hz) göz önüne alınarak orta-frekanslı
- *   marimba gövdesi (560 Hz → 370 Hz) + 9 ms'lik temiz ahşap atak (1320 Hz) sentezlenir; orta medya
- *   sesinde bile net, yumuşak ve tok duyulur.
- * - `USAGE_MEDIA` + `CONTENT_TYPE_MUSIC` + `ALLOW_CAPTURE_BY_ALL` sayesinde Xiaomi MIUI/HyperOS
- *   sistem dokunma sesi kapalıyken bile sessize alınmaz.
- * - `FileInputStream.fd` ile Android 8–16 arası %100 güvenilir yükleme ve bağımsız hazır bayrakları.
+ * Uygulama içi orijinal tok dokunma sesi motoru (`synthesizeWarmThock` — 192 Hz / 384 Hz) — Yerel C++ `SoundPool`.
  */
 object UiSoundEngine {
     private const val SAMPLE_RATE = 22_050
@@ -57,30 +49,18 @@ object UiSoundEngine {
         initExecutor.execute {
             runCatching {
                 val dir = File(appCtx.cacheDir, "ui_sfx").apply { mkdirs() }
-                val btnFile = File(dir, "btn_thock_v4.wav")
-                val keyFile = File(dir, "key_thock_v4.wav")
-                if (!btnFile.exists() || btnFile.length() < 400L) {
+                val btnFile = File(dir, "btn_thock_orig_v5.wav")
+                val keyFile = File(dir, "key_thock_orig_v5.wav")
+                if (!btnFile.exists() || btnFile.length() < 200L) {
                     writeMonoWav(
                         btnFile,
-                        synthesizeCrispWoodTap(
-                            durationMs = 64,
-                            bodyStartHz = 560.0,
-                            bodyEndHz = 365.0,
-                            clickHz = 1320.0,
-                            gain = 0.94
-                        )
+                        synthesizeWarmThock(durationMs = 48, baseHz = 192.0, harmonicHz = 384.0, gain = 0.90)
                     )
                 }
-                if (!keyFile.exists() || keyFile.length() < 300L) {
+                if (!keyFile.exists() || keyFile.length() < 200L) {
                     writeMonoWav(
                         keyFile,
-                        synthesizeCrispWoodTap(
-                            durationMs = 36,
-                            bodyStartHz = 720.0,
-                            bodyEndHz = 510.0,
-                            clickHz = 1680.0,
-                            gain = 0.56
-                        )
+                        synthesizeWarmThock(durationMs = 26, baseHz = 260.0, harmonicHz = 520.0, gain = 0.46)
                     )
                 }
 
@@ -160,36 +140,23 @@ object UiSoundEngine {
         }
     }
 
-    /**
-     * Akıllı telefon hoparlörleri için optimize edilmiş tok ahşap/marimba tıkı:
-     * - Faz-sürekli frekans kayması (560 → 365 Hz) ile sıcak, doğal tını
-     * - İlk 9 ms'de yumuşak yüksek harmonik atak (1320 Hz) ile net duyulabilirlik
-     */
-    private fun synthesizeCrispWoodTap(
+    private fun synthesizeWarmThock(
         durationMs: Int,
-        bodyStartHz: Double,
-        bodyEndHz: Double,
-        clickHz: Double,
+        baseHz: Double,
+        harmonicHz: Double,
         gain: Double
     ): ShortArray {
         val count = (SAMPLE_RATE * durationMs) / 1000
         val samples = ShortArray(count)
-        var bodyPhase = 0.0
-        var clickPhase = 0.0
-        val dt = 1.0 / SAMPLE_RATE
         for (i in 0 until count) {
+            val t = i.toDouble() / SAMPLE_RATE
             val progress = i.toDouble() / count
-            val freq = bodyStartHz + (bodyEndHz - bodyStartHz) * progress
-            bodyPhase += 2.0 * PI * freq * dt
-            clickPhase += 2.0 * PI * clickHz * dt
-
-            val attack = (progress / 0.04).coerceIn(0.0, 1.0)
-            val bodyEnv = exp(-progress * 4.1)
-            val clickEnv = exp(-progress * 16.0)
-
-            val wave = (0.68 * sin(bodyPhase) + 0.16 * sin(bodyPhase * 2.0)) * bodyEnv +
-                (0.32 * sin(clickPhase)) * clickEnv
-            val v = (wave * attack * gain * Short.MAX_VALUE).toInt()
+            val attack = (progress / 0.08).coerceIn(0.0, 1.0)
+            val decay = exp(-progress * 5.6)
+            val freqShift = 1.0 - (0.28 * progress)
+            val wave = 0.72 * sin(2.0 * PI * (baseHz * freqShift) * t) +
+                0.28 * sin(2.0 * PI * (harmonicHz * freqShift) * t)
+            val v = (wave * attack * decay * gain * Short.MAX_VALUE).toInt()
                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             samples[i] = v.toShort()
         }
