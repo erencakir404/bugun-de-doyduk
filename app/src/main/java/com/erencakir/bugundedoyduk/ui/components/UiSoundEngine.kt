@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
+import kotlin.math.tanh
 
 /**
  * Uygulama içi orijinal kalın ve tok dokunma sesi motoru (`190 Hz / 380 Hz`) — Yerel C++ `SoundPool`.
@@ -49,18 +50,18 @@ object UiSoundEngine {
         initExecutor.execute {
             runCatching {
                 val dir = File(appCtx.cacheDir, "ui_sfx").apply { mkdirs() }
-                val btnFile = File(dir, "btn_thock_deep_v7.wav")
-                val keyFile = File(dir, "key_thock_deep_v7.wav")
+                val btnFile = File(dir, "btn_thock_deep_v8.wav")
+                val keyFile = File(dir, "key_thock_deep_v8.wav")
                 if (!btnFile.exists() || btnFile.length() < 300L) {
                     writeMonoWav(
                         btnFile,
-                        synthesizeDeepWarmThock(durationMs = 54, baseHz = 190.0, harmonicHz = 380.0, decayRate = 4.3, gain = 1.0)
+                        synthesizeDeepWarmThock(durationMs = 58, baseHz = 190.0, harmonicHz = 380.0, decayRate = 3.5, drive = 1.85, gain = 1.0)
                     )
                 }
                 if (!keyFile.exists() || keyFile.length() < 200L) {
                     writeMonoWav(
                         keyFile,
-                        synthesizeDeepWarmThock(durationMs = 30, baseHz = 240.0, harmonicHz = 480.0, decayRate = 5.0, gain = 0.65)
+                        synthesizeDeepWarmThock(durationMs = 32, baseHz = 240.0, harmonicHz = 480.0, decayRate = 4.2, drive = 1.45, gain = 0.78)
                     )
                 }
 
@@ -148,6 +149,7 @@ object UiSoundEngine {
         baseHz: Double,
         harmonicHz: Double,
         decayRate: Double,
+        drive: Double,
         gain: Double
     ): ShortArray {
         val count = (SAMPLE_RATE * durationMs) / 1000
@@ -155,12 +157,13 @@ object UiSoundEngine {
         for (i in 0 until count) {
             val t = i.toDouble() / SAMPLE_RATE
             val progress = i.toDouble() / count
-            val attack = (progress / 0.06).coerceIn(0.0, 1.0)
+            val attack = (progress / 0.05).coerceIn(0.0, 1.0)
             val decay = exp(-progress * decayRate)
             val freqShift = 1.0 - (0.28 * progress)
             val wave = 0.72 * sin(2.0 * PI * (baseHz * freqShift) * t) +
                 0.28 * sin(2.0 * PI * (harmonicHz * freqShift) * t)
-            val v = (wave * attack * decay * gain * Short.MAX_VALUE).toInt()
+            val boosted = tanh(wave * drive)
+            val v = (boosted * attack * decay * gain * Short.MAX_VALUE).toInt()
                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             samples[i] = v.toShort()
         }
