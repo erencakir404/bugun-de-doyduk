@@ -10,6 +10,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.erencakir.bugundedoyduk.BugundeDoydukApp
+import com.erencakir.bugundedoyduk.data.remote.AppUpdateNotifier
 import java.util.concurrent.TimeUnit
 
 /**
@@ -23,6 +24,8 @@ class PriceSyncWorker(
 
     override suspend fun doWork(): Result {
         val app = applicationContext as? BugundeDoydukApp ?: return Result.success()
+        // Arka planda yeni uygulama sürümü yayınlanmışsa kullanıcıya tek seferlik güncelleme bildirimi gönder
+        runCatching { AppUpdateNotifier.checkRemoteReleaseAndNotify(applicationContext) }
         val priceSource = app.container.priceSource
         if (!priceSource.syncState.value.autoSyncEnabled) {
             return Result.success()

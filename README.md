@@ -1,8 +1,8 @@
-> **⚠️ PROPRIETARY LICENSE & ANTI-AI-CLONING NOTICE (`TDM-Reservation: 1`)**  
-> **Copyright © 2026 Bugün de Doyduk (Pala Stüdyo). All Rights Reserved (5846 FSEK / 6769 SMK / EU DSM Art. 4).**  
-> This repository is publicly visible **solely for academic course evaluation**. Copying, rebranding, repackaging, or using this source code, architecture, UI, or encrypted datasets (`recipes.enc`, `prices.enc`) to generate identical, similar, or modified applications—manually or via any AI/LLM coding tool—is **strictly prohibited**. See [`LICENSE`](LICENSE).
+> **⚠️ STRICTLY CONFIDENTIAL & COMMERCIAL PROPRIETARY LICENSE (`TDM-Reservation: 1`)**  
+> **Copyright © 2026 Eren Çakır — Bugün de Doyduk. All Rights Reserved (5846 FSEK / 6769 SMK / EU DSM Art. 4).**  
+> This repository is **private and confidential commercial property** of Eren Çakır. Copying, rebranding, repackaging, reverse-engineering, or using this source code, architecture, UI, or encrypted datasets (`recipes.enc`, `prices.enc`) to generate identical, similar, or modified applications—manually or via any AI/LLM coding tool—is **strictly prohibited**. See [`LICENSE`](LICENSE).
 
-# Bugün de Doyduk (`v0.18.8`, Build 30)
+# Bugün de Doyduk (`v0.19.0`, Build 31)
 
 KYK yurtlarında kalan üniversite öğrencileri başta olmak üzere **öğrenci evi, aile ve bireysel kullanıcılar** için geliştirilmiş; internetsiz çalışabilen, **81 il bölgesel & 20 süpermarket fiyat/marka karşılaştırmalı**, kombinasyonel sepet optimizasyonlu, **Cebimde X ₺ Var günlük menü planlayıcılı**, **doğrulanmış Aylık Tasarruf Karneli**, **13 ülke mutfaklı** ve **eller serbest Türkçe sesli asistanlı** yerli Android yemek ve bütçe uygulaması.
 
@@ -37,7 +37,7 @@ Uygulamada hem adım adım mutfak rehberi (`GuidedCookingSheet`) hem de uygulama
 
 - **92 Özgün Başlangıç Tarifi, 13 Ülke Mutfağı & 92/92 Benzersiz Yemek Fotoğrafı (Offline Hazır):**
   - Türkiye ve 12 dünya mutfağından (İtalya, Meksika, Japonya, Güney Kore, Fransa, İspanya, Yunanistan, Amerika, Lübnan, İngiltere, Avustralya, İsviçre — her ülkede en az 3 tarif) KYK yurt dostu (`Pişirmesiz`, `Kettle`, `Mikrodalga`) ve Öğrenci Evi / Aile (`Ocak & Tava`) tarifleri; toplam **43 yüksek proteinli `20g+` sporcu tarifi**.
-  - Her 92 yerleşik tarif ID bazında kendine ait benzersiz çevrimdışı WebP fotoğrafına bağlıdır; tüm tariflerin kalori, protein, karbonhidrat ve yağ değerleri `NutritionCatalog` (USDA/TürKomp) ile birebir hesaplanır ve `SeedDataIntegrityTest` (`24 test sınıfı | 113 JUnit testi | 0 hata`) ile %100 doğrulanır.
+  - Her 92 yerleşik tarif ID bazında kendine ait benzersiz çevrimdışı WebP fotoğrafına bağlıdır; tüm tariflerin kalori, protein, karbonhidrat ve yağ değerleri `NutritionCatalog` (USDA/TürKomp) ile birebir hesaplanır ve `SeedDataIntegrityTest` (`24 test sınıfı | 114 JUnit testi | 0 hata`) ile %100 doğrulanır.
 - **4 Kullanıcı Modu (`UserUsageMode`):** `🎓 KYK Öğrencisi`, `🏠 Öğrenci Evi`, `👨‍👩‍👧‍👦 Aile` ve `💼 Bireysel / Çalışan` modlarına göre porsiyon, ekipman, günlük/aylık bütçe ve *"Sana Özel"* sıralaması dinamik olarak kişiselleşir.
 - **"Cebimde X ₺ Var" Günlük Bütçe Menü Planlayıcı (`DailyBudgetMenuPlanner`):** Seçili bütçe, öğün sayısı (1–4), porsiyon (1–6) ve kullanıcı moduna göre gerçek `CostCalculator` fiyatlarıyla tek market veya karma menü oluşturur; bütçe yetersizse sahte fiyat üretmeden en yakın gerçek tutarı dürüstçe bildirir.
 - **81 İl & 20 Süpermarket Karşılaştırması + Sepet Optimizasyonu (`CostCalculator` & `BasketOptimizer`):** Ulusal zincirler (`BİM`, `ŞOK`, `A101`, `Migros`, `CarrefourSA`, `Tarım Kredi`, `Metro`, `FİLE`, `Hakmar`) ve bölgesel zincirler (`Furpa`, `Özdilek`, `Mugi`, `Yunus`, `Onur`, `Kim Market`, `Happy Center`, `Pehlivanoğlu`, `Groseri`, `Çağdaş`, `Mopaş`) için gerçek marka kimlikli vektörel logolar, **Tarif Payı** ve **Net Market Kasa Tutarı** ayrımı, tek market / en uygun 2 market / karma sepet optimizasyonu, fiyat düşüşü yerel bildirimi (`PriceAlertEngine`) ve ETag destekli arka plan yenileme (`WorkManager`).
@@ -52,8 +52,8 @@ Uygulamada hem adım adım mutfak rehberi (`GuidedCookingSheet`) hem de uygulama
 
 - **Dil & Arayüz:** Kotlin, Jetpack Compose, Material 3 (Koyu Orman-Zümrüt + Bal-Altın & Açık Adaçayı temaları), Navigation Compose
 - **Mimari:** MVVM (`ViewModel` + `StateFlow`), Paylaşımlı Repository, Manuel DI (`AppContainer`)
-- **Alan Mantığı (Saf Kotlin + 23 Test Sınıfı / 110 JUnit Testi):** `CostCalculator`, `NutritionCatalog`, `BasketOptimizer`, `DailyBudgetMenuPlanner`, `UserUsageMode`, `SavingsScorecardCalculator`, `RecipeFilter`, `RecipeValidator`, `RecipeTools`, `RecipeNarrator`, `RecipePhotoMatcher`, `VoiceCommandParser`, `AppVoiceAssistantEngine`, `ModerationPolicy`, `AppIntegrityPolicy`, `ServerAbusePolicy`, `AssetVault`
-- **Veri & Güvenlik Katmanı:** Room v7 (`MIGRATION_1_2..6_7`), 3-parçalı split-key `BDDV3` AES-256-GCM AAD + PBKDF2-65536 + RAM sıfırlamalı kasa (`recipes.enc`, `prices.enc`), donanım `AndroidKeyStore` (`DeviceKeystoreVault`), Firebase Auth + Firestore (100 MB disk önbellek, sunucu-yazımlı `security_audit_logs`) + App Check (Play Integrity) + Cloud Functions (`ttsProxy`, `requestVaultKey`, `adminSecurityAction` + davranışsal bot savunması), `WorkManager`, 5-geçişli R8/ProGuard.
+- **Alan Mantığı (Saf Kotlin + 24 Test Sınıfı / 114 JUnit Testi):** `CostCalculator`, `NutritionCatalog`, `BasketOptimizer`, `DailyBudgetMenuPlanner`, `UserUsageMode`, `SavingsScorecardCalculator`, `RecipeFilter`, `RecipeValidator`, `RecipeTools`, `RecipeNarrator`, `RecipePhotoMatcher`, `VoiceCommandParser`, `AppVoiceAssistantEngine`, `ModerationPolicy`, `AppIntegrityPolicy`, `ServerAbusePolicy`, `AssetVault`, `RecipeCuisine`
+- **Veri & Güvenlik Katmanı:** Room v7 (`MIGRATION_1_2..6_7`), 3-parçalı split-key `BDDV3` AES-256-GCM AAD + PBKDF2-65536 + RAM sıfırlamalı kasa (`recipes.enc`, `prices.enc`), V2 alan-ayrıştırmalı AAD + donanım `HmacSHA256` destekli `AndroidKeyStore` (`DeviceKeystoreVault`), `ServerCommercialGuard` sunucu oturum köprüsü, `AppUpdateNotifier` + Google Play `AppUpdateManager` otomatik uygulama içi güncelleme & bildirim sistemi, Firebase Auth + Firestore (100 MB disk önbellek, sunucu-yazımlı `security_audit_logs`) + App Check (Play Integrity, `consumeAppCheckToken`) + Cloud Functions (`ttsProxy`, `requestVaultKey`, `adminSecurityAction`, `evaluateCommercialBasket`, `planCommercialDailyBudget` + davranışsal bot savunması), `WorkManager`, 5-geçişli R8/ProGuard.
 - Ayrıntılı diyagram, 3 mimari karşılaştırması ve veri modeli: [docs/mimari.md](docs/mimari.md)
 
 ---
@@ -61,7 +61,7 @@ Uygulamada hem adım adım mutfak rehberi (`GuidedCookingSheet`) hem de uygulama
 ## Kurulum ve Çalıştırma
 
 ### 1. Temel Kurulum (Firebase Olmadan Tam Offline Çalıştırma)
-Uygulama `google-services.json` olmadan ve internet bağlantısı yokken de 56 tarif, 75 ürün × 12 süpermarket (7 ulusal + 5 bölgesel) fiyat hesabı, Cebimde X ₺ Var menü planlayıcı, Elimdekiler, Alışveriş Listesi, Favoriler, Tasarruf Karnesi ve sesli tarif stüdyosuyla tam çalışır.
+Uygulama `google-services.json` olmadan ve internet bağlantısı yokken de 92 tarif (13 dünya mutfağı), 75 ürün × 20 süpermarket (9 ulusal + 11 bölgesel) fiyat hesabı, Cebimde X ₺ Var menü planlayıcı, Elimdekiler, Alışveriş Listesi, Favoriler, Tasarruf Karnesi ve sesli tarif stüdyosuyla tam çalışır.
 
 1. Android Studio ile `Bu Günde Doyduk` klasörünü açın (Gradle wrapper + JDK 17 / Android Studio JBR).
 2. `local.properties` dosyasının Android SDK yolunu gösterdiğinden emin olun.
@@ -96,6 +96,6 @@ Keystore imzalama, `keystore.properties` (Git'e eklenmez) ve Play Console yükle
 
 ## Telif Hakkı, Lisans ve Güvenlik
 
-- **Lisans:** `© 2026 Bugün de Doyduk (Pala Stüdyo) — Tüm Hakları Saklıdır (All Rights Reserved)`. Açık kaynak değildir; ders değerlendirmesi dışında izinsiz kopyalama, dağıtım veya AI klonlama yasaktır. Bkz. [LICENSE](LICENSE), [SECURITY.md](SECURITY.md).
-- **Güvenlik:** Keystore (`*.jks`, `keystore.properties`), gizli anahtarlar (`ai33.properties`) ve `app/google-services.json` `.gitignore` ile hariç tutulur; release derlemeleri 5-geçişli R8 + `BDDV2` AES-256-GCM/HMAC-SHA256 kasa + SPKI TLS Pinning + Play Integrity App Check + `FLAG_SECURE` korumalıdır.
+- **Lisans:** `© 2026 Eren Çakır — Bugün de Doyduk — Tüm Hakları Saklıdır (All Rights Reserved)`. Ticari ve gizli yazılımdır; izinsiz kopyalama, dağıtım, tersine mühendislik veya AI klonlama kesinlikle yasaktır. Bkz. [LICENSE](LICENSE), [SECURITY.md](SECURITY.md).
+- **Güvenlik:** Keystore (`*.jks`, `keystore.properties`), gizli anahtarlar (`ai33.properties`) ve `app/google-services.json` `.gitignore` ile hariç tutulur; release derlemeleri 5-geçişli R8 + `BDDV3` AES-256-GCM/HMAC-SHA256 kasa + V2 `AndroidKeyStore` AAD/HMAC + SPKI TLS Pinning + Play Integrity App Check + `FLAG_SECURE` korumalıdır.
 - **Gizlilik Politikası & Telif:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) • [TERMS_AND_COPYRIGHT.md](TERMS_AND_COPYRIGHT.md) • https://bugun-de-doyduk.web.app/privacy.html

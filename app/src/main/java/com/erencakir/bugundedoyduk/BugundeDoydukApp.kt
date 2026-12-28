@@ -5,6 +5,7 @@ import android.content.ComponentCallbacks2
 import androidx.work.WorkManager
 import com.erencakir.bugundedoyduk.data.price.PriceSyncWorker
 import com.erencakir.bugundedoyduk.data.remote.FirebaseBootstrap
+import com.erencakir.bugundedoyduk.data.remote.ServerCommercialGuard
 import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
 import com.erencakir.bugundedoyduk.ui.components.RecipePhotoHelper
 import com.erencakir.bugundedoyduk.ui.components.UiSoundEngine
@@ -79,9 +80,12 @@ class BugundeDoydukApp : Application() {
             container.recipeRepository.ensureSeeded()
             // Açılışta gelen fiyat güncellemelerini otomatik kontrol et (ETag destekli)
             container.recipeRepository.autoSyncMarketPricesIfStale()
-            // Firebase aktifse ve internet varsa topluluk tariflerini arka planda ön-ısıt
-            if (container.recipeRepository.isCommunityConfigured && container.connectivityObserver.isCurrentlyOnline()) {
-                container.recipeRepository.refreshCommunityRecipes()
+            // Firebase aktifse ve internet varsa donanım Keystore mühürlü sunucu oturumunu ve topluluk tariflerini arka planda ön-ısıt
+            if (container.connectivityObserver.isCurrentlyOnline()) {
+                ServerCommercialGuard.refreshHardwareSealedVaultSessionIfNeeded(this@BugundeDoydukApp)
+                if (container.recipeRepository.isCommunityConfigured) {
+                    container.recipeRepository.refreshCommunityRecipes()
+                }
             }
         }
 

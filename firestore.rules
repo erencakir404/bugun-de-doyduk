@@ -256,6 +256,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Uygulama içi güncelleme ve bildirim duyuru belgesi (herkes okuyabilir; yalnızca geliştirici admin yayınlayabilir)
+    match /app_config/release {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['latestVersionCode', 'latestVersionName', 'releaseNotes', 'mandatory', 'updatedAt'])
+        && request.resource.data.latestVersionCode is int && request.resource.data.latestVersionCode >= 1
+        && request.resource.data.latestVersionName is string && request.resource.data.latestVersionName.size() <= 24
+        && request.resource.data.releaseNotes is string && request.resource.data.releaseNotes.size() <= 280
+        && request.resource.data.mandatory is bool
+        && isValidTimestamp(request.resource.data.updatedAt);
+      allow delete: if false;
+    }
+
     // Sunucu-tarafı değiştirilemez güvenlik denetim kayıtları (yalnızca Cloud Functions Admin SDK yazar; istemci yazamaz!)
     match /security_audit_logs/{logId} {
       allow read: if isAdmin();

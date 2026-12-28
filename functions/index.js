@@ -533,3 +533,100 @@ exports.evaluateCommercialBasket = onCall(
     };
   }
 );
+
+/**
+ * 5) Ticari IP Korumalı Sunucu Taraflı Günlük Bütçe & Menü Planlayıcı (`planCommercialDailyBudget`)
+ *    - "Cebimde X ₺ Var" bütçe ve protein/maliyet yoğunluğu optimizasyonunu sunucuda yürütür.
+ *    - Yalnızca Google Play Integrity (App Check) onaylı orijinal istemcilere yanıt verir.
+ */
+exports.planCommercialDailyBudget = onCall(
+  {
+    region: "europe-west3",
+    enforceAppCheck: true,
+    maxInstances: 5,
+    timeoutSeconds: 15,
+    memory: "256MiB",
+  },
+  async (request) => {
+    assertSafePayload(request.data, 49_152);
+    const body = request.data;
+    if (!body || typeof body !== "object" || !Array.isArray(body.candidates)) {
+      throw new HttpsError("invalid-argument", "Geçersiz bütçe planlama verisi.");
+    }
+    if (body.candidates.length === 0 || body.candidates.length > 100) {
+      throw new HttpsError("invalid-argument", "Aday tarif listesi 1-100 arasında olmalıdır.");
+    }
+
+    const budgetTl = Number(body.budgetTl);
+    if (!Number.isFinite(budgetTl) || budgetTl < 10 || budgetTl > 25_000) {
+      throw new HttpsError("invalid-argument", "Geçersiz günlük bütçe tutarı.");
+    }
+    const mealSlots = Array.isArray(body.slots) && body.slots.length >= 1 && body.slots.length <= 3
+      ? body.slots.map((s) => String(s).trim().toUpperCase().slice(0, 24))
+      : ["KAHVALTI", "YEMEK"];
+
+    const fp = crypto
+      .createHash("sha256")
+      .update(`budget:${budgetTl.toFixed(0)}:${mealSlots.join(",")}:${body.candidates.length}`)
+      .digest("hex")
+      .slice(0, 16);
+    await evaluateServerBotDefense(request, fp, "planCommercialDailyBudget");
+
+    const clean = body.candidates
+      .map((c, idx) => {
+        if (!c || typeof c !== "object") return null;
+        const id = String(c.id || `r_${idx}`).slice(0, 64);
+        const category = String(c.category || "YEMEK").trim().toUpperCase().slice(0, 24);
+        const costTl = Number(c.costTl);
+        const proteinG = Math.max(0, Math.min(500, Number(c.proteinG) || 0));
+        const kcal = Math.max(0, Math.min(10000, Number(c.kcal) || 0));
+        if (!Number.isFinite(costTl) || costTl <= 0 || costTl > 25_000) return null;
+        // Ticari değer puanı: bütçe verimliliği + yüksek protein yoğunluğu
+        const valueScore = (proteinG * 2.15 + Math.min(kcal, 900) * 0.04) / Math.max(costTl, 5);
+        return { id, category, costTl, proteinG, kcal, valueScore };
+      })
+      .filter(Boolean);
+
+    if (clean.length === 0) {
+      throw new HttpsError("invalid-argument", "Geçerli maliyetli tarif bulunamadı.");
+    }
+
+    const picked = [];
+    const usedIds = new Set();
+    let remaining = budgetTl;
+
+    for (let sIdx = 0; sIdx < mealSlots.length; sIdx++) {
+      const slot = mealSlots[sIdx];
+      const slotsLeft = mealSlots.length - sIdx;
+      const slotCap = sIdx === mealSlots.length - 1 ? remaining : remaining * (0.62 / Math.max(1, slotsLeft - 0.35));
+      const pool = clean
+        .filter((c) => !usedIds.has(c.id) && (c.category === slot || slot === "ANY") && c.costTl <= remaining)
+        .sort((a, b) => {
+          const aFits = a.costTl <= slotCap ? 1 : 0;
+          const bFits = b.costTl <= slotCap ? 1 : 0;
+          if (aFits !== bFits) return bFits - aFits;
+          return b.valueScore - a.valueScore;
+        });
+
+      const fallbackPool = pool.length > 0
+        ? pool
+        : clean.filter((c) => !usedIds.has(c.id) && c.costTl <= remaining).sort((a, b) => a.costTl - b.costTl);
+
+      if (fallbackPool.length > 0) {
+        const chosen = fallbackPool[0];
+        picked.push({ slot, recipeId: chosen.id, costTl: Number(chosen.costTl.toFixed(2)) });
+        usedIds.add(chosen.id);
+        remaining = Math.max(0, remaining - chosen.costTl);
+      }
+    }
+
+    const totalCost = Number((budgetTl - remaining).toFixed(2));
+    return {
+      ok: true,
+      serverComputed: true,
+      selectedMeals: picked,
+      totalCostTl: totalCost,
+      remainingTl: Number(remaining.toFixed(2)),
+    };
+  }
+);

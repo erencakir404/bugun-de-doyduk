@@ -41,8 +41,8 @@ android {
         applicationId = "com.erencakir.bugundedoyduk"
         minSdk = 26
         targetSdk = 37
-        versionCode = 30
-        versionName = "0.18.8"
+        versionCode = 31
+        versionName = "0.19.0"
 
         buildConfigField("String", "DEFAULT_AI33_BASE_URL", escapeBuildConfig("https://api.ai33.pro"))
         buildConfigField("String", "DEFAULT_AI33_KEY_VAULT", escapeBuildConfig(""))
@@ -146,6 +146,7 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation("com.google.firebase:firebase-appcheck-playintegrity")
     implementation("com.google.firebase:firebase-functions")
+    implementation("com.google.android.play:app-update:2.1.0")
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)

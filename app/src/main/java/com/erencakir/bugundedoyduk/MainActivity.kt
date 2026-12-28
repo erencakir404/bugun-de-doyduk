@@ -14,6 +14,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.work.WorkManager
+import com.google.android.play.core.appupdate.AppUpdateManager
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.appupdate.AppUpdateOptions
+import com.google.android.play.core.install.InstallStateUpdatedListener
+import com.google.android.play.core.install.model.AppUpdateType
+import com.google.android.play.core.install.model.InstallStatus
+import com.google.android.play.core.install.model.UpdateAvailability
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GppBad
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -35,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -51,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.erencakir.bugundedoyduk.data.remote.AppUpdateNotifier
+import com.erencakir.bugundedoyduk.data.remote.RemoteReleaseNotice
 import com.erencakir.bugundedoyduk.data.security.AppIntegrityGuard
 import com.erencakir.bugundedoyduk.domain.IntegrityReport
 import com.erencakir.bugundedoyduk.domain.ModerationPolicy
@@ -66,7 +77,17 @@ import kotlin.system.exitProcess
 
 class MainActivity : ComponentActivity() {
     private var integrityReport by mutableStateOf<IntegrityReport?>(null)
+    private var pendingReleaseNotice by mutableStateOf<RemoteReleaseNotice?>(null)
+    private var flexibleUpdateReadyToInstall by mutableStateOf(false)
+    private var dismissedNoticeVersionCode: Int = 0
     private var lastResumeDeepCheckMs: Long = 0L
+    private var appUpdateManager: AppUpdateManager? = null
+    private val installStateListener = InstallStateUpdatedListener { state ->
+        if (state.installStatus() == InstallStatus.DOWNLOADED) {
+            flexibleUpdateReadyToInstall = true
+            AppUpdateNotifier.notifyUpdateDownloadedReady(applicationContext)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -118,6 +139,19 @@ class MainActivity : ComponentActivity() {
         }
 
         val appContainer = app.container
+
+        // Google Play otomatik uygulama içi güncelleme + bildirim denetimi (ilk kareden 1.8 sn sonra, 0 ms açılış etkisi)
+        lifecycleScope.launch(Dispatchers.IO) {
+            delay(1_800L)
+            AppUpdateNotifier.ensureChannel(applicationContext)
+            checkGooglePlayInAppUpdate(isResumeCheck = false)
+            val remoteNotice = AppUpdateNotifier.checkRemoteReleaseAndNotify(applicationContext)
+            if (remoteNotice != null && remoteNotice.versionCode > dismissedNoticeVersionCode) {
+                withContext(Dispatchers.Main) {
+                    pendingReleaseNotice = remoteNotice
+                }
+            }
+        }
 
         // Güvenli fail-closed başlangıç: İlk kare çizilmeden önce Room/Firebase başlatmadan
         // FLAG_SECURE anında kilitlenir; yönetici/küresel izin akışı setContent içinde 0 ms gecikmeyle güncellenir.
@@ -206,6 +240,78 @@ class MainActivity : ComponentActivity() {
                         )
                     } else {
                         BugundeDoydukRoot(container = appContainer)
+                        if (flexibleUpdateReadyToInstall) {
+                            AlertDialog(
+                                onDismissRequest = { flexibleUpdateReadyToInstall = false },
+                                title = {
+                                    Text("Güncelleme Hazır ✅", fontWeight = FontWeight.Bold)
+                                },
+                                text = {
+                                    Text("Yeni Bugün de Doyduk sürümü indirildi. Yenilikleri etkinleştirmek için uygulamayı şimdi yeniden başlatın.")
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            flexibleUpdateReadyToInstall = false
+                                            runCatching { appUpdateManager?.completeUpdate() }
+                                        }
+                                    ) {
+                                        Text("Yeniden Başlat")
+                                    }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { flexibleUpdateReadyToInstall = false }) {
+                                        Text("Sonra")
+                                    }
+                                }
+                            )
+                        } else {
+                            val notice = pendingReleaseNotice
+                            if (notice != null && notice.versionCode > dismissedNoticeVersionCode) {
+                                AlertDialog(
+                                    onDismissRequest = {
+                                        if (!notice.mandatory) {
+                                            dismissedNoticeVersionCode = notice.versionCode
+                                            pendingReleaseNotice = null
+                                        }
+                                    },
+                                    title = {
+                                        Text(
+                                            "Yeni Güncelleme Yayında 🚀 (${notice.versionName})",
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    text = {
+                                        Text(notice.releaseNotes)
+                                    },
+                                    confirmButton = {
+                                        Button(
+                                            onClick = {
+                                                dismissedNoticeVersionCode = notice.versionCode
+                                                pendingReleaseNotice = null
+                                                runCatching {
+                                                    startActivity(AppUpdateNotifier.buildPlayStoreIntent(this@MainActivity))
+                                                }
+                                            }
+                                        ) {
+                                            Text("Google Play'den Güncelle")
+                                        }
+                                    },
+                                    dismissButton = if (!notice.mandatory) {
+                                        {
+                                            TextButton(
+                                                onClick = {
+                                                    dismissedNoticeVersionCode = notice.versionCode
+                                                    pendingReleaseNotice = null
+                                                }
+                                            ) {
+                                                Text("Daha Sonra")
+                                            }
+                                        }
+                                    } else null
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -231,6 +337,19 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         val app = application as BugundeDoydukApp
         val appContainer = app.container
+
+        // Google Play otomatik uygulama içi güncelleme + bildirim denetimi (ilk kareden 1.8 sn sonra, 0 ms açılış etkisi)
+        lifecycleScope.launch(Dispatchers.IO) {
+            delay(1_800L)
+            AppUpdateNotifier.ensureChannel(applicationContext)
+            checkGooglePlayInAppUpdate(isResumeCheck = false)
+            val remoteNotice = AppUpdateNotifier.checkRemoteReleaseAndNotify(applicationContext)
+            if (remoteNotice != null && remoteNotice.versionCode > dismissedNoticeVersionCode) {
+                withContext(Dispatchers.Main) {
+                    pendingReleaseNotice = remoteNotice
+                }
+            }
+        }
         // Uygulamaya geri dönüldüğünde ambiyans müziği kullanıcıda açıksa devam etsin
         appContainer.ambientMusicEngine.resumeFromBackground()
 
@@ -250,11 +369,58 @@ class MainActivity : ComponentActivity() {
                     withContext(Dispatchers.IO) {
                         if (appContainer.connectivityObserver.isCurrentlyOnline()) {
                             appContainer.recipeRepository.autoSyncMarketPricesIfStale()
+                            checkGooglePlayInAppUpdate(isResumeCheck = true)
                         }
                     }
                 }
             }
         }
+    }
+
+    private fun checkGooglePlayInAppUpdate(isResumeCheck: Boolean) {
+        if (BuildConfig.DEBUG) return
+        runCatching {
+            val manager = appUpdateManager ?: AppUpdateManagerFactory.create(applicationContext).also {
+                appUpdateManager = it
+                runCatching { it.registerListener(installStateListener) }
+            }
+            manager.appUpdateInfo.addOnSuccessListener { info ->
+                runCatching {
+                    if (info.installStatus() == InstallStatus.DOWNLOADED) {
+                        flexibleUpdateReadyToInstall = true
+                        return@addOnSuccessListener
+                    }
+                    val updateReady = info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE ||
+                        info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
+                    if (!updateReady) return@addOnSuccessListener
+
+                    val preferredType = when {
+                        info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE) &&
+                            (isResumeCheck && info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) ->
+                            AppUpdateType.IMMEDIATE
+                        info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) && !isResumeCheck ->
+                            AppUpdateType.FLEXIBLE
+                        info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE) && !isResumeCheck ->
+                            AppUpdateType.IMMEDIATE
+                        else -> null
+                    }
+                    if (preferredType != null && !isFinishing && !isDestroyed) {
+                        @Suppress("DEPRECATION")
+                        manager.startUpdateFlowForResult(
+                            info,
+                            this@MainActivity,
+                            AppUpdateOptions.newBuilder(preferredType).build(),
+                            1901
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        runCatching { appUpdateManager?.unregisterListener(installStateListener) }
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
