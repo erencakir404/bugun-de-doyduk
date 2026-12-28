@@ -14,6 +14,7 @@ enum class BudgetTier(
     UP_TO_100(100.0, "≤ 100 ₺", "100 ₺ ve altı", "Bol proteinli öğünler ve 2 kişilik tatlılar"),
     UP_TO_300(300.0, "≤ 300 ₺", "300 ₺ ve altı", "Oda arkadaşlarıyla paylaşımlık kek, pasta ve tabaklar"),
     UP_TO_500(500.0, "≤ 500 ₺", "500 ₺ ve altı", "Doğum günü pastası ve kalabalık oda ikramları"),
+    UP_TO_750(750.0, "≤ 750 ₺", "750 ₺ ve altı", "Kalabalık aile/ev sofraları ve çok porsiyonlu zengin menüler"),
     UP_TO_1000(1000.0, "≤ 1.000 ₺", "1.000 ₺ ve altı", "Kat buluşması ve geniş ziyafet sofraları")
 }
 

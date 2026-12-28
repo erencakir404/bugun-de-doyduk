@@ -72,7 +72,7 @@ import kotlin.math.ceil
  * Bütçe Alt Sayfası:
  * 1) "Cebimde X TL Var" — gerçek 20 market fiyatlarına göre 1–4 öğünlük günlük menü planlar,
  *    yetersiz bütçede sahte rakam üretmez, ulaşılabilir gerçek minimum tutarı dürüstçe gösterir.
- * 2) "Tek Tarif Bütçesi" — mevcut kasa bütçe filtresi (50/100/300/500/1000 ₺).
+ * 2) "Tek Tarif Bütçesi" — mevcut kasa bütçe filtresi (50/100/300/500/750/1000 ₺).
  */
 @Composable
 fun BudgetAndMenuPlannerSheetContent(
@@ -203,10 +203,10 @@ fun BudgetAndMenuPlannerSheetContent(
         }
 
         if (activeTab == 0) {
-            // 1. Bütçe Girişi + Hızlı Tutar Hapları
+            // 1. Bütçe Girişi + Hızlı Tutar Hapları (500 / 750 / 1000 ₺ dahil)
             val quickAmounts = when (usageMode) {
-                UserUsageMode.AILE -> listOf(200, 300, 400, 550, 750)
-                else -> listOf(75, 100, 150, 200, 300)
+                UserUsageMode.AILE -> listOf(200, 300, 400, 500, 750, 1000)
+                else -> listOf(75, 100, 150, 200, 300, 500, 750, 1000)
             }
             OutlinedTextField(
                 value = budgetText,

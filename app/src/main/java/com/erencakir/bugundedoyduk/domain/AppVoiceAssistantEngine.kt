@@ -928,15 +928,24 @@ object AppVoiceAssistantEngine {
     }
 
     private fun extractBudgetLimitTl(folded: String): Double? {
-        Regex("""(\d{2,4})\s*(tl|lira)""").find(folded)?.let { m ->
+        val normalizedNumberText = folded
+            .replace(Regex("""\b(\d{1,2})\s+(\d{3})\b"""), "$1$2")
+            .replace(Regex("""(\d)\.(\d{3})"""), "$1$2")
+        Regex("""(\d{2,5})\s*(tl|lira)""").find(normalizedNumberText)?.let { m ->
             return m.groupValues[1].toDoubleOrNull()
         }
         return when {
-            containsAny(folded, "elli lira", "elli tl") -> 50.0
-            containsAny(folded, "yuz lira", "yuz tl") -> 100.0
-            containsAny(folded, "iki yuz lira", "iki yuz tl") -> 200.0
+            containsAny(folded, "yedi yuz elli lira", "yedi yuz elli tl", "yediyuzelli lira", "yediyuzelli tl") -> 750.0
+            containsAny(folded, "bin lira", "bin tl") -> 1000.0
+            containsAny(folded, "yedi yuz lira", "yedi yuz tl") -> 700.0
+            containsAny(folded, "bes yuz lira", "bes yuz tl", "besyuz lira", "besyuz tl") -> 500.0
+            containsAny(folded, "dort yuz lira", "dort yuz tl") -> 400.0
             containsAny(folded, "uc yuz lira", "uc yuz tl") -> 300.0
-            containsAny(folded, "bes yuz lira", "bes yuz tl") -> 500.0
+            containsAny(folded, "iki yuz lira", "iki yuz tl") -> 200.0
+            containsAny(folded, "yuz elli lira", "yuz elli tl") -> 150.0
+            containsAny(folded, "yuz lira", "yuz tl") -> 100.0
+            containsAny(folded, "yetmis bes lira", "yetmis bes tl") -> 75.0
+            containsAny(folded, "elli lira", "elli tl") -> 50.0
             else -> null
         }
     }

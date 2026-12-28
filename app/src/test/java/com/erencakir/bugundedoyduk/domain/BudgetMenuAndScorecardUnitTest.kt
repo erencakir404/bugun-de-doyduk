@@ -153,6 +153,58 @@ class BudgetMenuAndScorecardUnitTest {
         assertTrue(report.contains("A101"))
     }
 
+    @Test
+    fun highBudgetTiers500_750_1000IntegrateAcrossPlannerFilterAndVoiceAssistant() {
+        // BudgetTier 500, 750, 1000 tam entegrasyonu
+        val tierValues = BudgetTier.entries.map { it.maxTotalTl }
+        assertTrue(500.0 in tierValues)
+        assertTrue(750.0 in tierValues)
+        assertTrue(1000.0 in tierValues)
+
+        // 12+ tarifli havuzda yüksek bütçeli (500 / 750 / 1000 TL) menü planlayıcının en ucuz 10 tarife sıkışmadığını doğrula
+        val cheapBreakfasts = (1..11).map { idx ->
+            makeRecipe("cb_$idx", "Ekonomik Kahvaltı $idx", RecipeCategory.KAHVALTI, EquipmentType.OCAK_TAVA, 1, 25.0 + idx, 10)
+        }
+        val cheapDinners = (1..11).map { idx ->
+            makeRecipe("cd_$idx", "Ekonomik Yemek $idx", RecipeCategory.YEMEK, EquipmentType.OCAK_TAVA, 1, 30.0 + idx, 12)
+        }
+        val premiumBreakfast = makeRecipe("pb_1", "Zengin Serpme Sporcu Kahvaltı", RecipeCategory.KAHVALTI, EquipmentType.OCAK_TAVA, 1, 220.0, 38)
+        val premiumDinner500 = makeRecipe("pd_500", "Izgara Somon & Kinoa Bowl", RecipeCategory.YEMEK, EquipmentType.OCAK_TAVA, 1, 255.0, 44)
+        val premiumDinner750 = makeRecipe("pd_750", "Antrikot & Fırın Sebze", RecipeCategory.YEMEK, EquipmentType.OCAK_TAVA, 1, 460.0, 56)
+        val pool = cheapBreakfasts + cheapDinners + listOf(premiumBreakfast, premiumDinner500, premiumDinner750)
+
+        for (targetBudget in listOf(500.0, 750.0, 1000.0)) {
+            val res = DailyBudgetMenuPlanner.plan(
+                allRecipes = pool,
+                budgetTl = targetBudget,
+                scope = MealPlanScope.TWO_MEALS,
+                mode = UserUsageMode.OGRENCI_EVI,
+                portions = 1
+            )
+            assertTrue("$targetBudget TL planı başarılı olmalı", res is BudgetMenuResult.Success)
+            val s = res as BudgetMenuResult.Success
+            assertTrue("$targetBudget TL aşılmamalı", s.totalCostTl <= targetBudget + 0.01)
+            assertTrue(
+                "$targetBudget TL bütçede zengin yüksek proteinli tarifler seçilebilmeli (gerçekleşen=${s.totalCostTl})",
+                s.totalCostTl >= 200.0
+            )
+        }
+
+        // Sesli asistan Türkçe sözlü ve rakamlı 500 / 750 / 1.000 TL bütçe komutlarını doğru anlamalı
+        val ctx = VoiceAssistantContext(recipes = pool, prices = emptyList())
+        val r500 = AppVoiceAssistantEngine.resolveSingle("beş yüz lira altı tarif öner", ctx)
+        assertTrue("500 TL sesli yanıt dönmeli: $r500", r500 != null && r500.spokenReply.contains("500"))
+
+        val r750 = AppVoiceAssistantEngine.resolveSingle("yedi yüz elli lira altı tarif bul", ctx)
+        assertTrue("750 TL sesli yanıt dönmeli: $r750", r750 != null && r750.spokenReply.contains("750"))
+
+        val r1000 = AppVoiceAssistantEngine.resolveSingle("bin lira altı tarif öner", ctx)
+        assertTrue("1000 TL sesli yanıt dönmeli: $r1000", r1000 != null && r1000.spokenReply.contains("1000"))
+
+        val r1000Formatted = AppVoiceAssistantEngine.resolveSingle("1.000 TL altı yemek öner", ctx)
+        assertTrue("1.000 TL sesli yanıt dönmeli: $r1000Formatted", r1000Formatted != null && r1000Formatted.spokenReply.contains("1000"))
+    }
+
     private fun makeRecipe(
         id: String,
         title: String,

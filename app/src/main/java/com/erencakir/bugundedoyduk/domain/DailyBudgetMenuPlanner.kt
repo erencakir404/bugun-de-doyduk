@@ -104,18 +104,18 @@ object DailyBudgetMenuPlanner {
             )
         }
 
-        val candidatesBySlot = scope.slots.map { slot ->
-            slot to candidatesForSlot(eligiblePool, slot, safePortions)
+        val cheapestCandidatesBySlot = scope.slots.map { slot ->
+            slot to candidatesForSlot(eligiblePool, slot, safePortions, targetSlotBudgetTl = null)
         }
 
-        if (candidatesBySlot.any { it.second.isEmpty() }) {
+        if (cheapestCandidatesBySlot.any { it.second.isEmpty() }) {
             return BudgetMenuResult.NoEligibleRecipes(
                 explanation = "Bu öğün planı için uygun kategoride yeterli tarif bulunamadı."
             )
         }
 
         // 1. Önce her öğün için benzersiz en ucuz gerçek kombinasyonu hesapla (minimum gerçek sınır)
-        val cheapestCombo = findCheapestDistinctCombination(candidatesBySlot)
+        val cheapestCombo = findCheapestDistinctCombination(cheapestCandidatesBySlot)
             ?: return BudgetMenuResult.NoEligibleRecipes(
                 explanation = "Bu öğün planı için birbirinden farklı yeterli tarif bulunamadı."
             )
@@ -131,9 +131,13 @@ object DailyBudgetMenuPlanner {
             )
         }
 
-        // 2. Bütçe içindeki en dengeli, lezzetli ve çeşitli benzersiz kombinasyonları bul
+        // 2. Bütçe içindeki (500 / 750 / 1000 ₺ yüksek bütçeler dahil) en dengeli, doyurucu ve çeşitli kombinasyonları bul
+        val slotTarget = safeBudget / scope.slots.size.coerceAtLeast(1)
+        val smartCandidatesBySlot = scope.slots.map { slot ->
+            slot to candidatesForSlot(eligiblePool, slot, safePortions, targetSlotBudgetTl = slotTarget)
+        }
         val validCombos = collectValidDistinctCombinations(
-            candidatesBySlot = candidatesBySlot,
+            candidatesBySlot = smartCandidatesBySlot,
             budgetTl = safeBudget,
             maxResults = 24
         )
@@ -177,7 +181,8 @@ object DailyBudgetMenuPlanner {
     private fun candidatesForSlot(
         pool: List<RecipeWithCost>,
         slot: MealSlot,
-        portions: Int
+        portions: Int,
+        targetSlotBudgetTl: Double?
     ): List<PlannedMeal> {
         val preferredCategories = when (slot) {
             MealSlot.BREAKFAST -> setOf(RecipeCategory.KAHVALTI)
@@ -188,10 +193,21 @@ object DailyBudgetMenuPlanner {
         }
         val matched = pool.filter { it.recipe.category in preferredCategories }
             .ifEmpty { pool }
-        return matched
-            .map { toPlannedMeal(slot, it, portions) }
+        val allScaled = matched.map { toPlannedMeal(slot, it, portions) }
+        if (targetSlotBudgetTl == null || targetSlotBudgetTl <= 0.0) {
+            return allScaled.sortedBy { it.scaledCostTl }.take(10)
+        }
+        // Hem ekonomik tabanı koru hem de 500 / 750 / 1000 ₺ gibi yüksek bütçelerde zengin & yüksek proteinli öğünleri öncelikli tut
+        val targetFit = allScaled
+            .sortedWith(
+                compareBy<PlannedMeal> { kotlin.math.abs(it.scaledCostTl - targetSlotBudgetTl * 0.88) }
+                    .thenByDescending { it.scaledProteinGrams }
+            )
+            .take(5)
+        val cheapestBase = allScaled.sortedBy { it.scaledCostTl }.take(3)
+        return (targetFit + cheapestBase)
+            .distinctBy { it.item.recipe.id }
             .sortedBy { it.scaledCostTl }
-            .take(10)
     }
 
     private fun toPlannedMeal(
@@ -246,10 +262,11 @@ object DailyBudgetMenuPlanner {
         maxResults: Int
     ): List<List<PlannedMeal>> {
         val results = mutableListOf<List<PlannedMeal>>()
-        val trimmed = candidatesBySlot.map { (slot, list) -> slot to list.take(7) }
+        val perSlotLimit = if (candidatesBySlot.size >= 4) 6 else 8
+        val trimmed = candidatesBySlot.map { (slot, list) -> slot to list.take(perSlotLimit) }
 
         fun dfs(idx: Int, usedIds: MutableSet<String>, acc: MutableList<PlannedMeal>, sum: Double) {
-            if (results.size >= maxResults * 6) return
+            if (results.size >= 1_600) return
             if (sum > budgetTl + 0.01) return
             if (idx == trimmed.size) {
                 results.add(acc.toList())
