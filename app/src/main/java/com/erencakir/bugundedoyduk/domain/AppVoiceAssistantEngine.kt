@@ -136,11 +136,12 @@ object AppVoiceAssistantEngine {
             return AppVoiceAction.GoBack("Önceki ekrana dönüldü.")
         }
 
-        // 2b. Şehir / Bölge değiştirme ("Bursa'da yaşıyorum", "Şehrimi Ankara yap")
+        // 2b. Şehir / Bölge değiştirme ("Bursa'da yaşıyorum", "Şehrimi Ankara yap", "İstanbul'a geç")
         val spokenCity = CityMarketCatalog.detectCityInSpeech(folded)
         val isCitySetOnly = spokenCity != null && containsAny(
             folded,
-            "sehrimi", "sehri", "ilimi", "bolgem", "konumumu", "yasiyorum", "yasamaktayim", "dayim", "deyim"
+            "sehrimi", "sehri", "ilimi", "bolgem", "konumumu", "yasiyorum", "yasamaktayim",
+            "dayim", "deyim", "gec", "sec", "degistir", "yap"
         )
         val mentionedProductsEarly = findAllMentionedProducts(folded, tokens, ctx.prices)
         if (isCitySetOnly && mentionedProductsEarly.isEmpty() && !containsAny(folded, "fiyat", "ucuz", "almak", "alacagim", "tarif")) {
@@ -349,7 +350,10 @@ object AppVoiceAssistantEngine {
         }
 
         // 9. Kalori / Protein / Makro / Süre / Ekipman sorusu
-        if (containsAny(folded, "kac kalori", "kalorisi", "kalori", "protein", "kac dakika", "hazirlama suresi", "ekipman", "makro") &&
+        val isExplicitOpenCommand = tokens.any { it in setOf("ac", "goster", "baslat", "pisir", "hazirla") } &&
+            !containsAny(folded, "kac kalori", "kalorisi", "kac gram", "proteini", "kac dakika", "hazirlama suresi", "makro")
+        if (!isExplicitOpenCommand &&
+            containsAny(folded, "kac kalori", "kalorisi", "kalori", "protein", "kac dakika", "hazirlama suresi", "ekipman", "makro") &&
             !containsAny(folded, "sporcu tarif", "yuksek proteinli tarif", "proteinli tarif", "proteinli ne var", "oner")
         ) {
             val target = focusRecipe
@@ -432,7 +436,12 @@ object AppVoiceAssistantEngine {
             containsAny(folded, "turk mutfagi", "turkiye mutfagi") -> RecipeCuisine.TURKIYE
             else -> null
         }
-        if (requestedCuisine != null && containsAny(folded, "tarif", "oner", "ne var", "yemek", "mutfak", "mutfag", "tatli", "kahvalti", "atistirmalik", "ac", "goster")) {
+        val hasExactRecipeTitleOpen = tokens.any { it in setOf("ac", "goster") } &&
+            ctx.recipes.any { entry ->
+                val tf = foldClean(entry.recipe.title)
+                tf.isNotEmpty() && folded.contains(tf)
+            }
+        if (!hasExactRecipeTitleOpen && requestedCuisine != null && containsAny(folded, "tarif", "oner", "ne var", "yemek", "mutfak", "mutfag", "tatli", "kahvalti", "atistirmalik", "ac", "goster")) {
             val catFilter = when {
                 containsAny(folded, "tatli", "kek", "pasta") -> RecipeCategory.KEK_TATLI
                 containsAny(folded, "kahvalti") -> RecipeCategory.KAHVALTI
@@ -877,8 +886,9 @@ object AppVoiceAssistantEngine {
             val titleFolded = foldClean(entry.recipe.title)
             val titleTokens = titleFolded.split(" ").filter { it.length >= 3 && it !in STOP_WORDS }
             var score = 0
-            if (folded.contains(titleFolded)) {
-                score += 150
+            if (titleFolded.isNotEmpty() && folded.contains(titleFolded)) {
+                // Birebir başlık eşleşmesi daima kısmi kelime eşleşmelerinin üstünde tutulur
+                score += 10_000 + titleFolded.length * 10
             } else {
                 var titleHits = 0
                 for (tt in titleTokens) {
@@ -890,7 +900,8 @@ object AppVoiceAssistantEngine {
                     }
                 }
                 if (titleHits > 0) {
-                    score += titleHits * 42
+                    val coverageBonus = if (titleTokens.isNotEmpty()) (titleHits * 100) / titleTokens.size else 0
+                    score += titleHits * 42 + coverageBonus
                     if (titleHits >= 2) score += 25
                 }
             }
