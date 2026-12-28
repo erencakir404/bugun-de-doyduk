@@ -94,6 +94,14 @@ class SeedDataIntegrityTest {
                 p.bimPriceTl,
                 0.001
             )
+            // 20 süpermarket arası fiyat sapması makul sınırda olmalı (hatalı sıfır/onluk yazım hatası yok)
+            val allMarketPkgPrices = MarketOption.CHAINS.map { p.packagePriceFor(it) }
+            val minPkg = allMarketPkgPrices.min()
+            val maxPkg = allMarketPkgPrices.max()
+            assertTrue(
+                "${p.name} 20 market fiyat makası aşırı geniş ($minPkg ₺ - $maxPkg ₺)",
+                maxPkg <= minPkg * 2.3
+            )
         }
 
         // Ayran markaları doğrulaması (ör. BİM -> Dost, ŞOK -> Mis, A101 -> Birşah)
@@ -144,6 +152,16 @@ class SeedDataIntegrityTest {
             assertEquals("${recipe.title} JSON kcal değeri dinamik hesapla birebir örtüşmeli", dto.kcal, breakdown.perPortionKcal)
             val exactMacros = NutritionCatalog.calculateRecipeMacros(recipe, breakdown.perPortionKcal)
             assertEquals("${recipe.title} JSON proteinGrams değeri USDA/TürKomp gramaj hesabıyla birebir örtüşmeli", dto.proteinGrams, exactMacros.proteinGrams)
+            // Sıkı Atwater enerji korunumu denetimi (4P + 4C + 9F ≈ kcal)
+            val atwaterKcal = (exactMacros.proteinGrams * 4) + (exactMacros.carbGrams * 4) + (exactMacros.fatGrams * 9)
+            val diffRatio = kotlin.math.abs(atwaterKcal - breakdown.perPortionKcal).toDouble() / breakdown.perPortionKcal.coerceAtLeast(1)
+            assertTrue(
+                "${recipe.title} Atwater makro dengesi bozuk (Atwater=$atwaterKcal, kcal=${breakdown.perPortionKcal}, P=${exactMacros.proteinGrams}, C=${exactMacros.carbGrams}, F=${exactMacros.fatGrams})",
+                diffRatio <= 0.16
+            )
+            if (dto.isSporcu) {
+                assertTrue("${recipe.title} sporcu tarifi en az 20g protein içermeli (${dto.proteinGrams}g)", dto.proteinGrams >= 20)
+            }
 
             val minSingleMarket = MarketOption.CHAINS.minOf { breakdown.marketTotals.totalFor(it) }
             assertTrue(

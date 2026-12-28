@@ -15,16 +15,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
-import kotlin.math.tanh
 
 /**
- * Uygulama içi güçlü, sıcak ve tok dokunma sesi motoru — Yerel C++ `SoundPool`.
- *
- * Akustik iyileştirme (v6 — Orijinal Tok Karakter × 3× Hoparlör Duyulabilirliği):
- * - Orijinal tok derin tınıyı (`245 Hz` taban) korurken telefon mikro-hoparlörlerinin güçlü
- *   ürettiği 2. ve 3. sıcak harmonikleri (`490 Hz` + `735 Hz`) dengeli katmanlayarak
- *   ("missing-fundamental" psikoakustiği) kulakta hâlâ derin ve tok duyulmasını, hoparlörde ise
- *   orta medya sesinde bile net ve dolgun çıkmasını sağlar.
+ * Uygulama içi orijinal kalın ve tok dokunma sesi motoru (`190 Hz / 380 Hz`) — Yerel C++ `SoundPool`.
  */
 object UiSoundEngine {
     private const val SAMPLE_RATE = 22_050
@@ -56,18 +49,18 @@ object UiSoundEngine {
         initExecutor.execute {
             runCatching {
                 val dir = File(appCtx.cacheDir, "ui_sfx").apply { mkdirs() }
-                val btnFile = File(dir, "btn_thock_loud_v6.wav")
-                val keyFile = File(dir, "key_thock_loud_v6.wav")
+                val btnFile = File(dir, "btn_thock_deep_v7.wav")
+                val keyFile = File(dir, "key_thock_deep_v7.wav")
                 if (!btnFile.exists() || btnFile.length() < 300L) {
                     writeMonoWav(
                         btnFile,
-                        synthesizeAudibleWarmThock(durationMs = 60, baseHz = 245.0, drive = 1.65, gain = 0.98)
+                        synthesizeDeepWarmThock(durationMs = 54, baseHz = 190.0, harmonicHz = 380.0, decayRate = 4.3, gain = 1.0)
                     )
                 }
                 if (!keyFile.exists() || keyFile.length() < 200L) {
                     writeMonoWav(
                         keyFile,
-                        synthesizeAudibleWarmThock(durationMs = 34, baseHz = 310.0, drive = 1.35, gain = 0.68)
+                        synthesizeDeepWarmThock(durationMs = 30, baseHz = 240.0, harmonicHz = 480.0, decayRate = 5.0, gain = 0.65)
                     )
                 }
 
@@ -147,29 +140,27 @@ object UiSoundEngine {
         }
     }
 
-    private fun synthesizeAudibleWarmThock(
+    /**
+     * Orijinal kalın & tok dokunma sesi formülü (`190 Hz → 83 Hz` perde düşüşü + `380 Hz` sıcak harmonik).
+     */
+    private fun synthesizeDeepWarmThock(
         durationMs: Int,
         baseHz: Double,
-        drive: Double,
+        harmonicHz: Double,
+        decayRate: Double,
         gain: Double
     ): ShortArray {
         val count = (SAMPLE_RATE * durationMs) / 1000
         val samples = ShortArray(count)
-        var phase = 0.0
-        val dt = 1.0 / SAMPLE_RATE
         for (i in 0 until count) {
+            val t = i.toDouble() / SAMPLE_RATE
             val progress = i.toDouble() / count
-            val freq = baseHz * (1.0 - 0.30 * progress)
-            phase += 2.0 * PI * freq * dt
-
-            val attack = (progress / 0.05).coerceIn(0.0, 1.0)
-            val decay = exp(-progress * 4.1)
-            val raw = 0.50 * sin(phase) +
-                0.35 * sin(phase * 2.0) +
-                0.15 * sin(phase * 3.0)
-            // Sıcak analog yumuşak doygunluk (soft-clip) ile telefon hoparlöründe güçlü tok tını
-            val saturated = tanh(raw * drive)
-            val v = (saturated * attack * decay * gain * Short.MAX_VALUE).toInt()
+            val attack = (progress / 0.06).coerceIn(0.0, 1.0)
+            val decay = exp(-progress * decayRate)
+            val freqShift = 1.0 - (0.28 * progress)
+            val wave = 0.72 * sin(2.0 * PI * (baseHz * freqShift) * t) +
+                0.28 * sin(2.0 * PI * (harmonicHz * freqShift) * t)
+            val v = (wave * attack * decay * gain * Short.MAX_VALUE).toInt()
                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             samples[i] = v.toShort()
         }
