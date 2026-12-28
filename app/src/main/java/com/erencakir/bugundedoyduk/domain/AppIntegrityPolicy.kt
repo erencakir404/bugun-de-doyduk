@@ -43,6 +43,7 @@ data class IntegrityReport(
 object AppIntegrityPolicy {
     const val EXPECTED_PACKAGE_NAME = "com.erencakir.bugundedoyduk"
     const val EXPECTED_APP_NAME_SHA256 = "8f7f2aa3b0da78a627b6766fb3be733fc0cb98e14c200ee64d81d4622d5fd1ac"
+    const val EXPECTED_PROVENANCE_PREFIX = "FSEK-5846:com.erencakir.bugundedoyduk:"
     const val RELEASE_CERT_SHA256 = "8af246ee57a8da8061cf1bdefccc380704e5beb1a394b67a14c44c2e72a49b87"
     const val PLAY_SIGNING_CERT_SHA256 = "5b01217e8cf0bde6c6fec5be01b9c353dce60ca1cfb3b7b435a93200ce95121d"
     const val PLAY_SIGNING_CERT_LEGACY_SHA256 = "2f3c9bce9f9aea89c532212e2c6c2f8535ab660b33e37f2e8044c28e81e24d6a"
@@ -115,9 +116,38 @@ object AppIntegrityPolicy {
         "lsposed",
         "magisk",
         "zygisk",
+        "kernelsu",
+        "apatch",
+        "riru",
+        "objection",
+        "drozer",
         "libgadget",
-        "libsubstrate"
+        "libsubstrate",
+        "memfd:frida"
     )
+
+    private val APK_SIG_BLOCK_MAGIC = "APK Sig Block 42".toByteArray(StandardCharsets.US_ASCII)
+
+    fun isValidCopyrightProvenance(provenanceValue: String?): Boolean {
+        val raw = provenanceValue?.trim().orEmpty()
+        return raw.startsWith(EXPECTED_PROVENANCE_PREFIX) && raw.length >= EXPECTED_PROVENANCE_PREFIX.length + 16
+    }
+
+    /**
+     * Ham APK bayt dilimi içinde Android APK İmza Şeması v2/v3 sihirli başlığını (`APK Sig Block 42`)
+     * PackageManager'dan bağımsız olarak doğrular.
+     */
+    fun hasApkSigBlockMagic(bytes: ByteArray): Boolean {
+        if (bytes.size < APK_SIG_BLOCK_MAGIC.size) return false
+        val limit = bytes.size - APK_SIG_BLOCK_MAGIC.size
+        outer@ for (i in 0..limit) {
+            for (j in APK_SIG_BLOCK_MAGIC.indices) {
+                if (bytes[i + j] != APK_SIG_BLOCK_MAGIC[j]) continue@outer
+            }
+            return true
+        }
+        return false
+    }
 
     // Frida varsayılan sunucu portları: 27042 (0x69A2) ve 27043 (0x69A3)
     private val FRIDA_HEX_PORTS = setOf("69A2", "69A3")

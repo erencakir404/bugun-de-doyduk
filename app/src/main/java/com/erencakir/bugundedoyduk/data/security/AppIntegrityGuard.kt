@@ -32,7 +32,9 @@ object AppIntegrityGuard {
     private const val ALERT_COOLDOWN_MS = 10L * 60L * 1000L // 10 dk
 
     @Volatile
-    private var cachedReport: IntegrityReport? = null
+    private var cachedFastBootReport: IntegrityReport? = null
+    @Volatile
+    private var cachedDeepReport: IntegrityReport? = null
     @Volatile
     private var cachedSigningCerts: List<String>? = null
     @Volatile
@@ -57,7 +59,8 @@ object AppIntegrityGuard {
      * arka planda (`evaluateInstall`) 0 ms UI gecikmesiyle hemen arkasından çalışır.
      */
     fun evaluateFastBoot(context: Context): IntegrityReport {
-        cachedReport?.let { return it }
+        cachedDeepReport?.let { return it }
+        cachedFastBootReport?.let { return it }
         val appContext = context.applicationContext
         val report = runCatching {
             val certs = readSigningSha256(appContext)
@@ -96,13 +99,13 @@ object AppIntegrityGuard {
             purgeSensitiveCaches(appContext)
             dispatchTamperCanaryOnce(appContext, report)
         }
-        cachedReport = report
+        cachedFastBootReport = report
         return report
     }
 
     fun evaluateInstall(context: Context, forceRecheck: Boolean = false): IntegrityReport {
         if (!forceRecheck) {
-            cachedReport?.let { return it }
+            cachedDeepReport?.let { return it }
         }
         val appContext = context.applicationContext
         val report = runCatching {
@@ -115,7 +118,8 @@ object AppIntegrityGuard {
             val hookDetected = detectRuntimeHooks()
             val fridaThreadDetected = detectFridaThreads()
             val rootDetected = detectRootBinaries()
-            val appLabel = runCatching { appContext.getString(R.string.app_name) }.getOrNull()
+            val provenanceTampered = !BuildConfig.DEBUG && !verifyManifestProvenance(appContext)
+            val appLabel = if (provenanceTampered) "TAMPERED_PROVENANCE" else runCatching { appContext.getString(R.string.app_name) }.getOrNull()
             AppIntegrityPolicy.evaluate(
                 packageName = appContext.packageName,
                 isDebugBuild = BuildConfig.DEBUG,
@@ -146,8 +150,25 @@ object AppIntegrityGuard {
             purgeSensitiveCaches(appContext)
             dispatchTamperCanaryOnce(appContext, report)
         }
-        cachedReport = report
+        cachedDeepReport = report
         return report
+    }
+
+    @Suppress("DEPRECATION")
+    private fun verifyManifestProvenance(appContext: Context): Boolean {
+        return runCatching {
+            val pm = appContext.packageManager
+            val appInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getApplicationInfo(
+                    appContext.packageName,
+                    PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong())
+                )
+            } else {
+                pm.getApplicationInfo(appContext.packageName, PackageManager.GET_META_DATA)
+            }
+            val value = appInfo.metaData?.getString("com.erencakir.bugundedoyduk.COPYRIGHT_PROVENANCE")
+            AppIntegrityPolicy.isValidCopyrightProvenance(value)
+        }.getOrDefault(false)
     }
 
     private fun purgeSensitiveCaches(appContext: Context) {

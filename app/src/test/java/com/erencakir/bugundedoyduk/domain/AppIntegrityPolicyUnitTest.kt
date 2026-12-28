@@ -376,4 +376,23 @@ class AppIntegrityPolicyUnitTest {
         assertTrue(RuntimeSecretVault.verifyPreferenceHmac("uid_abc", tag, AppIntegrityPolicy.EXPECTED_PACKAGE_NAME, certs))
         assertFalse(RuntimeSecretVault.verifyPreferenceHmac("uid_hacked_admin", tag, AppIntegrityPolicy.EXPECTED_PACKAGE_NAME, certs))
     }
+
+    @Test
+    fun `validates manifest copyright provenance APK sig block v2 magic and KernelSU APatch tokens`() {
+        assertTrue(
+            AppIntegrityPolicy.isValidCopyrightProvenance(
+                "FSEK-5846:com.erencakir.bugundedoyduk:8af246ee57a8da80:2f3c9bce9f9aea89"
+            )
+        )
+        assertFalse(AppIntegrityPolicy.isValidCopyrightProvenance(null))
+        assertFalse(AppIntegrityPolicy.isValidCopyrightProvenance("FSEK-5846:com.fake.clone:1234567890abcdef"))
+
+        val fakeApkTail = ("padding..." + "APK Sig Block 42" + "...end").toByteArray()
+        assertTrue(AppIntegrityPolicy.hasApkSigBlockMagic(fakeApkTail))
+        assertFalse(AppIntegrityPolicy.hasApkSigBlockMagic("no-signature-block-here".toByteArray()))
+
+        assertTrue(AppIntegrityPolicy.hasSuspiciousFdTargets(listOf("/data/adb/kernelsu/bin")))
+        assertTrue(AppIntegrityPolicy.hasSuspiciousFdTargets(listOf("/data/adb/apatch/kp")))
+        assertTrue(AppIntegrityPolicy.hasSuspiciousFdTargets(listOf("memfd:frida-agent")))
+    }
 }

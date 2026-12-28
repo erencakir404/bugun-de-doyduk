@@ -57,6 +57,7 @@ service cloud.firestore {
         && data.proteinGrams is int && data.proteinGrams >= 0 && data.proteinGrams <= 500
         && data.kcal is int && data.kcal >= 0 && data.kcal <= 10000
         && (!('isSporcu' in data) || data.isSporcu is bool)
+        && (!('sporcu' in data) || data.sporcu is bool)
         && (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 120000))
         && isValidTimestamp(data.createdAt);
     }
@@ -228,15 +229,17 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
-    // Canlı 12 süpermarket (7 ulusal + 5 bölgesel) fiyat akışı: herkes okuyabilir, yalnızca sunucu/konsol güncelleyebilir
+    // Canlı 20 süpermarket (9 ulusal + 11 bölgesel) fiyat akışı: yalnızca 'latest' belgesi tekil okunabilir, listeleme ve yazma kapalı
     match /market_prices/{docId} {
-      allow read: if true;
+      allow get: if docId == 'latest';
+      allow list: if false;
       allow write: if false;
     }
 
-    // Klon / yeniden imzalama teknik alarmı (ekleme açık, okuma/silme yalnızca geliştirici admin)
+    // Klon / yeniden imzalama teknik alarmı (ekleme sıkı alan sayısı + regex ile açık, okuma/silme yalnızca geliştirici admin)
     match /security_alerts/{alertId} {
       allow create: if alertId.matches('^[A-Za-z0-9_-]{8,64}$')
+        && request.resource.data.size() == 6
         && isValidSecurityAlert(request.resource.data);
       allow read, delete: if isAdmin();
       allow update: if false;

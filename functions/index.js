@@ -42,6 +42,37 @@ const BOT_UA_TOKENS = [
   "gptbot", "claudebot", "bytespider", "ccbot",
 ];
 
+const FORBIDDEN_PROTO_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function assertSafePayload(value, maxBytes = 32_768) {
+  let serialized;
+  try {
+    serialized = JSON.stringify(value ?? {});
+  } catch {
+    throw new HttpsError("invalid-argument", "Geçersiz veri formatı.");
+  }
+  if (Buffer.byteLength(serialized, "utf8") > maxBytes) {
+    throw new HttpsError("invalid-argument", "İstek boyutu güvenlik sınırını aştı.");
+  }
+  const stack = [value];
+  let visited = 0;
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    if (!cur || typeof cur !== "object") continue;
+    if (++visited > 500) {
+      throw new HttpsError("invalid-argument", "İstek derinliği güvenlik sınırını aştı.");
+    }
+    for (const k of Object.keys(cur)) {
+      if (FORBIDDEN_PROTO_KEYS.has(k)) {
+        throw new HttpsError("invalid-argument", "Güvenilmeyen nesne anahtarı reddedildi.");
+      }
+      if (cur[k] && typeof cur[k] === "object") {
+        stack.push(cur[k]);
+      }
+    }
+  }
+}
+
 // Bellek içi davranış profili (her çağırıcı için zaman damgaları + son yük karmaları + geçici blok bitişi)
 const callerProfiles = new Map();
 
@@ -278,6 +309,7 @@ exports.requestVaultKey = onCall(
   {
     region: "europe-west3",
     enforceAppCheck: true,
+    consumeAppCheckToken: true,
     secrets: [VAULT_SERVER_PEPPER],
     maxInstances: 5,
     timeoutSeconds: 15,
@@ -317,11 +349,13 @@ exports.adminSecurityAction = onCall(
   {
     region: "europe-west3",
     enforceAppCheck: true,
+    consumeAppCheckToken: true,
     maxInstances: 3,
     timeoutSeconds: 15,
     memory: "256MiB",
   },
   async (request) => {
+    assertSafePayload(request.data, 8_192);
     if (!request.auth || !ADMIN_UIDS.has(request.auth.uid)) {
       await writeServerAuditLog("UNAUTHORIZED_ADMIN_ATTEMPT", {
         uid: request.auth?.uid || "anonymous",
@@ -386,6 +420,7 @@ exports.evaluateCommercialBasket = onCall(
     memory: "256MiB",
   },
   async (request) => {
+    assertSafePayload(request.data, 32_768);
     const body = request.data;
     if (!body || typeof body !== "object" || !Array.isArray(body.items)) {
       throw new HttpsError("invalid-argument", "Geçersiz sepet verisi.");
