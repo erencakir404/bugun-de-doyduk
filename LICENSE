@@ -1,31 +1,33 @@
-ALL RIGHTS RESERVED — PROPRIETARY LICENSE (ACADEMIC REVIEW ONLY)
+ALL RIGHTS RESERVED — STRICTLY CONFIDENTIAL & COMMERCIAL PROPRIETARY LICENSE
 
-Copyright (c) 2026 Bugün de Doyduk (Pala Stüdyo).
+Copyright (c) 2026 Eren Çakır — Bugün de Doyduk.
 All Rights Reserved.
 
-1. Scope of Permitted Viewing (Academic Evaluation Only)
-This repository is made publicly visible solely for academic course
-evaluation, commit-history verification, and educational inspection.
+1. Proprietary & Confidential Status
+This repository and all associated source code, cloud functions, security
+policies, algorithms, datasets, and visual assets are private, confidential,
+and proprietary commercial property of Eren Çakır. Unauthorized access,
+disclosure, reproduction, or distribution in any form is strictly prohibited.
 
 2. Prohibited Uses (Strict Anti-Cloning & Anti-AI-Derivation)
-Without prior written permission from the copyright holder, you may NOT:
-  - Copy, clone, fork for redistribution, rebrand, repackage, or publish
-    this application or any similar/modified derivative work (in whole or in part);
+Without prior express written authorization from Eren Çakır, no party may:
+  - Copy, clone, fork, redistribute, rebrand, repackage, or publish this
+    application or any similar/modified derivative work (in whole or in part);
   - Feed any source code, architecture, UI layout, encrypted datasets
     (recipes.enc, prices.enc), assets, or screenshots into any AI model
     or code-generation tool to recreate an identical, rebranded, or
     modified derivative application (TDM-Reservation: 1, EU DSM Art. 4);
-  - Reverse engineer, decompile, bypass integrity checks, or extract
-    bundled datasets from distributed APK/AAB packages.
+  - Reverse engineer, decompile, disassemble, bypass integrity checks,
+    or extract bundled datasets or business logic from distributed APK/AAB packages.
 
 3. Legal Protection
 Protected under Law No. 5846 on Intellectual and Artistic Works (FSEK),
-Industrial Property Law No. 6769 (SMK), and applicable international
-copyright treaties.
+Industrial Property Law No. 6769 (SMK), Turkish Penal Code Art. 243–244,
+and applicable international copyright and trade-secret treaties.
 
 4. Cryptographic Provenance
-Brand / Publisher: Bugün de Doyduk (Pala Stüdyo)
+Rights Holder / Publisher: Eren Çakır — Bugün de Doyduk
 Package ID: com.erencakir.bugundedoyduk
 Official Signing SHA-256 Prefix: 8af246ee57a8da80...
 Official Google Play App Signing Prefix: 2f3c9bce9f9aea89...
-Support / Legal Channel: Official Google Play Store Developer Listing
+Official Store Listing: https://play.google.com/store/apps/details?id=com.erencakir.bugundedoyduk

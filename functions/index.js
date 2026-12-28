@@ -370,3 +370,131 @@ exports.adminSecurityAction = onCall(
     throw new HttpsError("invalid-argument", "Bilinmeyen yönetim işlemi.");
   }
 );
+
+/**
+ * 4) Ticari IP Korumalı Sunucu Taraflı Sepet Optimizasyonu (`evaluateCommercialBasket`)
+ *    - 20 süpermarket kombinasyonel tek market, en uygun 2 market (yol maliyeti dahil) ve karma sepet
+ *      hesaplamasını sunucu tarafında yürütür; APK tersine mühendisliğiyle ticari motor kopyalanamaz.
+ *    - Yalnızca Google Play Integrity (App Check) onaylı orijinal istemcilere yanıt verir.
+ */
+exports.evaluateCommercialBasket = onCall(
+  {
+    region: "europe-west3",
+    enforceAppCheck: true,
+    maxInstances: 5,
+    timeoutSeconds: 15,
+    memory: "256MiB",
+  },
+  async (request) => {
+    const body = request.data;
+    if (!body || typeof body !== "object" || !Array.isArray(body.items)) {
+      throw new HttpsError("invalid-argument", "Geçersiz sepet verisi.");
+    }
+    if (body.items.length === 0 || body.items.length > 40) {
+      throw new HttpsError("invalid-argument", "Sepet 1 ile 40 ürün arasında olmalıdır.");
+    }
+
+    const travelCostTl = Number.isFinite(Number(body.travelCostTl))
+      ? Math.min(500, Math.max(0, Number(body.travelCostTl)))
+      : 0;
+
+    const fp = crypto
+      .createHash("sha256")
+      .update(`basket:${body.items.length}:${travelCostTl}`)
+      .digest("hex")
+      .slice(0, 16);
+    await evaluateServerBotDefense(request, fp, "evaluateCommercialBasket");
+
+    const markets = new Set();
+    const cleanItems = body.items.map((item, idx) => {
+      if (!item || typeof item !== "object" || !item.prices || typeof item.prices !== "object") {
+        throw new HttpsError("invalid-argument", `Geçersiz ürün girdisi (#${idx}).`);
+      }
+      const id = String(item.id || `item_${idx}`).slice(0, 64);
+      const qty = Number.isFinite(Number(item.qty)) ? Math.min(50, Math.max(1, Math.floor(Number(item.qty)))) : 1;
+      const prices = {};
+      for (const [m, p] of Object.entries(item.prices)) {
+        const key = String(m).trim().toUpperCase().slice(0, 32);
+        const val = Number(p);
+        if (key && Number.isFinite(val) && val > 0 && val <= 100_000) {
+          prices[key] = val;
+          markets.add(key);
+        }
+      }
+      if (Object.keys(prices).length === 0) {
+        throw new HttpsError("invalid-argument", `Ürün fiyat teklifi bulunamadı (${id}).`);
+      }
+      return { id, qty, prices };
+    });
+
+    const marketList = Array.from(markets).slice(0, 25);
+
+    // 1. Karma sepet (her ürün en ucuz marketinden)
+    let mixedTotal = 0;
+    const mixedAssignments = {};
+    for (const item of cleanItems) {
+      let bestM = null;
+      let bestP = Infinity;
+      for (const [m, p] of Object.entries(item.prices)) {
+        if (p < bestP) {
+          bestP = p;
+          bestM = m;
+        }
+      }
+      mixedTotal += bestP * item.qty;
+      mixedAssignments[item.id] = { market: bestM, unitPrice: bestP };
+    }
+
+    // 2. En ucuz tek market
+    let bestSingle = null;
+    for (const m of marketList) {
+      let total = 0;
+      let valid = true;
+      for (const item of cleanItems) {
+        if (item.prices[m] == null) {
+          valid = false;
+          break;
+        }
+        total += item.prices[m] * item.qty;
+      }
+      if (valid && (!bestSingle || total < bestSingle.total)) {
+        bestSingle = { market: m, total: Number(total.toFixed(2)) };
+      }
+    }
+
+    // 3. En uygun 2 market kombinasyonu (yol maliyeti dahil)
+    let bestPair = null;
+    for (let i = 0; i < marketList.length; i++) {
+      for (let j = i + 1; j < marketList.length; j++) {
+        const m1 = marketList[i];
+        const m2 = marketList[j];
+        let total = travelCostTl;
+        let valid = true;
+        for (const item of cleanItems) {
+          const p1 = item.prices[m1];
+          const p2 = item.prices[m2];
+          if (p1 == null && p2 == null) {
+            valid = false;
+            break;
+          }
+          total += Math.min(p1 ?? Infinity, p2 ?? Infinity) * item.qty;
+        }
+        if (valid && (!bestPair || total < bestPair.total)) {
+          bestPair = { markets: [m1, m2], total: Number(total.toFixed(2)) };
+        }
+      }
+    }
+
+    const roundedMixed = Number(mixedTotal.toFixed(2));
+    const singleSavings = bestSingle ? Number(Math.max(0, bestSingle.total - roundedMixed).toFixed(2)) : 0;
+
+    return {
+      ok: true,
+      serverComputed: true,
+      mixedBasket: { total: roundedMixed, assignments: mixedAssignments },
+      bestSingleMarket: bestSingle,
+      bestTwoMarkets: bestPair,
+      potentialSavingsTl: singleSavings,
+    };
+  }
+);

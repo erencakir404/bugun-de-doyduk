@@ -10,8 +10,8 @@ import androidx.annotation.Keep
 @Keep
 object AppCopyrightNotice {
     const val BRAND = "Bugün de Doyduk"
-    const val STUDIO = "Pala Stüdyo"
+    const val STUDIO = "Eren Çakır"
     const val PACKAGE_ID = "com.erencakir.bugundedoyduk"
     const val RIGHTS_STATEMENT =
-        "© 2026 Bugün de Doyduk (Pala Stüdyo). Tüm Hakları Saklıdır (5846 FSEK / 6769 SMK). İzinsiz kopyalama, yeniden markalama, tersine mühendislik ve yapay zeka destekli benzer/türev uygulama üretimi kesinlikle yasaktır."
+        "© 2026 Eren Çakır — Bugün de Doyduk. Tüm Hakları Saklıdır (5846 FSEK / 6769 SMK). İzinsiz kopyalama, yeniden markalama, tersine mühendislik ve yapay zeka destekli benzer/türev uygulama üretimi kesinlikle yasaktır."
 }
