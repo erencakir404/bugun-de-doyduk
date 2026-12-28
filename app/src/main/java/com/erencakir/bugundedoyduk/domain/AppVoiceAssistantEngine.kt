@@ -96,6 +96,8 @@ sealed interface AppVoiceAction {
  */
 object AppVoiceAssistantEngine {
 
+    private val SHORT_FOOD_TOKENS = setOf("un", "et", "su")
+
     private val STOP_WORDS = setOf(
         "bir", "bu", "su", "o", "ve", "ile", "icin", "de", "da", "mi", "mu", "ne", "nasil",
         "kac", "tl", "lira", "fiyat", "fiyati", "fiyatlari", "ucuz", "en", "hangi", "market",
@@ -792,7 +794,7 @@ object AppVoiceAssistantEngine {
         tokens: List<String>,
         prices: List<IngredientPrice>
     ): List<IngredientPrice> {
-        val meaningful = tokens.filter { it.length >= 3 && it !in STOP_WORDS }
+        val meaningful = tokens.filter { (it.length >= 3 || it in SHORT_FOOD_TOKENS) && it !in STOP_WORDS }
         if (meaningful.isEmpty()) return emptyList()
         val stemmedUserTokens = tokens.map { normalizeTurkishStem(it) }
 
@@ -800,7 +802,11 @@ object AppVoiceAssistantEngine {
         for (item in prices) {
             val pFolded = foldClean(item.name)
             if (pFolded.isBlank()) continue
-            val directIdx = folded.indexOf(pFolded)
+            val directIdx = if (pFolded.length <= 2) {
+                if (tokens.any { it == pFolded }) tokens.indexOfFirst { it == pFolded } * 10 else -1
+            } else {
+                folded.indexOf(pFolded)
+            }
             if (directIdx >= 0) {
                 matches.add(directIdx to item)
                 continue
@@ -833,7 +839,7 @@ object AppVoiceAssistantEngine {
         tokens: List<String>,
         prices: List<IngredientPrice>
     ): IngredientPrice? {
-        val meaningful = tokens.filter { it.length >= 3 && it !in STOP_WORDS }
+        val meaningful = tokens.filter { (it.length >= 3 || it in SHORT_FOOD_TOKENS) && it !in STOP_WORDS }
         if (meaningful.isEmpty()) return null
 
         var bestItem: IngredientPrice? = null
@@ -842,7 +848,11 @@ object AppVoiceAssistantEngine {
             val pFolded = foldClean(item.name)
             if (pFolded.isBlank()) continue
             var score = 0
-            if (folded.contains(pFolded)) {
+            if (pFolded.length <= 2) {
+                if (meaningful.any { it == pFolded }) {
+                    score += 100 + pFolded.length
+                }
+            } else if (folded.contains(pFolded)) {
                 score += 100 + pFolded.length
             } else {
                 val pTokens = pFolded.split(" ").filter { it.length >= 3 }

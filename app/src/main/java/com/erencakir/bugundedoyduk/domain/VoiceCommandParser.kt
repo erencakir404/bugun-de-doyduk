@@ -184,8 +184,11 @@ object VoiceCommandParser {
     private val TIMER_PHRASES = listOf(
         "zamanlayici",
         "sayaci baslat",
+        "sayac baslat",
         "sayac",
         "sureyi baslat",
+        "sure baslat",
+        "sure tut",
         "kronometre"
     )
 

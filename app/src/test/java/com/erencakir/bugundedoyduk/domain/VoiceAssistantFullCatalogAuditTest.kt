@@ -219,4 +219,119 @@ class VoiceAssistantFullCatalogAuditTest {
         assertTrue(AppVoiceAssistantEngine.resolveSingle("yedi yüz elli lira altı tarif öner", ctx)?.spokenReply?.contains("750") == true)
         assertTrue(AppVoiceAssistantEngine.resolveSingle("bin lira altı tarif öner", ctx)?.spokenReply?.contains("1000") == true)
     }
+
+    @Test
+    fun voiceAssistantAnswersAll75RealProductsAndMultiCityBaskets() {
+        val ctx = loadRealContext()
+        assertTrue("En az 75 ürün olmalı", ctx.prices.size >= 75)
+
+        val productFailures = mutableListOf<String>()
+        ctx.prices.forEach { product ->
+            val q = "${product.name} ne kadar"
+            val ans = AppVoiceAssistantEngine.resolveSingle(q, ctx)
+            if (ans == null || !ans.spokenReply.contains("lira", ignoreCase = true)) {
+                productFailures += "${product.name} -> $ans"
+            }
+        }
+        assertTrue(
+            "75 ürünün tamamı sesli fiyat sorgusuna lira ile yanıt vermeli; başarısızlar (${productFailures.size}):\n${productFailures.take(15).joinToString("\n")}",
+            productFailures.isEmpty()
+        )
+
+        // Çoklu ürün & farklı şehir sepet kıyaslamaları
+        val multiCityQueries = listOf(
+            "Bursa'da süt domates yumurta en ucuz nerede",
+            "Muş'ta ayran ekmek peynir kaç lira",
+            "İstanbul'da tavuk göğsü pirinç yoğurt nereden alayım",
+            "Ankara'da yulaf süt muz ne kadar"
+        )
+        multiCityQueries.forEach { q ->
+            val ans = AppVoiceAssistantEngine.resolveSingle(q, ctx)
+            assertNotNull("Çoklu şehir sepeti yanıt vermeli: $q", ans)
+            assertTrue("Çoklu sepet yanıtı lira içermeli ($q): ${ans?.spokenReply}", ans!!.spokenReply.contains("lira", ignoreCase = true))
+        }
+    }
+
+    @Test
+    fun voiceAssistantHandlesTurkishSuffixesPantryEquipmentCategoriesAndFuzzInputs() {
+        val ctx = loadRealContext()
+
+        // 1. Türkçe ünsüz yumuşaması & çekim ekleri (ASR doğal konuşma)
+        listOf(
+            "yumurtanın fiyatı ne kadar",
+            "sütün fiyatı kaç lira",
+            "yoğurdun fiyatı",
+            "ekmeğin fiyatı",
+            "tavuğun fiyatı ne kadar",
+            "nohudun fiyatı"
+        ).forEach { q ->
+            val ans = AppVoiceAssistantEngine.resolveSingle(q, ctx)
+            assertNotNull("Ekli ürün sorgusu yanıt vermeli: $q", ans)
+            assertTrue("Ekli ürün yanıtı lira içermeli ($q): ${ans?.spokenReply}", ans!!.spokenReply.contains("lira", ignoreCase = true))
+        }
+
+        // 2. Elimdekiler (Pantry) sesli sorguları
+        listOf(
+            "elimde ton balığı nohut limon var ne yapabilirim",
+            "dolabımda yumurta süt yulaf muz var ne pişirebilirim",
+            "elimde tavuk göğsü pirinç var ne yapılır"
+        ).forEach { q ->
+            val ans = AppVoiceAssistantEngine.resolveSingle(q, ctx)
+            assertNotNull("Elimdekiler sorgusu yanıt vermeli: $q", ans)
+            assertTrue("Elimdekiler yanıtı uyumlu tarif içermeli ($q): ${ans?.spokenReply}", ans!!.spokenReply.contains("uyumlu", ignoreCase = true))
+        }
+
+        // 3. Ekipman, kategori, sporcu & alerjen önerileri
+        listOf(
+            "pişirmesiz tarif öner",
+            "kettle ile ne yapabilirim",
+            "mikrodalga tarifleri",
+            "ocak tava ev yemeği öner",
+            "sporcu tarifi öner",
+            "yüksek proteinli ne var",
+            "tatlı öner",
+            "kahvaltı tarifleri",
+            "atıştırmalık ne var"
+        ).forEach { q ->
+            val ans = AppVoiceAssistantEngine.resolveSingle(q, ctx)
+            assertNotNull("Kategori/ekipman sorgusu yanıt vermeli: $q", ans)
+            assertTrue("Yanıt boş olmamalı ($q)", ans!!.spokenReply.isNotBlank())
+        }
+
+        // 4. Alerjen filtreleri
+        assertTrue(AppVoiceAssistantEngine.resolveSingle("sütsüz tarifler", ctx) is AppVoiceAction.ApplyDietaryFilter)
+        assertTrue(AppVoiceAssistantEngine.resolveSingle("kuruyemişsiz tarifler", ctx) is AppVoiceAction.ApplyDietaryFilter)
+
+        // 5. Tüm 92 tarifin tüm adımlarında StepTimerParser + karaoke cümle bölme sıfır çökme
+        ctx.recipes.forEach { item ->
+            item.recipe.steps.forEach { step ->
+                StepTimerParser.extract(step)
+                val sentences = RecipeNarrator.splitIntoKaraokeSentences(step)
+                assertTrue("Karaoke cümleleri boş olmamalı: ${item.recipe.id}", sentences.isNotEmpty())
+            }
+        }
+
+        // 6. Doğal Türkçe mutfak rehberi kısaltmaları
+        assertEquals(CookingVoiceCommand.NEXT_STEP, VoiceCommandParser.parse(listOf("ileri"))?.command)
+        assertEquals(CookingVoiceCommand.PREVIOUS_STEP, VoiceCommandParser.parse(listOf("önceki"))?.command)
+        assertEquals(CookingVoiceCommand.REPEAT_STEP, VoiceCommandParser.parse(listOf("bir daha oku"))?.command)
+        assertEquals(CookingVoiceCommand.READ_INGREDIENTS, VoiceCommandParser.parse(listOf("neler lazım"))?.command)
+        assertEquals(CookingVoiceCommand.START_TIMER, VoiceCommandParser.parse(listOf("süre başlat"))?.command)
+        assertEquals(CookingVoiceCommand.PAUSE_OR_STOP, VoiceCommandParser.parse(listOf("bekle"))?.command)
+
+        // 7. Fuzz / Boş / Aşırı uzun / Enjeksiyon girdilerinde sıfır çökme (Güvenlik sağlamlığı)
+        val fuzzInputs = listOf(
+            "",
+            "   ",
+            "??!!@#\$%^&*()",
+            "🍕🥗🚀".repeat(50),
+            "'; DROP TABLE recipes; --",
+            "<script>alert(1)</script>",
+            "a ".repeat(2500)
+        )
+        fuzzInputs.forEach { bad ->
+            AppVoiceAssistantEngine.resolveSingle(bad, ctx)
+            VoiceCommandParser.parse(listOf(bad))
+        }
+    }
 }
